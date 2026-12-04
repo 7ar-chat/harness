@@ -10,6 +10,7 @@ import type { Thread, ThreadStatus, ThreadSummary } from "@/api/types";
 import { ErrorState, ListSkeleton, StatusBadge, isActive, needsYou } from "@/components/app/common";
 import { useDialogs } from "@/components/app/dialogs";
 import { EmptyGuide } from "@/components/app/EmptyGuide";
+import { Onboarding, useFirstRun } from "@/components/app/Onboarding";
 import { GettingStarted } from "@/components/app/onboarding/GettingStarted";
 import { useTrySample } from "@/components/app/onboarding/sample";
 import { NavLink, useShell } from "@/components/app/shell/context";
@@ -119,6 +120,7 @@ export function Dashboard() {
   const needsReview = useNeedsReview().data?.count ?? 0;
   const sample = useTrySample();
   const { projectId } = useShell();
+  const firstRun = useFirstRun();
   if (isLoading) return <ListSkeleton rows={5} />;
   if (error || !data) return <ErrorState error={error} retry={() => void refetch()} />;
   const rows: Row[] = [
@@ -138,7 +140,7 @@ export function Dashboard() {
             <Plus /> New session
           </Button>
         </div>
-        {onboardingAuto() ? <GettingStarted variant="dashboard" projectId={projectId} /> : null}
+        {firstRun.show ? <Onboarding status={firstRun.status} /> : onboardingAuto() ? <GettingStarted variant="dashboard" projectId={projectId} /> : null}
         {needsReview ? (
           <Link to="/inbox" className="flex items-center gap-2 rounded-lg border border-warning/60 bg-warning/10 p-3 text-sm hover:bg-warning/20">
             <Inbox className="size-4" />
@@ -148,7 +150,7 @@ export function Dashboard() {
             <span className="ml-auto text-xs underline">Open Needs you</span>
           </Link>
         ) : null}
-        {!data.projects.length && !data.personal.length ? (
+        {!firstRun.show && !data.projects.length && !data.personal.length ? (
           <EmptyGuide icon={<FolderPlus className="size-10" />} title="Create your first project" what="A project is a repository whose sessions, memory and members are shared with your team." slug="the-basics">
             <Button onClick={newProject}>
               <Plus /> New project

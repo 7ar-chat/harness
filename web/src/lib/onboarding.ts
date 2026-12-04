@@ -13,6 +13,8 @@ export interface OnboardingState {
   toured?: boolean;
   /** The getting-started checklist was dismissed. */
   dismissed?: boolean;
+  /** The first-run wizard on the Dashboard (connect a model, add a project, run something) was dismissed. */
+  wizardDismissed?: boolean;
   /** The explorer card is folded. */
   folded?: boolean;
   /** Steps that data cannot show (like having approved an action) and that the person ticked or did. */

@@ -29,7 +29,7 @@ describe("first-run welcome", () => {
   });
 
   it("does not open again for someone who has been welcomed", async () => {
-    localStorage.setItem("7ar.onboarding.v1.alice", JSON.stringify({ welcomed: true }));
+    localStorage.setItem("7ar.onboarding.v1.alice", JSON.stringify({ welcomed: true, wizardDismissed: true }));
     mockFetch(shellRoutes());
     await renderApp("/");
     await main().findByText("Create your first project");
@@ -38,7 +38,7 @@ describe("first-run welcome", () => {
 });
 
 describe("getting-started checklist", () => {
-  beforeEach(() => localStorage.setItem("7ar.onboarding.v1.alice", JSON.stringify({ welcomed: true })));
+  beforeEach(() => localStorage.setItem("7ar.onboarding.v1.alice", JSON.stringify({ welcomed: true, wizardDismissed: true })));
 
   it("starts at zero for a newcomer and the project step opens the project dialog", async () => {
     mockFetch(shellRoutes());
@@ -121,7 +121,7 @@ describe("getting-started checklist", () => {
 
 describe("try it with a sample", () => {
   it("creates a project from a template, a session in it and starts the first run", async () => {
-    localStorage.setItem("7ar.onboarding.v1.alice", JSON.stringify({ welcomed: true }));
+    localStorage.setItem("7ar.onboarding.v1.alice", JSON.stringify({ welcomed: true, wizardDismissed: true }));
     const m = mockFetch({
       ...shellRoutes(),
       "GET /api/templates": [{ id: "react-vite", name: "React", description: "" }, { id: "static-html", name: "Static", description: "" }],

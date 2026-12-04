@@ -105,6 +105,9 @@ type Options struct {
 	// TrustIdentityHeaders makes the server take the signed-in user from the headers of a trusted gateway (see
 	// trustedheaders.go). Nil: off.
 	TrustIdentityHeaders *TrustedHeaders
+	// ModelSetup, with Team, lets the first-run wizard see the model provider and lets an administrator connect one
+	// (see onboarding.go). Nil: the wizard cannot tell and skips that step.
+	ModelSetup ModelSetup
 }
 
 type server struct {
@@ -271,6 +274,7 @@ func (s *server) Install(hs *httpapi.Server) error {
 		return err
 	}
 	s.routeWorkflows()
+	s.routeOnboarding()
 	s.routeGitHosts()
 	if s.opt.Supervisor != nil {
 		s.sup = s.opt.Supervisor

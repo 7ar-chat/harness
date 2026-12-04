@@ -165,6 +165,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		prod.ProjectData = &product.ProjectDataOptions{Store: bt.projdata, TapdAllowPrivate: getenv("HARNESS_TAPD_ALLOW_PRIVATE") == "1"}
 	}
 	prod.TrustIdentityHeaders = trusted
+	prod.ModelSetup = newModelSetup(cfg, *model)
 	if bt.wfs != nil {
 		prod.Workflows = bt.wfs
 		if f := h.FactoryOf(); f != nil {
