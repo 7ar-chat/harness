@@ -44,6 +44,8 @@ const (
 	SourceGitLabIssue = "gitlab_issue"
 	SourceGiteaIssue  = "gitea_issue"
 	SourceTAPDStory   = "tapd_story"
+	SourceLinearIssue = "linear_issue"
+	SourceJiraIssue   = "jira_issue"
 )
 
 // Origin says where a requirement came from. A GitHub issue is identified by Repo and Number, unique per project.
@@ -58,11 +60,18 @@ type Origin struct {
 
 // Key is the identity of the source inside a project ("" for a manual requirement, which has none).
 func (s Origin) Key() string {
-	if s.Kind == SourceTAPDStory {
+	switch s.Kind {
+	case SourceTAPDStory:
 		if s.Repo == "" || s.ID == "" {
 			return ""
 		}
 		return "tapd:" + s.Repo + ":" + s.ID
+	case SourceLinearIssue, SourceJiraIssue:
+		// Repo is the workspace or site, ID the issue key ("ENG-123"); keys are case-insensitive in both trackers.
+		if s.Repo == "" || s.ID == "" {
+			return ""
+		}
+		return strings.TrimSuffix(s.Kind, "_issue") + ":" + strings.ToLower(s.Repo) + ":" + strings.ToUpper(s.ID)
 	}
 	if s.Repo == "" || s.Number <= 0 {
 		return ""
@@ -89,6 +98,8 @@ type Issue struct {
 	URL    string
 	Author string
 	Labels []string
+	// CreatedAt is when the issue was opened (zero when the host did not say).
+	CreatedAt time.Time
 }
 
 // IssueSource lists the open issues of one repository of a code host (GitHub, GitLab, Gitea): the provider the

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/githost"
@@ -219,6 +220,8 @@ type issueRow struct {
 	URL    string
 	Author string
 	Labels []string
+	// CreatedAt is the provider's created_at (zero when absent).
+	CreatedAt time.Time
 }
 
 // issueSource adapts a provider's issue listing to requirements.IssueSource.
@@ -236,7 +239,7 @@ func (s issueSource) OpenIssues(ctx context.Context, repo, label string, max int
 	}
 	out := make([]requirements.Issue, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, requirements.Issue{Number: r.Number, Title: r.Title, Body: r.Body, URL: r.URL, Author: r.Author, Labels: r.Labels})
+		out = append(out, requirements.Issue{Number: r.Number, Title: r.Title, Body: r.Body, URL: r.URL, Author: r.Author, Labels: r.Labels, CreatedAt: r.CreatedAt})
 	}
 	return out, nil
 }

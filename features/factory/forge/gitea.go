@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/7ar-chat/harness/core/factory"
@@ -393,12 +394,13 @@ func (g *Gitea) openIssues(ctx context.Context, repo, label string, max int) ([]
 			Labels []struct {
 				Name string `json:"name"`
 			} `json:"labels"`
+			CreatedAt time.Time `json:"created_at"`
 		}
 		if err := decode(page, &items); err != nil {
 			return 0, err
 		}
 		for _, it := range items {
-			row := issueRow{it.Number, it.Title, it.Body, it.URL, it.User.Login, nil}
+			row := issueRow{it.Number, it.Title, it.Body, it.URL, it.User.Login, nil, it.CreatedAt}
 			for _, l := range it.Labels {
 				row.Labels = append(row.Labels, l.Name)
 			}

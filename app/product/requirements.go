@@ -366,27 +366,37 @@ func (s *server) dispatch(ctx context.Context, c Caller, p *store.Project, req *
 		patch.AddTaskID = t.ID
 		s.note(inProject(c, p.ID), "", "task.create", map[string]any{"task": t.ID, "title": t.Title, "requirement": req.ID}, FeedEvent{Type: "task.created", Title: t.Title})
 	} else {
-		th, err := s.H.Store.CreateThread(ctx, c.Actor, req.Title)
+		id, err := s.startRequirementSession(ctx, c, p, req, prompt, "requirement.dispatch")
 		if err != nil {
 			return nil, err
 		}
-		meta := store.ThreadMeta{ThreadID: th.ID, ProjectID: p.ID, Owner: c.Actor, CreatedBy: c.Actor, Kind: store.ThreadChat}
-		if err := s.team.SetThreadMeta(ctx, meta); err != nil {
-			_, _ = s.H.DeleteThread(ctx, c.Actor, th.ID)
-			return nil, err
-		}
-		pc := Caller{Login: c.Actor, Actor: c.Actor, ProjectID: p.ID}
-		run, err := s.API(pc).Send(ctx, th.ID, prompt, client.SendOptions{})
-		if err != nil {
-			return nil, err
-		}
-		s.note(pc, th.ID, "thread.create", map[string]any{"requirement": req.ID}, FeedEvent{Type: "thread.created", Title: th.Title})
-		s.AfterRun(pc, run, "requirement.dispatch", map[string]any{"requirement": req.ID})
-		patch.AddThreadID = th.ID
+		patch.AddThreadID = id
 	}
 	st, empty := requirements.StatusInProgress, ""
 	patch.Status, patch.Flag = &st, &empty
 	return s.opt.Requirements.Update(ctx, req.ID, patch)
+}
+
+// startRequirementSession starts a session of the project, owned by the caller and titled after req, whose first
+// message is prompt, and returns its id. It does not link it to req (the caller patches the requirement).
+func (s *server) startRequirementSession(ctx context.Context, c Caller, p *store.Project, req *requirements.Requirement, prompt, action string) (string, error) {
+	th, err := s.H.Store.CreateThread(ctx, c.Actor, req.Title)
+	if err != nil {
+		return "", err
+	}
+	meta := store.ThreadMeta{ThreadID: th.ID, ProjectID: p.ID, Owner: c.Actor, CreatedBy: c.Actor, Kind: store.ThreadChat}
+	if err := s.team.SetThreadMeta(ctx, meta); err != nil {
+		_, _ = s.H.DeleteThread(ctx, c.Actor, th.ID)
+		return "", err
+	}
+	pc := Caller{Login: c.Actor, Actor: c.Actor, ProjectID: p.ID}
+	run, err := s.API(pc).Send(ctx, th.ID, prompt, client.SendOptions{})
+	if err != nil {
+		return "", err
+	}
+	s.note(pc, th.ID, "thread.create", map[string]any{"requirement": req.ID}, FeedEvent{Type: "thread.created", Title: th.Title})
+	s.AfterRun(pc, run, action, map[string]any{"requirement": req.ID})
+	return th.ID, nil
 }
 
 // requirementPrompt is what the agent reads: the requirement and where to report it.
@@ -714,6 +724,8 @@ type GitHubIssue struct {
 	URL    string
 	Labels []string
 	Author string
+	// CreatedAt is when the issue was opened.
+	CreatedAt time.Time
 }
 
 // OpenIssues lists the open issues (not pull requests) of owner/repo with an installation token limited to the
@@ -734,6 +746,7 @@ func (g *GitHubApp) OpenIssues(ctx context.Context, installation int64, owner, r
 			Title       string          `json:"title"`
 			Body        string          `json:"body"`
 			HTMLURL     string          `json:"html_url"`
+			CreatedAt   time.Time       `json:"created_at"`
 			PullRequest json.RawMessage `json:"pull_request"`
 			User        struct {
 				Login string `json:"login"`
@@ -750,7 +763,7 @@ func (g *GitHubApp) OpenIssues(ctx context.Context, installation int64, owner, r
 			if len(it.PullRequest) > 0 { // the issues API lists pull requests too
 				continue
 			}
-			is := GitHubIssue{Number: it.Number, Title: it.Title, Body: it.Body, URL: it.HTMLURL, Author: it.User.Login}
+			is := GitHubIssue{Number: it.Number, Title: it.Title, Body: it.Body, URL: it.HTMLURL, Author: it.User.Login, CreatedAt: it.CreatedAt}
 			for _, l := range it.Labels {
 				is.Labels = append(is.Labels, l.Name)
 			}
