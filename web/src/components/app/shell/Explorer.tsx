@@ -1,4 +1,4 @@
-// The explorer: project switcher, a short primary list (Home, My assistant, Workflows, Usage, Settings), the projects and the recent sessions.
+// The explorer: project switcher, a short primary list (Home, My assistant, Workflows, Usage, Settings), the projects and the sessions of the open space.
 import { CircleHelp, Compass, Download, Ellipsis, FileText, ChevronDown, ChevronRight, ChevronsUpDown, ChartColumn, Folder, House, LogOut, Monitor, Moon, Plus, Settings, Sun, Trash2, UserCog, Users, Brain, WifiOff, Bot, Workflow } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
@@ -305,9 +305,11 @@ export function ExplorerBody({ onNavigate }: { onNavigate?: () => void }) {
   // what waits for the person, per project (the badge beside each project)
   const waiting = new Map<string, number>();
   for (const x of [...(review?.threads ?? []), ...(review?.gates ?? []), ...(review?.tasks ?? [])]) if (x.projectId) waiting.set(x.projectId, (waiting.get(x.projectId) ?? 0) + 1);
-  // the latest sessions anywhere, the personal ones included; the rest are on the Sessions page
+  // sessions live in a space: the open project's own, or the personal ones in the personal space; every session is on the Sessions page
   const owners = new Map<string, boolean>((overview?.projects ?? []).flatMap((p) => p.threads.map((t) => [t.id, p.role === "owner"] as [string, boolean])));
-  const recent = [...(overview?.projects ?? []).flatMap((p) => p.threads), ...(overview?.personal ?? [])].filter((t) => t.kind !== "supervisor").sort(byRecent);
+  const pool = project ? project.threads : (overview?.personal ?? []);
+  const recent = pool.filter((t) => t.kind !== "supervisor").sort(byRecent);
+  const allHref = project ? `/p/${project.id}?tab=overview` : "/sessions";
   const activeKey = tabs.active?.key ?? "";
   const workflowsArea = PROJECT_AREAS.find((a) => a.id === "workflows")!;
   const inWorkflows = !!project && tabs.active?.projectId === project.id && locateTab(tabs.active.section ?? "board")?.area.id === "workflows";
@@ -399,13 +401,15 @@ export function ExplorerBody({ onNavigate }: { onNavigate?: () => void }) {
           })}
         </Section>
 
-        <Section title="Sessions" label="Recent sessions in the explorer" action={<NewSessionButton project={project} />}>
+        <Section title={project ? `Sessions in ${project.name}` : "Personal sessions"} label={project ? `Sessions in ${project.name}` : "Personal sessions"} action={<NewSessionButton project={project} />}>
           {recent.length ? (
-            recent.slice(0, RECENT_SESSIONS).map((t) => <SessionRow key={t.id} t={t} owner={owners.get(t.id)} onNavigate={onNavigate} />)
+            recent.slice(0, RECENT_SESSIONS).map((t) => (
+              <SessionRow key={t.id} t={t} owner={owners.get(t.id)} onNavigate={onNavigate} />
+            ))
           ) : overview ? (
             <p className="px-2.5 py-1 text-xs text-muted-foreground">No sessions yet</p>
           ) : null}
-          <Row href="/sessions" k="page:/sessions" onNavigate={onNavigate}>
+          <Row href={allHref} k={project ? `project:${project.id}:sessions` : "page:/sessions"} onNavigate={onNavigate}>
             <span className="text-muted-foreground">{recent.length > RECENT_SESSIONS ? `View all ${recent.length} sessions` : "View all sessions"}</span>
           </Row>
         </Section>

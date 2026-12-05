@@ -98,7 +98,7 @@ describe("Dashboard", () => {
 });
 
 describe("app shell", () => {
-  it("lists the projects with what waits in each, the recent sessions (personal ones too) and a link to all of them", async () => {
+  it("lists the projects with what waits in each, the open project's sessions and a link to all of them", async () => {
     const o = overview({
       personal: [thread("p1", { title: "Scratch notes", updatedAt: "2026-11-04T09:00:00Z" })],
       projects: [{ ...project("pr", { name: "payments" }), threads: [thread("t1", { title: "Flaky test", status: "waiting_approval" }), thread("t2", { title: "Done", status: "idle" })] }, { ...project("px", { name: "billing" }), threads: [] }],
@@ -119,20 +119,20 @@ describe("app shell", () => {
     expect((await projects.findByRole("link", { name: "payments, 1 waiting for you" })).getAttribute("href")).toBe("/#/p/pr");
     expect(projects.getByRole("link", { name: "billing" }).getAttribute("href")).toBe("/#/p/px");
     expect(projects.queryByRole("link", { name: /Flaky test/ })).toBeNull();
-    // the recent sessions, the personal ones included, then View all
-    const recent = within(nav.getByRole("region", { name: "Recent sessions in the explorer" }));
-    expect(recent.getByRole("link", { name: /Scratch notes/ }).getAttribute("href")).toBe("/#/t/p1");
+    // sessions live in their project: only the open project's, then View all of that project's sessions
+    const recent = within(nav.getByRole("region", { name: "Sessions in payments" }));
     expect(recent.getByRole("link", { name: /Flaky test/ }).getAttribute("href")).toBe("/#/t/t1");
-    expect(recent.getByRole("link", { name: "View all sessions" }).getAttribute("href")).toBe("/#/sessions");
+    expect(recent.queryByRole("link", { name: /Scratch notes/ })).toBeNull();
+    expect(recent.getByRole("link", { name: "View all sessions" }).getAttribute("href")).toBe("/#/p/pr?tab=overview");
     // Workflows follows the project in context
     expect(nav.getByRole("link", { name: "Workflows" }).getAttribute("href")).toBe("/#/p/pr?tab=workflows");
   });
 
-  it("caps the recent sessions at eight and says how many there are in all", async () => {
+  it("shows the personal sessions in the personal space, capped at eight, and says how many there are in all", async () => {
     const many = Array.from({ length: 11 }, (_, i) => thread(`t${i}`, { title: `Session ${i}`, updatedAt: `2026-11-04T10:${String(10 + i)}:00Z` }));
     mockFetch(shellRoutes(overview({ personal: many })));
     await renderApp("/");
-    const recent = within(await screen.findByRole("region", { name: "Recent sessions in the explorer" }));
+    const recent = within(await screen.findByRole("region", { name: "Personal sessions" }));
     expect((await recent.findAllByRole("link", { name: /Session \d/ }))).toHaveLength(8);
     expect(recent.getByRole("link", { name: /Session 10/ })).toBeTruthy(); // newest first
     expect(recent.getByRole("link", { name: "View all 11 sessions" })).toBeTruthy();
