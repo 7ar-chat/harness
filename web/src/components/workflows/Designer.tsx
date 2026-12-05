@@ -1,5 +1,6 @@
 import { HelpButton } from "@/components/app/help";
 // The workflow designer: the canvas, the inspector of the selected step, the checks, the version history and publishing.
+import { plural } from "@/lib/plural";
 import { ArrowLeft, ChevronDown, Copy, History, LayoutGrid, Plus, Rocket, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -236,7 +237,7 @@ function HistoryDialog({ pid, w, onClose, onRestore }: { pid: string; w: Workflo
             <li key={v.version} className="flex items-center gap-2 p-2">
               <span className="font-medium">v{v.version}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                {v.changedBy ?? "someone"} · {new Date(v.at).toLocaleString()} · {v.workflow.nodes.length} steps
+                {v.changedBy ?? "someone"} · {new Date(v.at).toLocaleString()} · {plural(v.workflow.nodes.length, "step")}
               </span>
               <Button size="sm" variant="outline" onClick={() => onRestore(v.version)} aria-label={`Restore version ${v.version}`}>
                 Restore
