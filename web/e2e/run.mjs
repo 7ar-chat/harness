@@ -175,10 +175,9 @@ async function main() {
     HARNESS_ADMINS: "local",
     HARNESS_NOTIFY_ALLOW_PRIVATE: "1", // the webhook receiver above is on loopback (scenarios l*)
     HARNESS_TAPD_ALLOW_PRIVATE: "1", // the fake TAPD above is on loopback (scenario n1)
-    // The document library and the job search are optional features whose routes answer 404 without a directory; they are on
-    // so that the References and Jobs pages render their real state (h5) instead of a "not available" one.
+    // The document library is an optional feature whose routes answer 404 without a directory; it is on so that the References
+    // page renders its real state (h5) instead of a "not available" one.
     HARNESS_DOCUMENTS_DIR: path.join(tmp, "documents"),
-    HARNESS_JOBS_DIR: path.join(tmp, "jobs"),
   };
   server = spawn(bin, ["-local", "-team"], { cwd: tmp, env, stdio: ["ignore", "pipe", "pipe"] });
   let serverLog = "";
@@ -844,7 +843,7 @@ async function main() {
 
   await step("h5. Route sweep: every top-level route and project tab renders without errors, on desktop and on a phone", async () => {
     const hp = (await post("/projects", { name: "E2E sweep" })).id;
-    const top = ["/", "/supervisor", "/inbox", "/sessions", "/settings", "/jobs", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin"];
+    const top = ["/", "/supervisor", "/inbox", "/sessions", "/settings", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin"];
     const tabs = ["board", "overview", "members", "memory", "capabilities", "roles", "schedules", "recipes", "usage", "insights", "notifications", "audit", "tasks", "requirements", "workflows", "settings"];
     const failures = [];
     const bad = [/Something went wrong/, /^Not found$/, /You do not have access to this/, /Try again/];
@@ -1665,7 +1664,7 @@ async function main() {
     // A second server with two sandbox profiles: the shared one has a single environment (h4 asserts the selector is hidden).
     const d = path.join(tmp, "second");
     for (const x of ["home", "workspace", "state"]) fs.mkdirSync(path.join(d, x), { recursive: true });
-    const env2 = { ...env, SANDBOX_IMAGES: "work=img-work,coding=img-coding", HOME: path.join(d, "home"), LOCAL_WORKSPACE: path.join(d, "workspace"), LOCAL_STATE_DIR: path.join(d, "state"), HARNESS_DOCUMENTS_DIR: path.join(d, "documents"), HARNESS_JOBS_DIR: path.join(d, "jobs") };
+    const env2 = { ...env, SANDBOX_IMAGES: "work=img-work,coding=img-coding", HOME: path.join(d, "home"), LOCAL_WORKSPACE: path.join(d, "workspace"), LOCAL_STATE_DIR: path.join(d, "state"), HARNESS_DOCUMENTS_DIR: path.join(d, "documents") };
     const child2 = spawn(bin, ["-local", "-team"], { cwd: d, env: env2, stdio: ["ignore", "pipe", "pipe"] });
     extraServers.push(child2);
     const base2 = await new Promise((resolve, reject) => {

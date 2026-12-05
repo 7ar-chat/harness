@@ -212,7 +212,7 @@ describe("app shell", () => {
     mockFetch(shellRoutes());
     const { router } = await renderApp("/");
     const hidden = () => document.querySelectorAll('[aria-hidden="true"][inert]').length;
-    await router.navigate({ href: "/jobs" });
+    await router.navigate({ href: "/settings" });
     await waitFor(() => expect(hidden()).toBe(1));
     expect(screen.getAllByRole("main")).toHaveLength(1); // only the shown tab is the landmark
     // the personal views are one tab ("Me"), so eight more places that differ

@@ -245,7 +245,7 @@ func Documents() Feature {
 // BrowserServer is the name of the MCP server whose tools drive a web browser.
 const BrowserServer = "browser"
 
-// Browser tells the agent how to use the browser tools and how to apply for jobs, when an MCP server named "browser"
+// Browser tells the agent how to use the browser tools, when an MCP server named "browser"
 // (MCP_SERVERS) is configured. Without it, it contributes nothing.
 func Browser() Feature {
 	return builtin{FeatureBrowser, func(b *Builder) error {
@@ -285,13 +285,8 @@ func Browser() Feature {
 	}}
 }
 
-// browserSection is the browser rules; the job-application mode has its own routine, so it gets only how to drive a page.
-func browserSection(_ context.Context, in agent.Input) string {
-	if in.Variant == prompts.Jobs {
-		return prompts.BrowserBasics
-	}
-	return prompts.Browser
-}
+// browserSection is the browser rules.
+func browserSection(context.Context, agent.Input) string { return prompts.Browser }
 
 // memoryOptions maps the HARNESS_MEMORY_* settings to the memory service's options.
 func memoryOptions(cfg *config.Config) memory.Options {

@@ -10,7 +10,6 @@ import { useDialogs } from "../dialogs";
 import { useShell } from "./context";
 import { useProjectActions } from "./projectActions";
 import { useTabLabel } from "./EditorTabs";
-import { useUseCases } from "@/lib/useCases";
 import { ME_AREA, PROJECT_AREAS, viewHref } from "./areas";
 import { projectHref, type EditorTab } from "./tabs";
 
@@ -36,7 +35,6 @@ function OpenTab({ tab, onPick }: { tab: EditorTab; onPick: () => void }) {
 
 export function Palette({ open, setOpen }: { open: boolean; setOpen: (o: boolean) => void }) {
   const overview = useOverview().data;
-  const useCases = useUseCases();
   const { tabs, projectId, setExplorer, setPanel } = useShell();
   const { newSession, newProject } = useDialogs();
   const { setTheme, resolvedTheme } = useTheme();
@@ -82,15 +80,6 @@ export function Palette({ open, setOpen }: { open: boolean; setOpen: (o: boolean
                 </CommandItem>
               )),
             )}
-          </CommandGroup>
-        ) : null}
-        {useCases.length ? (
-          <CommandGroup heading="Use cases">
-            {useCases.map((u) => (
-              <CommandItem key={u.id} value={`${u.command} ${u.title}`} onSelect={go(() => tabs.open(u.route))}>
-                {u.command}
-              </CommandItem>
-            ))}
           </CommandGroup>
         ) : null}
         <CommandGroup heading="Try">

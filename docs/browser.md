@@ -1,7 +1,7 @@
 # Browser and documents
 
 The agent can drive a web browser and use the files a person keeps in their **document library**. Together they let it do
-work like finding jobs and filling in application forms.
+work like researching on live sites and filling in web forms with the person's files.
 
 ## The browser
 
@@ -28,13 +28,13 @@ access token (Daytona's preview token, E2B's traffic token) is sent with every M
 Browser sandboxes get **open internet access** whatever `SANDBOX_EGRESS_ALLOWLIST` says for the code sandboxes (private and
 link-local ranges stay denied), because a browser must reach any site. The provider must be able to expose a port of a
 sandbox (Daytona preview links, E2B ports and OpenSandbox endpoints can). Daytona tiers 1 and 2 restrict sandbox internet
-access to a fixed list of hosts, so there `BROWSER_BACKEND=daytona` cannot reach job sites; use `e2b` or the `service`.
+access to a fixed list of hosts, so there `BROWSER_BACKEND=daytona` cannot reach arbitrary sites; use `e2b` or the `service`.
 
 The sandboxes are tracked in the memory of one harness process: with several replicas each keeps its own, and a restart
 leaves the running ones to the provider's own sandbox timeout (`SANDBOX_TIMEOUT_SECONDS`).
 
 **Why the default is a service and not part of the code sandbox.** The sandbox's network is deny-by-default (Daytona tiers 1 and 2 allow
-package registries, Git hosts and AI APIs only), and a browser has to reach job boards. The MCP calls come from the harness
+package registries, Git hosts and AI APIs only), and a browser has to reach arbitrary websites. The MCP calls come from the harness
 process, so the sandbox rules do not apply to them.
 
 | | |
@@ -45,10 +45,7 @@ process, so the sandbox rules do not apply to them.
 | Container | all capabilities dropped, `no-new-privileges`, 3 GB, 2 CPUs, 512 processes |
 
 What it cannot do: log in to a site for the user (LinkedIn, Indeed and similar ban automated sessions and use CAPTCHAs; the
-agent is told to stop and hand over the link), solve a CAPTCHA, or keep a page open between two messages. That last point shapes
-the job flow: the agent first writes the answers for each application as a draft and stops, and after the user approves it
-opens the form again, fills it in and submits. **The "ask before submitting" rule is an instruction to the model, not a
-technical gate.** Review what it says it submitted.
+agent is told to stop and hand over the link), solve a CAPTCHA, or keep a page open between two messages.
 
 ## The document library
 

@@ -55,7 +55,7 @@ describe("areas registry", () => {
     expect(tabFor("/p/p1", { tab: "board" })?.key).not.toBe(tabFor("/p/p1", { tab: "workflows" })?.key);
     expect(tabFor("/p/p1", { tab: "members" })?.href).toBe("/p/p1?tab=members");
     expect(tabFor("/connectors", {})?.key).toBe(tabFor("/memory", {})?.key);
-    expect(tabFor("/jobs", {})?.key).toBe("page:/jobs");
+    expect(tabFor("/admin", {})?.key).toBe("page:/admin");
   });
 
   it("hides the owner-only view from everyone else", () => {

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { axeScan, describe } from "./axe.mjs";
 
-const TOP = ["/", "/supervisor", "/inbox", "/jobs", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin", "/help"];
+const TOP = ["/", "/supervisor", "/inbox", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin", "/help"];
 // the project tabs of the h5 route sweep
 export const TABS = ["board", "overview", "members", "memory", "capabilities", "roles", "schedules", "recipes", "usage", "insights", "notifications", "audit", "tasks", "requirements", "workflows", "settings"];
 
@@ -314,8 +314,8 @@ export async function runP(h) {
     if (all.length) throw new Error(all.join("\n"));
   });
 
-  // t. The short navigation: a short explorer, five project areas as the project page's tabs, views as sub-navigation, job search as a use case
-  await step("t1. Navigation: the explorer lists the short set; Work and its views change the tab id in the URL; Job search is a use case on the Dashboard and in the palette, not in the explorer", async () => {
+  // t. The short navigation: a short explorer, five project areas as the project page's tabs, views as sub-navigation
+  await step("t1. Navigation: the explorer lists the short set; Work and its views change the tab id in the URL", async () => {
     const pid = proj?.id ?? (await post("/projects", { name: "E2E nav" })).id;
     const c = await mk("dark", DESK);
     const pg = await c.newPage();
@@ -326,7 +326,7 @@ export async function runP(h) {
       const short = ["Home", "My assistant", "Workflows", "Usage", "Settings"];
       const names = (await explorer.getByRole("link").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim().replace(/^Home \d+$/, "Home")); // the count badge is part of the link's text
       eq(names.filter((n) => short.includes(n)), short, "the explorer's places, in order");
-      for (const old of [/^Jobs?\b/i, /^Job search/i, /^References/, /^Connectors/, /^Members/, /^Usage \S/, /^Audit/, /^Recipes/, /^Schedules/, /^Roles/, /^Insights/, /^Work$/, /^Automation/, /^Me$/, /^My (memory|schedules|roles|tools)/]) {
+      for (const old of [/^References/, /^Connectors/, /^Members/, /^Usage \S/, /^Audit/, /^Recipes/, /^Schedules/, /^Roles/, /^Insights/, /^Work$/, /^Automation/, /^Me$/, /^My (memory|schedules|roles|tools)/]) {
         const left = names.filter((n) => old.test(n));
         eq(left, [], `no explorer link like ${old}`);
       }
@@ -355,17 +355,6 @@ export async function runP(h) {
       // Me
       await pg.goto(`${base}/#/references`);
       await visible(main.getByRole("tablist", { name: "Me views" }), "the Me views");
-      // Job search: a use case
-      await pg.goto(`${base}/#/`);
-      const cases = pg.getByRole("region", { name: "Use cases" });
-      await visible(cases.getByRole("link", { name: /Job search assistant/ }), "the Job search card on the Dashboard");
-      await pg.keyboard.press("Control+k");
-      await pg.getByPlaceholder(/Jump to a session/).fill("use case");
-      const entry = pg.getByRole("option", { name: "Use case: Job search" });
-      await visible(entry, "the palette entry");
-      await entry.click();
-      await poll(async () => /#\/jobs$/.test(pg.url()), "the job search page opened");
-      await visible(main.getByRole("heading", { name: "Job search" }), "the Job search page");
     } finally {
       await c.close();
     }

@@ -14,7 +14,7 @@ ARG PLAYWRIGHT_MCP_VERSION
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     NODE_ENV=production
 
-# --with-deps installs the shared libraries Chromium needs; fonts so pages (and CJK/Arabic job ads) render.
+# --with-deps installs the shared libraries Chromium needs; fonts so pages (including CJK and Arabic ones) render.
 RUN npm install -g --no-fund --no-audit @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} \
     && npx --yes playwright@$(node -p "require('/usr/local/lib/node_modules/@playwright/mcp/package.json').dependencies.playwright || require('/usr/local/lib/node_modules/@playwright/mcp/package.json').dependencies['playwright-core']" | sed 's/[^0-9.a-z-]//g') install --with-deps chromium \
     && apt-get install -y --no-install-recommends fonts-liberation fonts-noto-core fonts-noto-color-emoji curl \

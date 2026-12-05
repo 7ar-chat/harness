@@ -9,7 +9,7 @@ import { ProjectPage } from "@/pages/ProjectPage";
 import { SessionsPage } from "@/pages/Sessions";
 import { SettingsHubPage } from "@/pages/SettingsHub";
 import { SessionTab, SupervisorPage } from "@/pages/SessionPage";
-import { AdminPage, CapabilitiesPage, ConnectorsPage, HelpPage, InsightsPage, JobsPage, MemoryPage, ProfilePage, ReferencesPage, RolesPage, SchedulesPage, UsagePage } from "@/lib/lazyPages";
+import { AdminPage, CapabilitiesPage, ConnectorsPage, HelpPage, InsightsPage, MemoryPage, ProfilePage, ReferencesPage, RolesPage, SchedulesPage, UsagePage } from "@/lib/lazyPages";
 import { PlaceCtx, placeOf } from "@/lib/place";
 import { TabActiveProvider } from "@/lib/tabActive";
 import { ErrorBoundary } from "../ErrorBoundary";
@@ -22,7 +22,6 @@ export const KEEP_ALIVE = 8;
 const PAGES: Record<string, () => ReactNode> = {
   "/supervisor": () => <SupervisorPage />,
   "/inbox": () => <InboxPage />,
-  "/jobs": () => <JobsPage />,
   "/references": () => <ReferencesPage />,
   "/connectors": () => <ConnectorsPage />,
   "/capabilities": () => <CapabilitiesPage />,

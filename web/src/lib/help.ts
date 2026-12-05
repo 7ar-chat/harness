@@ -55,21 +55,9 @@ A project page has at most five tabs at the top. Each is an **area**, and an are
 | **Usage** | Usage & caps, Insights |
 | **Settings** | General, Members, Roles, Tools & skills, Schedules, Notifications, Activity (who did what) |
 
-**Settings** in the explorer is yours across every project: job search, schedules, library, connectors, tools and skills, roles, memory, your account (and Admin for administrators). **My assistant** is your personal agent.
+**Settings** in the explorer is yours across every project: schedules, library, connectors, tools and skills, roles, memory, your account (and Admin for administrators). **My assistant** is your personal agent.
 
-Looking for something by name? Press **Ctrl/Cmd + K** and type it: every view is in the palette. Ready-made setups such as job search are not areas, see [Use cases](help:use-cases).`,
-  },
-  {
-    slug: "use-cases",
-    title: "Use cases",
-    group: "Concepts",
-    summary: "Ready-made setups built on top of the platform, such as job search.",
-    keywords: "use case job search jobs cv templates ready made",
-    body: `7ar is a platform: projects, sessions, tasks, workflows and memory. A **use case** is a ready-made setup built on top of it for one purpose. It is not a part of the platform itself, so it does not have a place in the explorer.
-
-Today there is one: **Job search assistant**. It reads your CV, finds and tracks openings, and asks you only what it cannot know.
-
-You find use cases on the **Dashboard**, in the **Use cases** row, and in the command palette (**Ctrl/Cmd + K**, then type "use case"). A use case only shows up when your server has it turned on. More will be added the same way.`,
+Looking for something by name? Press **Ctrl/Cmd + K** and type it: every view is in the palette.`,
   },
   {
     slug: "sessions",

@@ -1,10 +1,9 @@
 // Settings: one page that lists everything that is yours across every project (and the server's administration for admins), as cards
 // that open the existing pages. The pages keep their own routes, so old links still work.
-import { Bot, BookOpen, Brain, Briefcase, CalendarClock, Plug, Shield, Sparkles, UserCog, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, BookOpen, Brain, CalendarClock, Plug, Shield, Sparkles, UserCog, Wrench, type LucideIcon } from "lucide-react";
 import { useMe } from "@/api/queries";
 import { NavLink } from "@/components/app/shell/context";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useUseCases } from "@/lib/useCases";
 
 interface Entry {
   href: string;
@@ -41,9 +40,7 @@ function Card({ e }: { e: Entry }) {
 
 export function SettingsHubPage() {
   const isAdmin = !!useMe().data?.admin;
-  const jobs = useUseCases().some((u) => u.route === "/jobs");
   const entries = [
-    ...(jobs ? [{ href: "/jobs", title: "Jobs", text: "The job search assistant: openings found from your CV", icon: Briefcase }] : []),
     ...ENTRIES,
     ...(isAdmin ? [{ href: "/admin", title: "Admin", text: "People, approvals and the server's configuration", icon: Shield }] : []),
   ];

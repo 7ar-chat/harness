@@ -316,7 +316,7 @@ export function ExplorerBody({ onNavigate }: { onNavigate?: () => void }) {
   const activeKey = tabs.active?.key ?? "";
   const workflowsArea = PROJECT_AREAS.find((a) => a.id === "workflows")!;
   const inWorkflows = !!project && tabs.active?.projectId === project.id && locateTab(tabs.active.section ?? "board")?.area.id === "workflows";
-  const settingsOn = activeKey === "page:/settings" || (activeKey === "page:me" && tabs.active?.href !== "/usage") || ["page:/jobs", "page:/profile", "page:/admin"].includes(activeKey);
+  const settingsOn = activeKey === "page:/settings" || (activeKey === "page:me" && tabs.active?.href !== "/usage") || ["page:/profile", "page:/admin"].includes(activeKey);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-2 px-2 pb-1 pt-2", narrow && "pr-12")}>

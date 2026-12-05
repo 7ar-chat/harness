@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const TOP = ["/", "/supervisor", "/inbox", "/jobs", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin", "/help"];
+const TOP = ["/", "/supervisor", "/inbox", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin", "/help"];
 const TABS = ["board", "overview", "members", "memory", "capabilities", "roles", "schedules", "recipes", "usage", "insights", "notifications", "audit", "tasks", "requirements", "workflows", "settings"];
 
 export async function runShots(h) {

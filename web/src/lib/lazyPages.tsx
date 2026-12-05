@@ -24,7 +24,6 @@ export function lazyPage<M, K extends keyof M>(load: () => Promise<M>, name: K):
 export const AdminPage = lazyPage(() => import("@/pages/Admin"), "AdminPage");
 export const HelpPage = lazyPage(() => import("@/pages/Help"), "HelpPage");
 export const InsightsPage = lazyPage(() => import("@/pages/Insights"), "InsightsPage");
-export const JobsPage = lazyPage(() => import("@/pages/Jobs"), "JobsPage");
 export { MemoryPage } from "@/pages/Memory"; // also used by the project page and the session page, so it is not a chunk of its own
 export const ProfilePage = lazyPage(() => import("@/pages/Profile"), "ProfilePage");
 export const ReferencesPage = lazyPage(() => import("@/pages/Profile"), "ReferencesPage");

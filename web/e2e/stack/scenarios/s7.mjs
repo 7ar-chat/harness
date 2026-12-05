@@ -103,7 +103,7 @@ export const steps = [
 
       // read everything the person can read, on both replicas, and look for the secret values
       const paths = [
-        "/me", "/me/preferences", "/me/schedules", "/me/notifications", "/me/insights", "/me/documents", "/me/jobs", "/connectors", "/git-hosts", "/admin/users", "/executors",
+        "/me", "/me/preferences", "/me/schedules", "/me/notifications", "/me/insights", "/me/documents", "/connectors", "/git-hosts", "/admin/users", "/executors",
         "/projects", "/overview", "/needs-review", "/usage?scope=me", "/supervisor/settings", "/memory", "/recipes", "/templates", "/environments", "/models", "/commands",
         `/projects/${proj.id}`, `/projects/${proj.id}/members`, `/projects/${proj.id}/invites`, `/projects/${proj.id}/executors`, `/projects/${proj.id}/notification-channels`,
         `/projects/${proj.id}/notifications`, `/projects/${proj.id}/notifications/log`, `/projects/${proj.id}/requirements`, `/projects/${proj.id}/requirements/settings`,

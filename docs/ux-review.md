@@ -50,7 +50,6 @@ Severity: blocker (cannot use), confusing (a newcomer stalls or misreads), polis
 | 4 | Needs you | Title with no explanation of what lands here | confusing | One-line explanation under the title | fixed |
 | 5 | Requirement detail | Primary button said "Dispatch" (jargon, not used in the glossary) | confusing | "Hand to an agent", the same words as the Getting started step | fixed |
 | 6 | Admin | No explanation, and two h1 headings (Admin, Users) | confusing | One-line intro, inner heading is now a level 2 heading | fixed |
-| 7 | Job search on a phone | The tab "Applied (0)" is cut off, the row cannot be seen in full | confusing | The tab list wraps | fixed |
 | 8 | Workflow designer on a phone | Tapping a step shows nothing: the inspector is below the canvas, out of view | confusing | The inspector scrolls into view when a step is chosen on a narrow screen | fixed |
 | 9 | Usage and Notifications tables on a phone | Scrollable table not reachable by keyboard (axe scrollable-region-focusable, 6 scans) | confusing | Focusable labelled region | fixed |
 | 10 | My settings, executor availability | The badge text changed to "not checked" but the e2e still expected "unknown" | polish | e2e accepts the new wording | fixed |
@@ -103,7 +102,6 @@ Second-order effect caught by the axe e2e and fixed in the same change: the new 
 | 4: Needs you | `ux-final/desktop-dark/route-inbox.png` | `ux-after/desktop-dark/route-inbox.png` |
 | 5: Hand to an agent | `ux-final/desktop-dark/tab-requirement-detail.png` | `ux-after/desktop-dark/tab-requirement-detail.png` |
 | 6: Admin | `ux-final/desktop-dark/route-admin.png` | `ux-after/desktop-dark/route-admin.png` |
-| 7: Job search tabs on a phone | `ux-final/phone-dark/route-jobs.png` | `ux-after/phone-dark/route-jobs.png` |
 | 8: designer inspector on a phone | `ux-final/phone-dark/dlg-workflow-node-inspector.png` | `ux-after/phone-dark/dlg-workflow-node-inspector.png` |
 | 11: repository placeholder | `ux-final/desktop-dark/tab-settings.png` | `ux-after/desktop-dark/tab-settings.png` |
 | 13 and 22: executor editor (now captured) | not captured | `ux-after/desktop-dark/dlg-executor-editor.png` |
@@ -123,10 +121,10 @@ Second-order effect caught by the axe e2e and fixed in the same change: the new 
 
 (All paths are under `/private/tmp/claude-501/-Users-ghazi-projects-harness/689d5953-4b78-4369-984a-e47c2f2a6d41/scratchpad/`.)
 
-## Navigation consolidation (before: 27 links; after: 9)
+## Navigation consolidation (before: 26 links; after: 9)
 
-The request: "there are too many tabs; job search is a use case, not a feature of the platform". The interface had about
-27 places to go to. They are regrouped, not removed: every view, every tab id (`?tab=members`, `?tab=usage`...), every
+The request: "there are too many tabs". The interface had about
+26 places to go to. They are regrouped, not removed: every view, every tab id (`?tab=members`, `?tab=usage`...), every
 route and every deep parameter (`task=`, `req=`, `wf=`, `run=`) still works, so notifications, onboarding, help and the
 e2e scenarios did not change their links.
 
@@ -136,9 +134,9 @@ e2e scenarios did not change their links.
 * Project, "Work": Board, Requirements, Tasks & triggers, Workflows & runs, Insights (5)
 * Project, "Setup" (folded): Roles & executors, Schedules, Recipes, Notifications, Memory & docs, Members & access, Tools &
   skills, Audit log (8)
-* Personal: My assistant, Job search, References, Connectors, My memory, My schedules, My roles, My tools & skills (8)
+* Personal: My assistant, References, Connectors, My memory, My schedules, My roles, My tools & skills (7)
 * Bottom: Usage & caps, Project settings (owners) or My insights and Usage & caps (no project) (2 to 3)
-* Total: 25 to 27 links (plus the sessions lists), 16 project tab ids, 17 routes
+* Total: 24 to 26 links (plus the sessions lists), 16 project tab ids, 16 routes
 
 ### After
 
@@ -168,10 +166,6 @@ sub-navigation. A tab strip saved before this change is folded into one tab per 
 
 ### Decisions
 
-* **Job search is a use case.** Removed from the explorer. It is offered, only when the server has it (the same 404 and 501
-  check the page itself uses), as a card in a **Use cases** section on the Dashboard (also on the empty Dashboard, next
-  to "Try it with a sample"), as the palette entry "Use case: Job search", in the help article "Use cases" and in
-  docs/jobs.md. The list is data (`web/src/lib/useCases.ts`): adding a use case is adding a row. The backend is untouched.
 * **Usage & caps** left the bottom of the explorer: it is a view of Insights (it is about what the project spent).
 * **Recipes** are Automation (they make schedules, tasks and triggers). **Audit log** is **Activity**, next to the
   numbers. **Notifications**, **Members**, **Roles**, **Tools** and **Memory** are configuration: Settings.
