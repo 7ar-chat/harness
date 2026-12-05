@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dashboard } from "@/pages/Dashboard";
 import { InboxPage } from "@/pages/Inbox";
 import { ProjectPage } from "@/pages/ProjectPage";
+import { SessionsPage } from "@/pages/Sessions";
+import { SettingsHubPage } from "@/pages/SettingsHub";
 import { SessionTab, SupervisorPage } from "@/pages/SessionPage";
 import { AdminPage, CapabilitiesPage, ConnectorsPage, HelpPage, InsightsPage, JobsPage, MemoryPage, ProfilePage, ReferencesPage, RolesPage, SchedulesPage, UsagePage } from "@/lib/lazyPages";
 import { PlaceCtx, placeOf } from "@/lib/place";
@@ -32,6 +34,8 @@ const PAGES: Record<string, () => ReactNode> = {
   "/profile": () => <ProfilePage />,
   "/admin": () => <AdminPage />,
   "/help": () => <HelpPage />,
+  "/settings": () => <SettingsHubPage />,
+  "/sessions": () => <SessionsPage />,
 };
 
 /** The Me area: one tab, its views as a sub-navigation above the page of the shown view. */

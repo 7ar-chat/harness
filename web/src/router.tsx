@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Dashboard } from "@/pages/Dashboard";
 import { InboxPage } from "@/pages/Inbox";
 import { ProjectPage } from "@/pages/ProjectPage";
+import { SessionsPage } from "@/pages/Sessions";
+import { SettingsHubPage } from "@/pages/SettingsHub";
 import { SessionPage, SupervisorPage } from "@/pages/SessionPage";
 import { AdminPage, CapabilitiesPage, ConnectorsPage, HelpPage, InsightsPage, JobsPage, MemoryPage, ProfilePage, ReferencesPage, RolesPage, SchedulesPage, UsagePage } from "@/lib/lazyPages";
 import { FeedProvider } from "@/lib/feed";
@@ -113,6 +115,8 @@ const routeTree = root.addChildren([
     validateSearch: (s: Record<string, unknown>): { a?: string } => ({ a: typeof s.a === "string" && s.a ? s.a : undefined }),
   }),
   createRoute({ getParentRoute: () => root, path: "/admin", component: AdminPage }),
+  createRoute({ getParentRoute: () => root, path: "/settings", component: SettingsHubPage }),
+  createRoute({ getParentRoute: () => root, path: "/sessions", component: SessionsPage }),
 ]);
 
 export const router = createRouter({ routeTree, history: createHashHistory(), defaultPreload: "intent" });

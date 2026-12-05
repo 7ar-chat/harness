@@ -98,10 +98,10 @@ describe("Dashboard", () => {
 });
 
 describe("app shell", () => {
-  it("shows the selected project's sessions and what needs you in the explorer, and the personal space apart", async () => {
+  it("lists the projects with what waits in each, the recent sessions (personal ones too) and a link to all of them", async () => {
     const o = overview({
-      personal: [thread("p1", { title: "Scratch notes" })],
-      projects: [{ ...project("pr", { name: "payments" }), threads: [thread("t1", { title: "Flaky test", status: "waiting_approval" }), thread("t2", { title: "Done", status: "idle" })] }],
+      personal: [thread("p1", { title: "Scratch notes", updatedAt: "2026-11-04T09:00:00Z" })],
+      projects: [{ ...project("pr", { name: "payments" }), threads: [thread("t1", { title: "Flaky test", status: "waiting_approval" }), thread("t2", { title: "Done", status: "idle" })] }, { ...project("px", { name: "billing" }), threads: [] }],
     });
     const waiting = thread("t1", { title: "Flaky test", status: "waiting_approval" });
     mockFetch({
@@ -112,24 +112,48 @@ describe("app shell", () => {
     await renderApp("/");
     const nav = within(await screen.findByRole("navigation", { name: "Explorer" }));
     expect((await screen.findByRole("button", { name: /^Switch project/ })).textContent).toContain("payments");
-    const needs = within(nav.getByRole("region", { name: /^Needs you in the explorer/ }));
-    expect((await needs.findByRole("link", { name: /Flaky test/ })).getAttribute("href")).toBe("/#/t/t1");
-    expect(nav.getByRole("region", { name: "Sessions" })).toBeTruthy();
-    expect(nav.getByRole("link", { name: /Scratch notes/ }).getAttribute("href")).toBe("/#/t/p1");
-    expect(nav.getByRole("link", { name: "Automation" }).getAttribute("href")).toBe("/#/p/pr?tab=workflows");
-    expect(nav.getByLabelText("1 waiting for you")).toBeTruthy(); // the inbox count
+    // Home carries the count of everything waiting
+    expect(within(nav.getByRole("link", { name: /^Home/ })).getByLabelText("1 waiting for you")).toBeTruthy();
+    // projects only, each with its own count; no session is nested under a project
+    const projects = within(nav.getByRole("region", { name: "Projects" }));
+    expect((await projects.findByRole("link", { name: "payments, 1 waiting for you" })).getAttribute("href")).toBe("/#/p/pr");
+    expect(projects.getByRole("link", { name: "billing" }).getAttribute("href")).toBe("/#/p/px");
+    expect(projects.queryByRole("link", { name: /Flaky test/ })).toBeNull();
+    // the recent sessions, the personal ones included, then View all
+    const recent = within(nav.getByRole("region", { name: "Recent sessions in the explorer" }));
+    expect(recent.getByRole("link", { name: /Scratch notes/ }).getAttribute("href")).toBe("/#/t/p1");
+    expect(recent.getByRole("link", { name: /Flaky test/ }).getAttribute("href")).toBe("/#/t/t1");
+    expect(recent.getByRole("link", { name: "View all sessions" }).getAttribute("href")).toBe("/#/sessions");
+    // Workflows follows the project in context
+    expect(nav.getByRole("link", { name: "Workflows" }).getAttribute("href")).toBe("/#/p/pr?tab=workflows");
+  });
+
+  it("caps the recent sessions at eight and says how many there are in all", async () => {
+    const many = Array.from({ length: 11 }, (_, i) => thread(`t${i}`, { title: `Session ${i}`, updatedAt: `2026-11-04T10:${String(10 + i)}:00Z` }));
+    mockFetch(shellRoutes(overview({ personal: many })));
+    await renderApp("/");
+    const recent = within(await screen.findByRole("region", { name: "Recent sessions in the explorer" }));
+    expect((await recent.findAllByRole("link", { name: /Session \d/ }))).toHaveLength(8);
+    expect(recent.getByRole("link", { name: /Session 10/ })).toBeTruthy(); // newest first
+    expect(recent.getByRole("link", { name: "View all 11 sessions" })).toBeTruthy();
   });
 
   it("offers read-only members no 'new session' action", async () => {
     const o = overview({ projects: [{ ...project("pr", { name: "ro", role: "viewer" }), threads: [] }, { ...project("pw", { name: "rw", role: "member" }), threads: [] }] });
     mockFetch(shellRoutes(o));
     const a = await renderApp("/p/pw");
-    expect(await screen.findByLabelText("New session in rw")).toBeTruthy();
+    const add = await screen.findByRole("button", { name: "New session" });
+    fireEvent.keyDown(add, { key: "Enter" });
+    const menu = within(await screen.findByRole("menu"));
+    expect(menu.getByRole("menuitem", { name: "New session in rw" })).toBeTruthy();
+    expect(menu.getByRole("menuitem", { name: "New personal session" })).toBeTruthy();
     a.unmount();
     await renderApp("/p/pr");
     await screen.findByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(screen.getByRole("button", { name: /^Switch project/ }).textContent).toContain("ro"));
-    expect(screen.queryByLabelText("New session in ro")).toBeNull();
+    // a viewer's "+" only starts a personal session
+    expect(screen.getByRole("button", { name: "New personal session" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New session" })).toBeNull();
   });
 
   it("opens each place it is sent to as a tab, focuses a known one, and closes tabs", async () => {
@@ -137,19 +161,19 @@ describe("app shell", () => {
     mockFetch({ ...shellRoutes(o), "GET /api/projects/pr": project("pr", { name: "payments" }), "GET /api/threads/t1": { ...thread("t1"), messages: [], activeRun: null, pendingApproval: null, pendingQuestion: null } });
     const { router } = await renderApp("/");
     const strip = within(await screen.findByRole("tablist", { name: "Open editors" }));
-    expect(strip.getByRole("tab", { name: "Dashboard", selected: true })).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Automation" }));
-    await waitFor(() => expect(strip.getByRole("tab", { name: "Automation · Workflows", selected: true })).toBeTruthy());
+    expect(strip.getByRole("tab", { name: "Home", selected: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Workflows" }));
+    await waitFor(() => expect(strip.getByRole("tab", { name: "Workflows", selected: true })).toBeTruthy());
     expect(strip.getAllByRole("tab")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("link", { name: "Automation" })); // focusing it again adds nothing
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Explorer" })).getByRole("link", { name: "Workflows" })); // focusing it again adds nothing
     expect(strip.getAllByRole("tab")).toHaveLength(2);
     // another view of the same area is the same tab: its title follows
-    fireEvent.click(await screen.findByRole("tab", { name: "Schedules" }));
-    await waitFor(() => expect(strip.getByRole("tab", { name: "Automation · Schedules", selected: true })).toBeTruthy());
+    fireEvent.click(await screen.findByRole("tab", { name: "Recipes" }));
+    await waitFor(() => expect(strip.getByRole("tab", { name: "Workflows · Recipes", selected: true })).toBeTruthy());
     expect(strip.getAllByRole("tab")).toHaveLength(2);
-    fireEvent.click(strip.getByRole("tab", { name: "Dashboard" }));
+    fireEvent.click(strip.getByRole("tab", { name: "Home" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-    fireEvent.click(strip.getByLabelText("Close Automation · Schedules"));
+    fireEvent.click(strip.getByLabelText("Close Workflows · Recipes"));
     await waitFor(() => expect(strip.getAllByRole("tab")).toHaveLength(1));
   });
 

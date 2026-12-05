@@ -67,7 +67,7 @@ describe("use cases", () => {
 });
 
 describe("palette finds every view by name", () => {
-  it.each([["Members", "Settings · Members & access"], ["Usage", "Insights · Usage & caps"], ["Audit", "Insights · Activity"], ["Notifications", "Settings · Notifications"], ["Recipes", "Automation · Recipes"], ["References", "Me · Library"]])("%s", async (q, label) => {
+  it.each([["Members", "Settings · Members"], ["Usage", "Usage · Usage & caps"], ["Audit", "Settings · Activity"], ["Notifications", "Settings · Notifications"], ["Recipes", "Workflows · Recipes"], ["References", "Me · Library"]])("%s", async (q, label) => {
     mockFetch(withProject());
     await renderApp("/p/pr");
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
@@ -83,12 +83,14 @@ describe("explorer", () => {
     mockFetch(withProject());
     await renderApp("/p/pr");
     const nav = within(await screen.findByRole("navigation", { name: "Explorer" }));
-    await nav.findByRole("link", { name: "Work" });
-    const names = nav.getAllByRole("link").map((a) => a.textContent?.replace(/\s+/g, " ").trim());
-    // places first, sessions are listed too
-    expect(names.filter((n) => n && !/^Session /.test(n))).toEqual(["Dashboard", "Needs you", "Work", "Automation", "Insights", "Settings", "My assistant", "Me"]);
-    // one Settings (the project's); the account link under the list has its own name
-    expect(screen.getAllByRole("link", { name: "Settings" })).toHaveLength(1);
-    expect(screen.getAllByRole("link", { name: "Account" })).toHaveLength(1);
+    await nav.findByRole("link", { name: "Workflows" });
+    const primary = nav.getAllByRole("link").slice(0, 5).map((a) => a.textContent?.replace(/\s+/g, " ").trim());
+    expect(primary).toEqual(["Home", "My assistant", "Workflows", "Usage", "Settings"]);
+    // the projects, then the recent sessions; no project's areas in the explorer (they are the project page's tabs)
+    expect(within(nav.getByRole("region", { name: "Projects" })).getAllByRole("link").map((a) => a.textContent)).toEqual(["payments"]);
+    expect(nav.queryByRole("link", { name: "Work" })).toBeNull();
+    // one Settings in the explorer (yours); the project's Settings is a tab of the project page
+    expect(nav.getAllByRole("link", { name: "Settings" })).toHaveLength(1);
+    expect(nav.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/#/settings");
   });
 });

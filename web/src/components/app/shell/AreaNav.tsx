@@ -1,5 +1,6 @@
 // The sub-navigation of an area: its views as a row of pill tabs at the top of the page. A real tablist: one tab stops (the shown one), arrow
-// keys, Home and End move between views (and show them), the shown view is aria-selected. The row scrolls sideways on a phone, never the page.
+// keys, Home and End move between views (and show them), the shown view is aria-selected. The row wraps on a phone, so the page never scrolls
+// sideways.
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,8 @@ export function AreaNav({ area, current, projectId, owner = true, navClassName, 
     requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-view="${CSS.escape(v.id)}"]`)?.focus());
   };
   const tabId = (id: string) => `${uid}-tab-${id}`;
+  // an area with a single view (Memory) needs no sub-navigation
+  if (views.length < 2) return <div className={panelClassName}>{children}</div>;
   return (
     <>
       <div className={cn("pb-1", navClassName)}>

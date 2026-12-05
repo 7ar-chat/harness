@@ -247,8 +247,8 @@ export async function runP(h) {
         window.__clsLog.length = 0;
       });
       await nav();
-      await click(pg.getByRole("navigation", { name: "Explorer" }).getByRole("link", { name: /^Needs you/ }), "Needs you");
-      await check("needs you", pg.getByRole("main").getByRole("heading", { name: "Needs you" }), "the Needs you page");
+      await click(pg.getByRole("navigation", { name: "Explorer" }).getByRole("link", { name: /^Home/ }), "Home");
+      await check("needs you", pg.getByRole("main").getByRole("heading", { name: "Dashboard" }), "the dashboard, with what needs you first");
       const item = pg.getByRole("main").getByRole("link", { name: /Try 7ar/ });
       // (the list holds everything that waits across all projects, so the item may sit below the first screen of a busy account)
       await visible(item, "the waiting session in the list");
@@ -260,7 +260,7 @@ export async function runP(h) {
       // 5. a task from the Tasks tab
       await nav();
       const explorer = pg.getByRole("navigation", { name: "Explorer" });
-      await click(explorer.getByRole("link", { name: "Work", exact: true }), "Work");
+      await click(explorer.getByRole("region", { name: "Projects" }).getByRole("link").first(), "the project (its Work area)");
       await click(pg.getByRole("main").getByRole("tab", { name: "Tasks", exact: true }), "the Tasks view");
       const first = pg.getByRole("main").getByRole("button", { name: /Create your first task|New task/ });
       await check("tasks", first, "the create task button");
@@ -280,7 +280,7 @@ export async function runP(h) {
       await gone(pg.getByRole("dialog"), "the task form closed");
       // 6. a recipe
       await nav();
-      await click(explorer.getByRole("link", { name: "Automation", exact: true }), "Automation");
+      await click(explorer.getByRole("link", { name: "Workflows", exact: true }), "Workflows");
       await click(pg.getByRole("main").getByRole("tab", { name: "Recipes", exact: true }), "the Recipes view");
       const search = pg.getByLabel("Search recipes");
       await check("recipes", search, "the recipe search");
@@ -314,7 +314,7 @@ export async function runP(h) {
     if (all.length) throw new Error(all.join("\n"));
   });
 
-  // t. The short navigation: four project areas and Me, views as sub-navigation, job search as a use case
+  // t. The short navigation: a short explorer, five project areas as the project page's tabs, views as sub-navigation, job search as a use case
   await step("t1. Navigation: the explorer lists the short set; Work and its views change the tab id in the URL; Job search is a use case on the Dashboard and in the palette, not in the explorer", async () => {
     const pid = proj?.id ?? (await post("/projects", { name: "E2E nav" })).id;
     const c = await mk("dark", DESK);
@@ -322,19 +322,20 @@ export async function runP(h) {
     try {
       await pg.goto(`${base}/#/p/${pid}`);
       const explorer = pg.getByRole("navigation", { name: "Explorer" });
-      await visible(explorer.getByRole("link", { name: "Work", exact: true }), "the Work area");
-      const short = ["Dashboard", "Needs you", "Work", "Automation", "Insights", "Settings", "My assistant", "Me"];
-      const names = (await explorer.getByRole("link").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim().replace(/^Needs you \d+$/, "Needs you")); // the count badge is part of the link's text
+      await visible(explorer.getByRole("link", { name: "Workflows", exact: true }), "the Workflows link");
+      const short = ["Home", "My assistant", "Workflows", "Usage", "Settings"];
+      const names = (await explorer.getByRole("link").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim().replace(/^Home \d+$/, "Home")); // the count badge is part of the link's text
       eq(names.filter((n) => short.includes(n)), short, "the explorer's places, in order");
-      for (const old of [/^Jobs?\b/i, /^Job search/i, /^References/, /^Connectors/, /^Members/, /^Usage/, /^Audit/, /^Recipes/, /^Schedules/, /^Roles/, /^Insights \S/, /^My (memory|schedules|roles|tools)/]) {
+      for (const old of [/^Jobs?\b/i, /^Job search/i, /^References/, /^Connectors/, /^Members/, /^Usage \S/, /^Audit/, /^Recipes/, /^Schedules/, /^Roles/, /^Insights/, /^Work$/, /^Automation/, /^Me$/, /^My (memory|schedules|roles|tools)/]) {
         const left = names.filter((n) => old.test(n));
         eq(left, [], `no explorer link like ${old}`);
       }
-      eq(await pg.getByRole("link", { name: "Settings", exact: true }).count(), 1, "one Settings (the project's); the account link is called Account");
-      eq(await pg.getByRole("link", { name: "Account", exact: true }).count(), 1, "the account link");
-      // Work, then its views: the tab id follows
-      await explorer.getByRole("link", { name: "Work", exact: true }).click();
+      eq(await explorer.getByRole("link", { name: "Settings", exact: true }).count(), 1, "one Settings in the explorer (yours)");
       const main = pg.getByRole("main");
+      const areas = main.getByRole("navigation", { name: "Project areas" });
+      eq((await areas.getByRole("link").allInnerTexts()).map((t) => t.trim()), ["Work", "Workflows", "Memory", "Usage", "Settings"], "the project's five areas");
+      // Work, then its views: the tab id follows
+      await areas.getByRole("link", { name: "Work", exact: true }).click();
       await visible(main.getByRole("tablist", { name: "Work views" }), "the Work views");
       const tabId = () => new URL(pg.url().replace("#/", "")).searchParams.get("tab");
       eq(tabId(), "board", "Work opens on the board");
@@ -344,13 +345,13 @@ export async function runP(h) {
       await poll(async () => tabId() === "requirements", "tab=requirements in the URL");
       await visible(pg.getByRole("tablist", { name: "Open editors" }).getByRole("tab", { name: "Work · Requirements", selected: true }), "one editor tab for the area, titled with the view");
       // the area remembers its view; an old deep link still lands in the right area
-      await explorer.getByRole("link", { name: "Insights", exact: true }).click();
+      await areas.getByRole("link", { name: "Usage", exact: true }).click();
       await main.getByRole("tab", { name: "Usage & caps", exact: true }).focus();
       await pg.keyboard.press("ArrowRight");
-      await poll(async () => tabId() === "audit", "ArrowRight moved to Activity (tab=audit)");
+      await poll(async () => tabId() === "insights", "ArrowRight moved to Insights (tab=insights)");
       await pg.goto(`${base}/#/p/${pid}?tab=members`);
-      await visible(main.getByRole("tab", { name: "Members & access", selected: true }), "the Members view in Settings");
-      eq(await explorer.getByRole("link", { name: "Settings", exact: true }).first().getAttribute("aria-current"), "page", "the area is highlighted");
+      await visible(main.getByRole("tab", { name: "Members", selected: true }), "the Members view in Settings");
+      eq(await areas.getByRole("link", { name: "Settings", exact: true }).getAttribute("aria-current"), "page", "the area is highlighted");
       // Me
       await pg.goto(`${base}/#/references`);
       await visible(main.getByRole("tablist", { name: "Me views" }), "the Me views");

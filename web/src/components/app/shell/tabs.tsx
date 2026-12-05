@@ -21,7 +21,7 @@ export interface EditorTab {
 }
 
 const PAGES: Record<string, string> = {
-  "/": "Dashboard",
+  "/": "Home",
   "/supervisor": "My assistant",
   "/inbox": "Needs you",
   "/jobs": "Job search",
@@ -36,6 +36,8 @@ const PAGES: Record<string, string> = {
   "/profile": "Account",
   "/admin": "Admin",
   "/help": "Help",
+  "/settings": "Settings",
+  "/sessions": "Sessions",
 };
 
 export const pageTitle = (path: string) => {

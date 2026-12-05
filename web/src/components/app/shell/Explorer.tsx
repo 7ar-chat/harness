@@ -1,10 +1,10 @@
-// The explorer: project switcher, what needs the person, sessions, work, setup, and the personal space.
-import { CircleHelp, Compass, Download, Ellipsis, FileText, ChevronDown, ChevronRight, ChevronsUpDown, Inbox, LayoutDashboard, LogOut, Monitor, Moon, Plus, Sun, Trash2, UserCog, Users, Brain, WifiOff, Bot } from "lucide-react";
+// The explorer: project switcher, a short primary list (Home, My assistant, Workflows, Usage, Settings), the projects and the recent sessions.
+import { CircleHelp, Compass, Download, Ellipsis, FileText, ChevronDown, ChevronRight, ChevronsUpDown, ChartColumn, Folder, House, LogOut, Monitor, Moon, Plus, Settings, Sun, Trash2, UserCog, Users, Brain, WifiOff, Bot, Workflow } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { getDevUser, setDevUser } from "@/api/client";
 import { useNeedsReview } from "@/api/factory";
-import { useAdminUsers, useDeleteThread, useMe, useMemoryStats, useOverview, useSeen } from "@/api/queries";
+import { useAdminUsers, useDeleteThread, useMe, useOverview, useSeen } from "@/api/queries";
 import type { ThreadSummary } from "@/api/types";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,8 @@ import { StatusDot, UserAvatar } from "../common";
 import { useDialogs } from "../dialogs";
 import { NavLink, useShell } from "./context";
 import { useProjectActions } from "./projectActions";
-import { ME_AREA, PROJECT_AREAS, areaHref, locatePath, locateTab } from "./areas";
-import { projectHref, type EditorTab } from "./tabs";
+import { PROJECT_AREAS, areaHref, locateTab } from "./areas";
+
 
 const byRecent = (a: ThreadSummary, b: ThreadSummary) => b.updatedAt.localeCompare(a.updatedAt);
 
@@ -217,20 +217,6 @@ export function UserMenu() {
   );
 }
 
-/** The view an editor tab shows in an area, when it is in that area. */
-function shownView(t: EditorTab | undefined, projectId: string | undefined, area: string): string | undefined {
-  if (areaOfTab(t, projectId) !== area) return undefined;
-  return area === "me" ? locatePath(t!.href)?.view.id : (t!.section ?? "board");
-}
-
-/** The area an editor tab belongs to ("work", "settings", "me"), whatever view or detail it shows. */
-function areaOfTab(t: EditorTab | undefined, projectId?: string): string | undefined {
-  if (!t) return undefined;
-  if (t.key === "page:me") return "me";
-  if (t.projectId && t.projectId === projectId) return locateTab(t.section ?? "board")?.area.id;
-  return undefined;
-}
-
 /** The project's actions (they used to be a header on every project page). */
 function ProjectMenu() {
   const a = useProjectActions(useShell().projectId);
@@ -274,26 +260,58 @@ function ProjectMenu() {
   );
 }
 
+const badgeCls = "rounded-full bg-warning px-1.5 text-[10px] font-medium text-warning-foreground";
+const iconBtnCls = "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent";
+
+/** The "+" of the recent sessions: in a project you can write to it asks where; otherwise it starts a personal session at once. */
+function NewSessionButton({ project }: { project?: { id: string; name: string; role: string } }) {
+  const { newSession } = useDialogs();
+  if (!project || project.role === "viewer") {
+    return (
+      <button type="button" onClick={() => newSession()} aria-label="New personal session" title="New session" className={iconBtnCls}>
+        <Plus className="size-3.5" />
+      </button>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label="New session" title="New session" className={iconBtnCls}>
+          <Plus className="size-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem onSelect={() => newSession(project.id)}>
+          <span className="truncate">New session in {project.name}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => newSession()}>New personal session</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export const RECENT_SESSIONS = 8;
+
 export function ExplorerBody({ onNavigate }: { onNavigate?: () => void }) {
   const overview = useOverview().data;
   const review = useNeedsReview().data;
-  const { newSession, newProject } = useDialogs();
+  const { newProject } = useDialogs();
   const { projectId, openSwitcher, narrow, tabs } = useShell();
   // The Dashboard shows the full checklist: the folded line is for every other page, so it is never on screen twice.
   const onDashboard = useRouterState({ select: (r) => r.location.pathname === "/" });
   const { conn } = useFeed();
   const project = overview?.projects.find((p) => p.id === projectId);
-  const threads = (project?.threads ?? []).filter((t) => t.kind !== "supervisor").sort(byRecent);
-  const personal = (overview?.personal ?? []).filter((t) => t.kind !== "supervisor").sort(byRecent);
   const total = review?.count ?? 0;
-  const memPending = useMemoryStats({ project: projectId ?? "" }, !!projectId).data?.pending ?? 0;
-  const mine = (pid: string) => !projectId || pid === projectId;
-  const needs = [
-    ...(review?.gates ?? []).filter((g) => mine(g.projectId)).map((g) => ({ key: `g:${g.runId}:${g.nodeId}`, tone: "text-warning", label: `${g.workflowName}: ${g.title}`, href: projectHref(g.projectId, "workflows", { run: g.runId }), k: `p:${g.projectId}:run:${g.runId}`, kind: "gate" })),
-    ...(review?.tasks ?? []).filter((it) => mine(it.projectId)).map((it) => ({ key: `t:${it.task.id}`, tone: it.kind === "blocked" ? "text-destructive" : "text-warning", label: it.task.title, href: projectHref(it.projectId, "tasks", { task: it.task.id }), k: `p:${it.projectId}:task:${it.task.id}`, kind: it.kind === "blocked" ? "blocked" : "review" })),
-    ...(review?.threads ?? []).filter((it) => mine(it.projectId ?? "")).map((it) => ({ key: `s:${it.thread.id}`, tone: "text-warning", label: it.thread.title || "(untitled)", href: `/t/${it.thread.id}`, k: `t:${it.thread.id}`, kind: "session" })),
-  ];
-  const visible = needs.slice(0, 6);
+  // what waits for the person, per project (the badge beside each project)
+  const waiting = new Map<string, number>();
+  for (const x of [...(review?.threads ?? []), ...(review?.gates ?? []), ...(review?.tasks ?? [])]) if (x.projectId) waiting.set(x.projectId, (waiting.get(x.projectId) ?? 0) + 1);
+  // the latest sessions anywhere, the personal ones included; the rest are on the Sessions page
+  const owners = new Map<string, boolean>((overview?.projects ?? []).flatMap((p) => p.threads.map((t) => [t.id, p.role === "owner"] as [string, boolean])));
+  const recent = [...(overview?.projects ?? []).flatMap((p) => p.threads), ...(overview?.personal ?? [])].filter((t) => t.kind !== "supervisor").sort(byRecent);
+  const activeKey = tabs.active?.key ?? "";
+  const workflowsArea = PROJECT_AREAS.find((a) => a.id === "workflows")!;
+  const inWorkflows = !!project && tabs.active?.projectId === project.id && locateTab(tabs.active.section ?? "board")?.area.id === "workflows";
+  const settingsOn = activeKey === "page:/settings" || (activeKey === "page:me" && tabs.active?.href !== "/usage") || ["page:/jobs", "page:/profile", "page:/admin"].includes(activeKey);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-2 px-2 pb-1 pt-2", narrow && "pr-12")}>
@@ -317,115 +335,82 @@ export function ExplorerBody({ onNavigate }: { onNavigate?: () => void }) {
       <nav aria-label="Explorer" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2">
         {onboardingAuto() && !onDashboard ? <GettingStarted variant="explorer" projectId={projectId} onNavigate={onNavigate} /> : null}
         <div className="flex flex-col gap-px pt-1">
-          <Row href="/" k="home" icon={<LayoutDashboard className="size-4 text-muted-foreground" />} onNavigate={onNavigate}>
-            Dashboard
-          </Row>
           <Row
-            href="/inbox"
-            k="page:/inbox"
-            icon={<Inbox className="size-4 text-muted-foreground" />}
+            href="/"
+            k="home"
+            current={activeKey === "home" || activeKey === "page:/inbox"}
+            icon={<House className="size-4 text-muted-foreground" />}
             onNavigate={onNavigate}
-            meta={total ? <span className="rounded-full bg-warning px-1.5 text-[10px] font-medium text-warning-foreground" aria-label={`${total} waiting for you`}>{total}</span> : null}
+            title="Your dashboard and everything waiting for you"
+            meta={total ? <span className={badgeCls} aria-label={`${total} waiting for you`}>{total}</span> : null}
           >
-            Needs you
+            Home
+          </Row>
+          <Row href="/supervisor" k="page:/supervisor" icon={<Bot className="size-4 text-muted-foreground" />} onNavigate={onNavigate} title="Your personal assistant: it watches your projects and can act for you">
+            My assistant
+          </Row>
+          {project ? (
+            <Row href={areaHref(workflowsArea, project.id, project.role === "owner", inWorkflows ? tabs.active?.section : undefined)} k="area:workflows" current={inWorkflows} icon={<Workflow className="size-4 text-muted-foreground" />} onNavigate={onNavigate} title={`Workflows of ${project.name}`}>
+              Workflows
+            </Row>
+          ) : null}
+          <Row href="/usage" k="usage" current={activeKey === "page:me" && tabs.active?.href === "/usage"} icon={<ChartColumn className="size-4 text-muted-foreground" />} onNavigate={onNavigate} title="What your agents cost, and your caps">
+            Usage
+          </Row>
+          <Row href="/settings" k="settings" current={settingsOn} icon={<Settings className="size-4 text-muted-foreground" />} onNavigate={onNavigate} title="Your schedules, library, connectors, tools, memory and account">
+            Settings
           </Row>
         </div>
 
-        {project ? (
-          <>
-            {needs.length ? (
-            <Section title="Needs you" label="Needs you in the explorer" count={needs.length}>
-              {visible.length ? (
-                visible.map((n) => (
-                  <Row key={n.key} href={n.href} k={n.k} onNavigate={onNavigate} icon={<span aria-hidden className={cn("text-[10px]", n.tone)}>●</span>}>
-                    {n.label}
-                  </Row>
-                ))
-              ) : null}
-              {needs.length > visible.length ? (
-                <Row href="/inbox" k="page:/inbox" onNavigate={onNavigate}>
-                  <span className="text-muted-foreground">{needs.length - visible.length} more in Needs you</span>
-                </Row>
-              ) : null}
-            </Section>
-            ) : null}
-
-            <Section
-              title="Sessions"
-              action={
-                project.role !== "viewer" ? (
-                  <button type="button" onClick={() => newSession(project.id)} aria-label={`New session in ${project.name}`} title="New session" className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-                    <Plus className="size-3.5" />
-                  </button>
-                ) : null
-              }
-            >
-              {threads.length ? (
-                <>
-                  {threads.slice(0, 12).map((t) => (
-                    <SessionRow key={t.id} t={t} owner={project.role === "owner"} onNavigate={onNavigate} />
-                  ))}
-                  {threads.length > 12 ? (
-                    <Row href={projectHref(project.id, "overview")} k={`p:${project.id}:overview`} onNavigate={onNavigate}>
-                      <span className="text-muted-foreground">All {threads.length} sessions</span>
-                    </Row>
-                  ) : null}
-                </>
-              ) : (
-                <p className="px-2.5 py-1 text-xs text-muted-foreground">No sessions yet</p>
-              )}
-            </Section>
-
-            <Section title="Project">
-              {PROJECT_AREAS.map((area) => (
-                <Row
-                  key={area.id}
-                  href={areaHref(area, project.id, project.role === "owner", shownView(tabs.active, project.id, area.id))}
-                  k={`area:${area.id}`}
-                  current={areaOfTab(tabs.active, project.id) === area.id}
-                  onNavigate={onNavigate}
-                  title={area.hint}
-                  meta={area.id === "settings" && memPending ? <span className="rounded-full bg-warning px-1.5 text-[10px] font-medium text-warning-foreground" aria-label={`${memPending} memories to review`}>{memPending}</span> : null}
-                >
-                  {area.label}
-                </Row>
-              ))}
-            </Section>
-          </>
-        ) : overview && overview.projects.length ? (
-          <p className="px-2.5 py-3 text-xs text-muted-foreground">Personal. Pick a project with the switcher above to see its work.</p>
-        ) : overview ? (
-          <p className="px-2.5 py-3 text-xs text-muted-foreground">
-            No project yet.{" "}
-            <button type="button" className="text-primary underline underline-offset-2" onClick={newProject}>
-              Create one
-            </button>
-          </p>
-        ) : null}
-
         <Section
-          title="Personal"
+          title="Projects"
+          count={overview?.projects.length || undefined}
           action={
-            <button type="button" onClick={() => newSession()} aria-label="New personal session" title="New session" className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+            <button type="button" onClick={newProject} aria-label="New project" title="New project" className={iconBtnCls}>
               <Plus className="size-3.5" />
             </button>
           }
         >
-          <Row href="/supervisor" k="page:/supervisor" icon={<Bot className="size-4 text-muted-foreground" />} onNavigate={onNavigate}>
-            My assistant
-          </Row>
-          {personal.slice(0, 8).map((t) => (
-            <SessionRow key={t.id} t={t} onNavigate={onNavigate} />
-          ))}
-          <Row href={areaHref(ME_AREA, undefined, true, shownView(tabs.active, projectId, "me"))} k="area:me" current={areaOfTab(tabs.active, projectId) === "me"} onNavigate={onNavigate} title={ME_AREA.hint}>
-            {ME_AREA.label}
+          {!project && overview?.projects.length ? <p className="px-2.5 py-1 text-xs text-muted-foreground">Personal. Pick a project to see its work.</p> : null}
+          {overview && !overview.projects.length ? (
+            <p className="px-2.5 py-1 text-xs text-muted-foreground">
+              No project yet.{" "}
+              <button type="button" className="text-primary underline underline-offset-2" onClick={newProject}>
+                Create one
+              </button>
+            </p>
+          ) : null}
+          {(overview?.projects ?? []).map((p) => {
+            const n = waiting.get(p.id) ?? 0;
+            return (
+              <Row
+                key={p.id}
+                href={`/p/${p.id}`}
+                k={`project:${p.id}`}
+                current={tabs.active?.kind !== "session" && tabs.active?.projectId === p.id}
+                icon={<Folder className="size-4 text-muted-foreground" />}
+                onNavigate={onNavigate}
+                label={n ? `${p.name}, ${n} waiting for you` : undefined}
+                meta={n ? <span aria-hidden className={badgeCls}>{n}</span> : null}
+              >
+                {p.name}
+              </Row>
+            );
+          })}
+        </Section>
+
+        <Section title="Sessions" label="Recent sessions in the explorer" action={<NewSessionButton project={project} />}>
+          {recent.length ? (
+            recent.slice(0, RECENT_SESSIONS).map((t) => <SessionRow key={t.id} t={t} owner={owners.get(t.id)} onNavigate={onNavigate} />)
+          ) : overview ? (
+            <p className="px-2.5 py-1 text-xs text-muted-foreground">No sessions yet</p>
+          ) : null}
+          <Row href="/sessions" k="page:/sessions" onNavigate={onNavigate}>
+            <span className="text-muted-foreground">{recent.length > RECENT_SESSIONS ? `View all ${recent.length} sessions` : "View all sessions"}</span>
           </Row>
         </Section>
       </nav>
       <div className="shrink-0 border-t border-sidebar-border px-2 py-1">
-        <Row href="/profile" k="page:/profile" onNavigate={onNavigate} title="Your account and preferences">
-          Account
-        </Row>
         <UserMenu />
       </div>
     </div>

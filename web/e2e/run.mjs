@@ -844,7 +844,7 @@ async function main() {
 
   await step("h5. Route sweep: every top-level route and project tab renders without errors, on desktop and on a phone", async () => {
     const hp = (await post("/projects", { name: "E2E sweep" })).id;
-    const top = ["/", "/supervisor", "/inbox", "/jobs", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin"];
+    const top = ["/", "/supervisor", "/inbox", "/sessions", "/settings", "/jobs", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin"];
     const tabs = ["board", "overview", "members", "memory", "capabilities", "roles", "schedules", "recipes", "usage", "insights", "notifications", "audit", "tasks", "requirements", "workflows", "settings"];
     const failures = [];
     const bad = [/Something went wrong/, /^Not found$/, /You do not have access to this/, /Try again/];
@@ -1825,7 +1825,7 @@ async function main() {
     await visible(composer, "composer");
     const explorer = page.getByRole("navigation", { name: "Explorer" });
     await visible(explorer.getByText(/Personal\. Pick a project/), "the explorer is in the Personal context");
-    eq(await explorer.getByRole("region", { name: "Project" }).count(), 0, "no project areas in the personal context");
+    eq(await explorer.getByRole("link", { name: "Workflows", exact: true }).count(), 0, "no project's Workflows in the personal context");
     eq(await page.getByTestId("agent-role").count(), 0, "no role chip before a role is used");
     // My roles: same editor, caller's own roles
     await page.goto(`${base}/#/roles`);

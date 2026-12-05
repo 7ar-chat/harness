@@ -1,5 +1,5 @@
-// The map of the interface: a handful of areas, each with a few views. The explorer lists areas, the editor shows one tab per area and
-// the page chrome draws the views as a sub-navigation. Every old tab id (?tab=members) and every old personal route (/references) is
+// The map of the interface: a handful of areas, each with a few views. A project page draws its areas as a top row of tabs (at most
+// six), the editor shows one tab per area and the page chrome draws the area's views as a sub-navigation. Every old tab id (?tab=members) and every old personal route (/references) is
 // the id of exactly one view, so deep links, notifications and help links keep working unchanged.
 import { readJSON, writeJSON } from "@/lib/persist";
 
@@ -30,48 +30,54 @@ export const AREAS: Area[] = [
     id: "work",
     label: "Work",
     scope: "project",
-    hint: "Sessions and tasks as cards, the goals you write down, and the work handed to agents",
+    hint: "The board, the sessions, the tasks handed to agents and the goals you write down",
     views: [
       { id: "board", label: "Board" },
-      { id: "requirements", label: "Requirements" },
+      { id: "overview", label: "Sessions", aliases: ["sessions"] },
       { id: "tasks", label: "Tasks", aliases: ["triggers"] },
-      { id: "overview", label: "Sessions", hidden: true },
+      { id: "requirements", label: "Requirements" },
     ],
   },
   {
-    id: "automation",
-    label: "Automation",
+    id: "workflows",
+    label: "Workflows",
     scope: "project",
-    hint: "Workflows, schedules and ready-made recipes",
+    hint: "Workflows, their runs and ready-made recipes",
     views: [
       { id: "workflows", label: "Workflows", aliases: ["runs"] },
-      { id: "schedules", label: "Schedules" },
       { id: "recipes", label: "Recipes" },
     ],
   },
   {
-    id: "insights",
-    label: "Insights",
+    id: "memory",
+    label: "Memory",
     scope: "project",
-    hint: "What the agents delivered, what it cost, and who did what",
+    hint: "What the agents remember about this project, and its documents",
+    views: [{ id: "memory", label: "Memory", aliases: ["documents", "docs"] }],
+  },
+  {
+    id: "usage",
+    label: "Usage",
+    scope: "project",
+    hint: "What the agents delivered and what it cost",
     views: [
-      { id: "insights", label: "Overview" },
       { id: "usage", label: "Usage & caps", aliases: ["budget", "cap", "cost"] },
-      { id: "audit", label: "Activity", aliases: ["audit log"] },
+      { id: "insights", label: "Insights", aliases: ["delivered"] },
     ],
   },
   {
     id: "settings",
     label: "Settings",
     scope: "project",
-    hint: "The project itself, its people, roles, tools, memory and notifications",
+    hint: "The project itself, its people, roles, tools, schedules, notifications and activity",
     views: [
       { id: "settings", label: "General", aliases: ["project settings", "repository"], ownerOnly: true },
-      { id: "members", label: "Members & access", aliases: ["people", "invite"] },
-      { id: "roles", label: "Roles & executors", aliases: ["executor"] },
-      { id: "capabilities", label: "Tools & skills", aliases: ["mcp"] },
-      { id: "memory", label: "Memory & docs", aliases: ["documents"] },
+      { id: "members", label: "Members", aliases: ["people", "invite", "access"] },
+      { id: "roles", label: "Roles", aliases: ["executor"] },
+      { id: "capabilities", label: "Tools & skills", aliases: ["mcp", "capabilities"] },
+      { id: "schedules", label: "Schedules" },
       { id: "notifications", label: "Notifications", aliases: ["slack", "email"] },
+      { id: "audit", label: "Activity", aliases: ["audit log"] },
     ],
   },
   {

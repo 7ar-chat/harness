@@ -34,20 +34,24 @@ describe("areas registry", () => {
     }
   });
 
-  it("is the short set: four project areas and Me", () => {
-    expect(PROJECT_AREAS.map((a) => a.label)).toEqual(["Work", "Automation", "Insights", "Settings"]);
+  it("is the short set: at most six project areas, and Me", () => {
+    expect(PROJECT_AREAS.map((a) => a.label)).toEqual(["Work", "Workflows", "Memory", "Usage", "Settings"]);
+    expect(PROJECT_AREAS.length).toBeLessThanOrEqual(6);
     expect(ME_AREA.label).toBe("Me");
   });
 
   it("titles a view 'Area · View' without repeating a name", () => {
     expect(viewTitle(locateTab("board")!)).toBe("Work · Board");
-    expect(viewTitle(locateTab("audit")!)).toBe("Insights · Activity");
+    expect(viewTitle(locateTab("audit")!)).toBe("Settings · Activity");
+    expect(viewTitle(locateTab("memory")!)).toBe("Memory");
     expect(pageTitle("/references")).toBe("Me · Library");
   });
 
   it("gives all the views of an area one editor tab", () => {
     expect(tabFor("/p/p1", { tab: "members" })?.key).toBe(tabFor("/p/p1", { tab: "roles" })?.key);
-    expect(tabFor("/p/p1", { tab: "usage" })?.key).toBe(tabFor("/p/p1", {tab: "audit"})?.key);
+    expect(tabFor("/p/p1", { tab: "usage" })?.key).toBe(tabFor("/p/p1", { tab: "insights" })?.key);
+    expect(tabFor("/p/p1", { tab: "schedules" })?.key).toBe(tabFor("/p/p1", { tab: "audit" })?.key);
+    expect(tabFor("/p/p1", { tab: "overview" })?.key).toBe(tabFor("/p/p1", { tab: "requirements" })?.key);
     expect(tabFor("/p/p1", { tab: "board" })?.key).not.toBe(tabFor("/p/p1", { tab: "workflows" })?.key);
     expect(tabFor("/p/p1", { tab: "members" })?.href).toBe("/p/p1?tab=members");
     expect(tabFor("/connectors", {})?.key).toBe(tabFor("/memory", {})?.key);
@@ -58,6 +62,17 @@ describe("areas registry", () => {
     const settings = AREAS.find((a) => a.id === "settings")!;
     expect(visibleViews(settings, { owner: true }).map((v) => v.label)[0]).toBe("General");
     expect(visibleViews(settings, { owner: false }).map((v) => v.label)).not.toContain("General");
+  });
+
+  it("maps every old tab to its new place", () => {
+    const where = Object.fromEntries(OLD_TABS.map((t) => [t, locateTab(t)!.area.id]));
+    expect(where).toEqual({
+      board: "work", overview: "work", tasks: "work", requirements: "work",
+      workflows: "workflows", recipes: "workflows",
+      memory: "memory",
+      usage: "usage", insights: "usage",
+      settings: "settings", members: "settings", roles: "settings", capabilities: "settings", schedules: "settings", notifications: "settings", audit: "settings",
+    });
   });
 
   it("opens an area on the view last shown there, per project", () => {
