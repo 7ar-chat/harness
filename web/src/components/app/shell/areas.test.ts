@@ -3,7 +3,7 @@ import { AREAS, ME_AREA, PROJECT_AREAS, PROJECT_TAB_IDS, areaHref, locatePath, l
 import { pageTitle, tabFor } from "./tabs";
 
 // every project tab id that existed before the areas did
-const OLD_TABS = ["board", "overview", "requirements", "tasks", "workflows", "insights", "roles", "schedules", "recipes", "memory", "members", "capabilities", "audit", "usage", "notifications", "settings"];
+const OLD_TABS = ["board", "overview", "requirements", "intake", "tasks", "workflows", "insights", "roles", "schedules", "recipes", "memory", "members", "capabilities", "audit", "usage", "notifications", "settings"];
 // every personal route that existed before the Me area did
 const OLD_PATHS = ["/references", "/connectors", "/memory", "/roles", "/schedules", "/capabilities", "/insights", "/usage"];
 
@@ -67,7 +67,7 @@ describe("areas registry", () => {
   it("maps every old tab to its new place", () => {
     const where = Object.fromEntries(OLD_TABS.map((t) => [t, locateTab(t)!.area.id]));
     expect(where).toEqual({
-      board: "work", overview: "work", tasks: "work", requirements: "work",
+      board: "work", overview: "work", tasks: "work", requirements: "work", intake: "work",
       workflows: "workflows", recipes: "workflows",
       memory: "memory",
       usage: "usage", insights: "usage",

@@ -30,12 +30,13 @@ export const AREAS: Area[] = [
     id: "work",
     label: "Work",
     scope: "project",
-    hint: "The board, the sessions, the tasks handed to agents and the goals you write down",
+    hint: "The board, the sessions, the tasks handed to agents, the goals you write down and incoming issues",
     views: [
       { id: "board", label: "Board" },
       { id: "overview", label: "Sessions", aliases: ["sessions"] },
       { id: "tasks", label: "Tasks", aliases: ["triggers"] },
       { id: "requirements", label: "Requirements" },
+      { id: "intake", label: "Intake", aliases: ["issues", "linear", "jira", "investigate"] },
     ],
   },
   {

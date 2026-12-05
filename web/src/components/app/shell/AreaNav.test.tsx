@@ -86,11 +86,11 @@ describe("area sub-navigation", () => {
     expect(screen.queryByRole("tablist", { name: "Memory views" })).toBeNull();
   });
 
-  it("keeps the Work views together: Board, Sessions, Tasks, Requirements", async () => {
+  it("keeps the Work views together: Board, Sessions, Tasks, Requirements, Intake", async () => {
     mockFetch(routes());
     await renderApp("/p/p1");
     const list = await screen.findByRole("tablist", { name: "Work views" });
-    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Board", "Sessions", "Tasks", "Requirements"]);
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Board", "Sessions", "Tasks", "Requirements", "Intake"]);
     expect(within(list).getByRole("tab", { name: "Board", selected: true })).toBeTruthy();
   });
 

@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { IntakePanel } from "@/pages/Intake";
 import { useProjectPlace } from "@/lib/place";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ExternalLink, Plus, RefreshCw } from "lucide-react";
@@ -331,6 +332,9 @@ export function ProjectPage() {
           </TabsContent>
           <TabsContent value="memory" className="mt-0">
             <MemoryManager project={projectId} compact readOnly={!canWrite(p.role)} />
+          </TabsContent>
+          <TabsContent value="intake" className="mt-0">
+            <IntakePanel projectId={projectId} />
           </TabsContent>
           <TabsContent value="requirements" className="mt-0">
             <Requirements projectId={projectId} role={p.role} />
