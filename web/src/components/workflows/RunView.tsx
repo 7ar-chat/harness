@@ -3,16 +3,21 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ArrowLeft, ExternalLink, GitPullRequest, Pause, Play, RotateCcw, Square } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTask } from "@/api/factory";
 import { useGateAction, useRunAction, useWorkflowRun, type WorkflowRun } from "@/api/workflows";
 import { ErrorState, ListSkeleton } from "@/components/app/common";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { stepTerminalPath } from "@/lib/terminal";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Canvas, STEP_STATE_LABEL } from "./Canvas";
+
+// xterm.js is loaded only when someone takes a step over.
+const Terminal = lazy(() => import("@/components/app/Terminal"));
 
 const ago = (iso: string) => `${formatDistanceToNowStrict(new Date(iso))} ago`;
 
@@ -92,6 +97,43 @@ function TextDialog({ title, description, label, action, required, onClose, onSu
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/** Taking a step over: a shell in the step's workspace, and the result the next steps are given once it is marked done.
+ *  A step that waits for a decision can still be approved, sent back or given context from here. */
+function TakeoverDialog({ runId, nodeId, title, waiting, onClose, onDone }: { runId: string; nodeId: string; title: string; waiting: boolean; onClose: () => void; onDone: (result: string) => void }) {
+  const [result, setResult] = useState("");
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[92vh] flex-col gap-3 overflow-y-auto sm:max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>Take over {title}</DialogTitle>
+          <DialogDescription>A shell in this step's workspace. Do the work yourself, then mark the step done: its task is cancelled, and your result is what the next steps are given.</DialogDescription>
+        </DialogHeader>
+        <Suspense fallback={<div className="h-80 rounded-md border bg-muted" role="status" aria-label="Loading the terminal" />}>
+          <Terminal path={stepTerminalPath(runId, nodeId)} className="h-80" />
+        </Suspense>
+        {waiting ? (
+          <div className="space-y-2 rounded-md border border-warning/60 p-3">
+            <p className="text-xs">This step also waits for a decision.</p>
+            <GateActions runId={runId} nodeId={nodeId} compact onDone={onClose} />
+          </div>
+        ) : null}
+        <div className="space-y-1.5">
+          <Label htmlFor="wf-takeover-result">The result</Label>
+          <Textarea id="wf-takeover-result" rows={3} value={result} onChange={(e) => setResult(e.target.value)} placeholder="What you did, and what the next steps need to know" />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+          <Button disabled={!result.trim()} onClick={() => onDone(result.trim())}>
+            Mark as done
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -252,15 +294,7 @@ function StepPanel({ run, nodeId, projectId, canSteer, mayDecide }: { run: Workf
         />
       ) : null}
       {dlg === "takeover" ? (
-        <TextDialog
-          title={`Take over ${node.title || node.id}`}
-          description="You do this step yourself. Its task is cancelled, and your result is what the next steps are given."
-          label="The result"
-          action="Mark as done"
-          required
-          onClose={() => setDlg(null)}
-          onSubmit={submit("takeover")}
-        />
+        <TakeoverDialog runId={run.id} nodeId={nodeId} title={node.title || node.id} waiting={step.state === "waiting" && mayDecide} onClose={() => setDlg(null)} onDone={submit("takeover")} />
       ) : null}
     </section>
   );

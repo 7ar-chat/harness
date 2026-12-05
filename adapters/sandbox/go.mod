@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/alibaba/OpenSandbox/sdks/sandbox/go v1.2.0
+	github.com/creack/pty v1.1.24
 	github.com/daytonaio/daytona/libs/api-client-go v0.190.0
 	github.com/daytonaio/daytona/libs/sdk-go v0.190.0
 	github.com/google/uuid v1.6.0

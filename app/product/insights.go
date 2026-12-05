@@ -29,6 +29,7 @@ import (
 const maxTasksWithHistory = 1500
 
 func (s *server) routeInsights() {
+	s.routeRunInsights()
 	if s.opt.Usage == nil && s.factory() == nil {
 		return
 	}

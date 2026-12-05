@@ -100,6 +100,44 @@ describe("Usage page", () => {
     expect(page().queryByLabelText(/Cap \(USD per month/)).toBeNull();
   });
 
+  it("shows how the runs went over the same range and exports the report as HTML", async () => {
+    const day = (d: string, s: number, f: number, c = 0) => ({ day: d, finished: s + f + c, succeeded: s, failed: f, cancelled: c });
+    const runs = {
+      from: "2026-11-01T00:00:00Z", to: "2026-11-04T00:00:00Z", tz: "UTC", generatedAt: "2026-11-03T00:00:00Z",
+      finished: 10, succeeded: 6, failed: 3, cancelled: 1, inProgress: 2, successRate: 0.6, failureRate: 0.3,
+      durationMedianSec: 3 * 3600 + 600, durationP90Sec: 2 * 86400, runsPerDay: 3.3333,
+      days: [day("2026-11-01", 2, 1), day("2026-11-02", 3, 0, 1), day("2026-11-03", 1, 2)],
+      kinds: {}, failingWorkflows: [{ name: "Deploy", runs: 4, failed: 2, failureRate: 0.5 }], failingRoles: [],
+    };
+    const m = mockFetch({ ...shellRoutes(), "GET /api/usage": view(), "GET /api/me/insights/runs": runs });
+    const created: Blob[] = [];
+    URL.createObjectURL = (b: Blob) => (created.push(b), "blob:report");
+    URL.revokeObjectURL = () => {};
+    await renderApp("/usage");
+    const section = within(await page().findByRole("region", { name: "Run insights" }));
+    expect(await section.findByText("60%")).toBeTruthy();
+    expect(section.getByText("30%")).toBeTruthy();
+    expect(section.getByText("3h 10m / 2d")).toBeTruthy();
+    expect(section.getByText("3.3")).toBeTruthy();
+    expect(section.getByRole("img", { name: /Finished runs per day, 3 days, 10 runs, peak 4/ })).toBeTruthy();
+    expect(within(section.getByRole("region", { name: "Workflows that fail most" })).getByText("2 of 4")).toBeTruthy();
+    expect(section.getByText("No factory task failed in this period.")).toBeTruthy();
+    // "This month" is the calendar month so far, as the usage above
+    const month = new Date().toISOString().slice(0, 8);
+    expect(m.calls.some((c) => c.url.startsWith(`/api/me/insights/runs?range=${encodeURIComponent(`${month}01..`)}`))).toBe(true);
+
+    fireEvent.click(section.getByRole("button", { name: /Export/ }));
+    await waitFor(() => expect(m.calls.some((c) => c.url.includes("/api/me/insights/runs?") && c.url.includes("format=html&download=1"))).toBe(true));
+    await waitFor(() => expect(created).toHaveLength(1));
+  });
+
+  it("leaves run insights out on a server without them", async () => {
+    mockFetch({ ...shellRoutes(), "GET /api/usage": view() });
+    await renderApp("/usage");
+    expect((await page().findAllByText("$0.43")).length).toBeGreaterThan(0);
+    await waitFor(() => expect(page().queryByRole("region", { name: "Run insights" })).toBeNull());
+  });
+
   it("says so when the server keeps no ledger", async () => {
     mockFetch({ ...shellRoutes(), "GET /api/usage": reply(404, { error: { code: "not_found", message: "no" } }) });
     await renderApp("/usage");

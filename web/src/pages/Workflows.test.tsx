@@ -1,9 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Workflow, WorkflowNode, WorkflowRun, WorkflowRunDetail } from "@/api/types";
 import { mockFetch, reply } from "@/test/fetch";
 import { me, overview, project, shellRoutes } from "@/test/fixtures";
 import { renderApp } from "@/test/render";
+
+// xterm needs a real browser: the take-over dialog's terminal is a stand-in that shows which workspace it opened.
+vi.mock("@/components/app/Terminal", () => ({ default: ({ path }: { path: string }) => <div data-testid="terminal">{path}</div> }));
 
 const T = "2026-01-01T00:00:00Z";
 const node = (id: string, extra: Partial<WorkflowNode> = {}): WorkflowNode => ({ id, kind: "agent", title: id, prompt: `do ${id}`, role: "coder", pos: { x: 40, y: 40 }, ...extra });
@@ -318,6 +321,7 @@ describe("the runs view", () => {
     expect(f.find("POST", "/api/workflow-runs/run1/retry")[0]?.body).toMatchObject({ nodeId: "review" });
 
     fireEvent.click(page().getByRole("button", { name: "Take over" }));
+    expect((await screen.findByTestId("terminal")).textContent).toBe("/workflow-runs/run1/nodes/review/terminal");
     const go = (await screen.findByRole("button", { name: "Mark as done" })) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("The result"), { target: { value: "I did it by hand" } });
