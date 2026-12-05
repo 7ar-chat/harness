@@ -1,6 +1,8 @@
-// What the agents consumed: tokens (cache reads and writes apart), what it cost, by kind of work, and the monthly cap.
+// What the agents consumed: tokens (cache reads and writes apart), what it cost, by kind of work, and the monthly cap;
+// then how their runs went over the same range (success, failure, durations, what fails most: RunInsights).
 import { HelpButton } from "@/components/app/help";
 import { EmptyGuide } from "@/components/app/EmptyGuide";
+import { insightsRangeOf, RunInsights } from "@/components/app/RunInsights";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -239,7 +241,14 @@ export function UsagePanel({ projectId }: { projectId?: string }) {
   const grouped = useUsage({ projectId, range: effective, group });
   const view = group === "day" ? days.data : grouped.data;
   const q = group === "day" ? days : grouped;
-  if (q.error && isUnsupported(q.error)) return <Empty title="Usage is not available">This server does not keep a usage ledger.</Empty>;
+  const runs = <RunInsights projectId={projectId} range={insightsRangeOf(effective, today())} />;
+  if (q.error && isUnsupported(q.error))
+    return (
+      <div className="space-y-4">
+        <Empty title="Usage is not available">This server does not keep a usage ledger.</Empty>
+        {runs}
+      </div>
+    );
   const total = view?.total;
   return (
     <div className="space-y-4">
@@ -301,6 +310,7 @@ export function UsagePanel({ projectId }: { projectId?: string }) {
             </TabsList>
           </Tabs>
           <RowsTable view={view} group={group} />
+          {runs}
           <p className="text-xs text-muted-foreground">
             Costs use the model price table at the time the run ended; a model with no known price counts its tokens and is flagged unpriced. Caps count the calendar month in UTC.
           </p>
