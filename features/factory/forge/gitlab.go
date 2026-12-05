@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/7ar-chat/harness/core/factory"
@@ -421,12 +422,13 @@ func (g *GitLab) openIssues(ctx context.Context, repo, label string, max int) ([
 	var out []issueRow
 	err = g.c.pages(ctx, proj+"/issues", q, "per_page", perPage, func(page []byte) (int, error) {
 		var items []struct {
-			IID    int      `json:"iid"`
-			Title  string   `json:"title"`
-			Desc   string   `json:"description"`
-			WebURL string   `json:"web_url"`
-			Labels []string `json:"labels"`
-			Author struct {
+			IID       int       `json:"iid"`
+			Title     string    `json:"title"`
+			Desc      string    `json:"description"`
+			WebURL    string    `json:"web_url"`
+			Labels    []string  `json:"labels"`
+			CreatedAt time.Time `json:"created_at"`
+			Author    struct {
 				Username string `json:"username"`
 			} `json:"author"`
 		}
@@ -434,7 +436,7 @@ func (g *GitLab) openIssues(ctx context.Context, repo, label string, max int) ([
 			return 0, err
 		}
 		for _, it := range items {
-			out = append(out, issueRow{it.IID, it.Title, it.Desc, it.WebURL, it.Author.Username, it.Labels})
+			out = append(out, issueRow{it.IID, it.Title, it.Desc, it.WebURL, it.Author.Username, it.Labels, it.CreatedAt})
 		}
 		if len(out) >= max {
 			return 0, nil // stop: a short count ends the walk

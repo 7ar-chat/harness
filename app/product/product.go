@@ -133,6 +133,8 @@ type server struct {
 	// dg and tapdBox serve the weekly digest and the TAPD import (see digest.go, tapd.go).
 	dg      *digestState
 	tapdBox *secretBox
+	// intakeBox seals the Linear and Jira credentials of the intake list (see intake.go).
+	intakeBox *secretBox
 }
 
 // New returns the HTTP handler: the API of h with the product on top.
@@ -271,6 +273,9 @@ func (s *server) Install(hs *httpapi.Server) error {
 	s.routeDigest()
 	s.routeActivity()
 	if err := s.routeTapd(); err != nil {
+		return err
+	}
+	if err := s.routeIntake(); err != nil {
 		return err
 	}
 	s.routeWorkflows()

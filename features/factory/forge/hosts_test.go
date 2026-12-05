@@ -246,9 +246,9 @@ func TestIssueSources(t *testing.T) {
 			if r.URL.Query().Get("labels") != "bug" {
 				t.Errorf("labels = %q", r.URL.Query().Get("labels"))
 			}
-			writeJSON(w, 200, []map[string]any{{"iid": 4, "title": "Broken", "description": "d", "web_url": "https://x/4", "labels": []string{"bug"}, "author": map[string]any{"username": "ann"}}})
+			writeJSON(w, 200, []map[string]any{{"iid": 4, "title": "Broken", "description": "d", "web_url": "https://x/4", "labels": []string{"bug"}, "author": map[string]any{"username": "ann"}, "created_at": "2026-11-02T10:00:00Z"}})
 		case "/api/v1/repos/o/r/issues":
-			writeJSON(w, 200, []map[string]any{{"number": 2, "title": "Idea", "body": "b", "html_url": "https://x/2", "user": map[string]any{"login": "bob"}, "labels": []map[string]any{{"name": "bug"}}}})
+			writeJSON(w, 200, []map[string]any{{"number": 2, "title": "Idea", "body": "b", "html_url": "https://x/2", "user": map[string]any{"login": "bob"}, "labels": []map[string]any{{"name": "bug"}}, "created_at": "2026-11-02T10:00:00Z"}})
 		default:
 			http.NotFound(w, r)
 		}
@@ -266,7 +266,7 @@ func TestIssueSources(t *testing.T) {
 			t.Fatalf("%s: %v %v", tc.kind, ok, is)
 		}
 		got, err := is.OpenIssues(githost.WithLogin(context.Background(), "ann"), h.Name+"/"+tc.repo, "bug", 10)
-		if err != nil || len(got) != 1 || got[0].Title != tc.want {
+		if err != nil || len(got) != 1 || got[0].Title != tc.want || got[0].CreatedAt.IsZero() {
 			t.Fatalf("%s: %+v, %v", tc.kind, got, err)
 		}
 	}

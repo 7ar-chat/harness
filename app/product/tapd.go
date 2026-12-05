@@ -120,6 +120,11 @@ func (s *server) getTapd(w http.ResponseWriter, r *http.Request, c Caller) {
 // allowed private addresses) not a loopback, private or link-local address. A host name that resolves to one is
 // refused when the connection is made, by the guarded transport.
 func checkTapdBase(raw string, allowPrivate bool) (string, error) {
+	return checkBaseURL(raw, allowPrivate, "https://tapd.example.com")
+}
+
+// checkBaseURL is checkTapdBase for any tracker; example shows the expected shape in the error.
+func checkBaseURL(raw string, allowPrivate bool, example string) (string, error) {
 	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	if raw == "" {
 		return "", nil
@@ -129,7 +134,7 @@ func checkTapdBase(raw string, allowPrivate bool) (string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return "", errors.New("The base URL must look like https://tapd.example.com")
+		return "", errors.New("The base URL must look like " + example)
 	}
 	if u.Scheme != "https" && !(u.Scheme == "http" && allowPrivate) {
 		return "", errors.New("The base URL must use https.")
