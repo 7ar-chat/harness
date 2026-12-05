@@ -3,14 +3,17 @@ import {
   AssistantRuntimeProvider, AttachmentPrimitive, ComposerPrimitive, MessagePrimitive, SimpleImageAttachmentAdapter, ThreadPrimitive, useAui, useAuiState, useExternalStoreRuntime,
   type AppendMessage,
 } from "@assistant-ui/react";
-import { Bot, Paperclip, Send, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Bot, Eye, Loader2, Paperclip, Send, Sparkles, X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { useCommands, useMarkSeen } from "@/api/queries";
 import type { Attachment, Author, Command } from "@/api/types";
 import { UserAvatar } from "@/components/app/common";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { RunPhase, Usage } from "@/lib/agui";
+import { plural, sessionOutcome, type SessionOutcome } from "./outcome";
 import { toThreadMessage, type MessageCustom } from "./convert";
 import { MarkdownText, MemoryLinkContext, MemoryNote, PlainText, Reasoning, ToolCard, ToolGroup } from "./parts";
 import { MentionChips, MentionPicker, useMention, useMentionItems, type MentionItem } from "./MentionPicker";
@@ -25,26 +28,114 @@ import type { ChatMessage } from "./model";
 
 const adapter = new SimpleImageAttachmentAdapter();
 
-function AuthorHeader({ author, steer, at }: { author?: Author; steer?: boolean; at?: string }) {
-  const name = author?.name || author?.login || (author?.kind === "system" ? "Watcher" : author?.kind === "supervisor" ? "My assistant" : "You");
+/** Who wrote a message, as the transcript names them: a person, someone's assistant acting for them, or the watcher. */
+export interface Speaker {
+  kind: "human" | "assistant" | "watcher";
+  name: string;
+  /** The person behind it: the human, or the one an assistant acts for. */
+  login?: string;
+  avatarUrl?: string;
+  self: boolean;
+}
+
+/** One clear name per author: "You", "Bob Roe", "Your assistant", "Carol's assistant", "Watcher"; never the role twice. */
+export function speakerOf(author: Author | undefined, self: Author | undefined, users: (login: string) => Author | undefined): Speaker {
+  if (author?.kind === "system") return { kind: "watcher", name: "Watcher", self: false };
+  if (author?.kind === "supervisor") {
+    const owner = author.onBehalfOf || author.login || undefined;
+    if (!owner) return { kind: "assistant", name: "Assistant", self: false };
+    if (owner === self?.login) return { kind: "assistant", name: "Your assistant", login: owner, self: true };
+    const who = (owner === author.login ? author.name : undefined) || users(owner)?.name || owner;
+    return { kind: "assistant", name: `${who}'s assistant`, login: owner, self: false };
+  }
+  if (!author?.login || author.login === self?.login) return { kind: "human", name: "You", login: author?.login ?? self?.login, avatarUrl: author?.avatarUrl ?? self?.avatarUrl, self: true };
+  return { kind: "human", name: author.name || users(author.login)?.name || author.login, login: author.login, avatarUrl: author.avatarUrl, self: false };
+}
+
+/** Who is viewing and how to name the logins in the transcript, for the author lines. */
+const PeopleContext = createContext<{ self?: Author; users: (login: string) => Author | undefined }>({ users: () => undefined });
+
+const avatarBox = "flex size-6 shrink-0 items-center justify-center rounded-full";
+
+export function AgentAvatar() {
   return (
-    <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-      {author?.login ? <UserAvatar login={author.login} name={author.name} url={author.avatarUrl} className="size-5" /> : null}
-      <span className="font-medium text-foreground">{name}</span>
-      {author?.kind === "supervisor" ? <span className="rounded bg-secondary px-1.5 py-0.5">{author.login ? "via my assistant" : "my assistant"}{author.onBehalfOf ? ` for ${author.onBehalfOf}` : ""}</span> : null}
-      {steer ? <span className="rounded bg-secondary px-1.5 py-0.5">steer</span> : null}
-      {at ? <time dateTime={at}>{format(new Date(at), "HH:mm")}</time> : null}
+    <span className={cn(avatarBox, "bg-primary text-primary-foreground")} aria-hidden>
+      <Bot className="size-3.5" />
+    </span>
+  );
+}
+
+function SpeakerAvatar({ s }: { s: Speaker }) {
+  if (s.kind === "watcher")
+    return (
+      <span className={cn(avatarBox, "bg-muted text-muted-foreground")} aria-hidden>
+        <Eye className="size-3.5" />
+      </span>
+    );
+  if (s.kind === "assistant")
+    return (
+      <span className={cn(avatarBox, "bg-primary/10 text-primary ring-1 ring-primary/30")} aria-hidden>
+        <Sparkles className="size-3.5" />
+      </span>
+    );
+  return s.login ? <UserAvatar login={s.login} name={s.name} url={s.avatarUrl} className="size-6" /> : <span className={cn(avatarBox, "bg-muted")} aria-hidden />;
+}
+
+/** A stable key for "the same author as the message before", so consecutive messages share one author line. */
+function authorKey(m: { role: string; metadata?: { custom?: unknown } }): string {
+  if (m.role !== "user") return "agent";
+  const a = (m.metadata?.custom as MessageCustom | undefined)?.author;
+  return `${a?.kind ?? "user"}:${a?.login ?? ""}:${a?.onBehalfOf ?? ""}`;
+}
+
+/** True when the previous message has the same author: the message continues its group without a second author line. */
+function useContinued(): boolean {
+  return useAuiState((s) => {
+    const prev = s.message.index > 0 ? s.thread.messages[s.message.index - 1] : undefined;
+    return !!prev && authorKey(prev) === authorKey(s.message);
+  });
+}
+
+function AuthorLine({ name, tag, at, align }: { name: string; tag?: string; at?: string; align?: "end" }) {
+  return (
+    <div className={cn("mb-1 flex flex-wrap items-baseline gap-x-1.5 text-xs leading-5", align === "end" && "justify-end")}>
+      <span className="font-semibold text-foreground">{name}</span>
+      {tag ? <span className="rounded-sm bg-muted px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{tag}</span> : null}
+      {at ? (
+        <time dateTime={at} className="text-[11px] text-muted-foreground tabular-nums">
+          {format(new Date(at), "HH:mm")}
+        </time>
+      ) : null}
     </div>
   );
 }
 
+const rowPad = (continued: boolean) => (continued ? "pt-0.5 pb-1" : "pt-3 pb-1");
+
 function UserMessage() {
   const custom = useAuiState((s) => s.message.metadata.custom) as MessageCustom | undefined;
+  const { self, users } = useContext(PeopleContext);
+  const continued = useContinued();
+  const s = speakerOf(custom?.author, self, users);
+  const tag = custom?.steer ? "steer" : undefined;
+  // Your own messages sit on the right; everyone else's (people, assistants, the watcher) on the left with an avatar.
+  if (s.self && s.kind === "human")
+    return (
+      <MessagePrimitive.Root className={cn("flex justify-end px-4", rowPad(continued))} data-speaker="you">
+        <div className="max-w-[85%] min-w-0">
+          {continued ? null : <AuthorLine name={s.name} tag={tag} at={custom?.createdAt} align="end" />}
+          <div className="rounded-2xl rounded-tr-md bg-primary/10 px-3 py-2">
+            <MessagePrimitive.Parts components={{ Text: PlainText }} />
+          </div>
+        </div>
+      </MessagePrimitive.Root>
+    );
   return (
-    <MessagePrimitive.Root className="flex justify-end px-4 py-2">
+    <MessagePrimitive.Root className={cn("flex gap-2.5 px-4", rowPad(continued))} data-speaker={s.kind}>
+      <div className="w-6 shrink-0">{continued ? null : <SpeakerAvatar s={s} />}</div>
       <div className="max-w-[85%] min-w-0">
-        <AuthorHeader author={custom?.author} steer={custom?.steer} at={custom?.createdAt} />
-        <div className="rounded-2xl rounded-tr-sm bg-primary/10 px-3 py-2">
+        {continued ? null : <AuthorLine name={s.name} tag={tag} at={custom?.createdAt} />}
+        <div className={cn("rounded-2xl rounded-tl-md px-3 py-2", s.kind === "assistant" ? "border border-primary/20 bg-primary/5" : "bg-muted")}>
           <MessagePrimitive.Parts components={{ Text: PlainText }} />
         </div>
       </div>
@@ -54,19 +145,21 @@ function UserMessage() {
 
 function Thinking() {
   const running = useAuiState((s) => s.message.status?.type === "running");
-  return running ? <span className="text-xs text-muted-foreground">Working…</span> : null;
+  return running ? (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Loader2 className="size-3 animate-spin" /> Working…
+    </span>
+  ) : null;
 }
 
 function AssistantMessage() {
+  const continued = useContinued();
+  const at = (useAuiState((s) => s.message.metadata.custom) as MessageCustom | undefined)?.createdAt;
   return (
-    <MessagePrimitive.Root className="px-4 py-2">
-      <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="flex size-5 items-center justify-center rounded-full bg-secondary">
-          <Bot className="size-3" />
-        </span>
-        <span className="font-medium text-foreground">Agent</span>
-      </div>
-      <div className="min-w-0 pl-7">
+    <MessagePrimitive.Root className={cn("flex gap-2.5 px-4", rowPad(continued))} data-speaker="agent">
+      <div className="w-6 shrink-0">{continued ? null : <AgentAvatar />}</div>
+      <div className="min-w-0 flex-1">
+        {continued ? null : <AuthorLine name="Agent" at={at} />}
         <MessagePrimitive.Parts components={{ Text: MarkdownText, Reasoning, tools: { Fallback: ToolCard }, ToolGroup, Empty: Thinking, data: { by_name: { memory: ({ data }) => <MemoryNote data={data} />, artifact: ({ data }) => <ArtifactCard pub={data as PublishedItem} /> } } }} />
       </div>
     </MessagePrimitive.Root>
@@ -162,6 +255,18 @@ function Composer({ running, readOnly, commands, items, chips, onChips }: { runn
 
 const dataUrlToAttachment = (name: string, mime: string, url: string): Attachment => ({ name, mime, data: url.slice(url.indexOf(",") + 1) });
 
+/** What the chat tells the page around it: whether a run is going, and what the session amounts to so far. */
+export interface ChatStatus {
+  running: boolean;
+  cancel: () => void;
+  title?: string;
+  plan?: { id: string; title: string; status: string }[];
+  phase?: RunPhase;
+  usage?: Usage;
+  /** Changed files, the last command and the last run's times, from the transcript (persisted and streaming). */
+  outcome?: SessionOutcome;
+}
+
 export interface ChatViewProps {
   threadId: string;
   settings: RunSettings;
@@ -171,7 +276,7 @@ export interface ChatViewProps {
   suggestions?: string[];
   /** Rendered between the transcript and the composer (e.g. nothing yet). */
   models?: Record<string, ModelInfo>;
-  onStatus?: (s: { running: boolean; cancel: () => void; title?: string; plan?: { id: string; title: string; status: string }[] }) => void;
+  onStatus?: (s: ChatStatus) => void;
   emptyHint?: ReactNode;
   projectId?: string;
 }
@@ -224,9 +329,13 @@ export function ChatView({ threadId, settings, readOnly, users, self, suggestion
     adapters: { attachments: adapter },
   });
 
+  // Recomputed on every streamed delta, but handed up only when it changes, so the page does not re-render per token.
+  const outcomeKey = useMemo(() => JSON.stringify(sessionOutcome(messages)), [messages]);
+  const outcome = useMemo(() => JSON.parse(outcomeKey) as SessionOutcome, [outcomeKey]);
   useEffect(() => {
-    onStatus?.({ running, cancel: () => void cancel(), title: live.title, plan: live.plan });
-  }, [running, cancel, live.title, live.plan, onStatus]);
+    onStatus?.({ running, cancel: () => void cancel(), title: live.title, plan: live.plan, phase: live.phase, usage: live.usage, outcome });
+  }, [running, cancel, live.title, live.plan, live.phase, live.usage, outcome, onStatus]);
+  const people = useMemo(() => ({ self, users }), [self, users]);
 
   const t = thread.data;
   useEffect(() => {
@@ -237,6 +346,7 @@ export function ChatView({ threadId, settings, readOnly, users, self, suggestion
   const asked = t?.createdBy && interrupt ? t.createdBy : undefined;
 
   return (
+    <PeopleContext.Provider value={people}>
     <MemoryLinkContext.Provider value={projectId}>
     <ArtifactContext.Provider value={threadId}>
     <AssistantRuntimeProvider runtime={runtime}>
@@ -262,7 +372,7 @@ export function ChatView({ threadId, settings, readOnly, users, self, suggestion
             </div>
           ) : null}
           <div className="flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-            <span>{running ? `Running · ${live.steps} steps` : interrupt ? "Waiting for your answer" : live.phase === "failed" ? "Last run failed" : live.phase === "cancelled" ? "Cancelled" : readOnly ? "Read-only" : "Idle"}</span>
+            <span>{running ? (live.steps ? `Running · ${plural(live.steps, "step")}` : "Running") : interrupt ? "Waiting for your answer" : live.phase === "failed" ? "Last run failed" : live.phase === "cancelled" ? "Cancelled" : readOnly ? "Read-only" : "Idle"}</span>
             <span className="truncate">{usage}</span>
           </div>
           <QueueCard items={queue.items} running={running} readOnly={readOnly} remove={queue.remove} sendNow={queue.sendNow} discardAll={queue.discardAll} pending={queue.pending} />
@@ -272,6 +382,7 @@ export function ChatView({ threadId, settings, readOnly, users, self, suggestion
     </AssistantRuntimeProvider>
     </ArtifactContext.Provider>
     </MemoryLinkContext.Provider>
+    </PeopleContext.Provider>
   );
 }
 

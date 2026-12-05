@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { ModelPicker } from "@/components/app/ModelPicker";
-import { Bot, ChevronDown, ChevronUp, GitBranch, Pencil, SlidersHorizontal, Square, Trash2 } from "lucide-react";
+import { Bot, ChevronDown, ChevronUp, Pencil, SlidersHorizontal, Square, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { ApiError, canWrite } from "@/api/client";
-import { supervisorQuery, threadQuery, useDeleteThread, useMe, useMembers, useModels, useOverview, useRenameThread, useSupervisorSettings, useSaveSupervisorSettings } from "@/api/queries";
-import type { Author, PlanItem } from "@/api/types";
+import { supervisorQuery, threadQuery, useBoard, useDeleteThread, useMe, useMembers, useModels, useOverview, useRenameThread, useSupervisorSettings, useSaveSupervisorSettings } from "@/api/queries";
+import type { Author } from "@/api/types";
 import { PublishedList } from "@/chat/artifacts";
-import { ChatView } from "@/chat/ChatView";
+import { ChatView, type ChatStatus } from "@/chat/ChatView";
+import { OutcomeStrip, type LinkedPr } from "@/chat/OutcomeStrip";
 import { EnvironmentControl, useEnvironments } from "@/chat/environment";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ErrorState, ListSkeleton, StatusBadge, UserAvatar } from "@/components/app/common";
+import { ErrorState, ListSkeleton, UserAvatar } from "@/components/app/common";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,8 +89,15 @@ export function SessionView({ threadId, supervisor }: { threadId: string; superv
   const envs = useEnvironments().data;
   const [pickedTab, setTab] = useState<string>();
   const [confirm, setConfirm] = useState(false);
-  const [status, setStatus] = useState<{ running: boolean; cancel: () => void; plan?: PlanItem[] }>({ running: false, cancel: () => {} });
+  const [status, setStatus] = useState<ChatStatus>({ running: false, cancel: () => {} });
+  const [diffPath, setDiffPath] = useState<string>();
   const project = useMe().data?.projects.find((p) => p.id === t?.projectId);
+  // The session's card on the project board carries its task's pull request, when it opened one.
+  const board = useBoard(supervisor ? "" : (t?.projectId ?? ""));
+  const pr = useMemo((): LinkedPr | undefined => {
+    const card = board.data?.columns.flatMap((c) => c.cards).find((c) => c.threadId === threadId);
+    return card && (card.prUrl || card.prNumber) ? { number: card.prNumber, url: card.prUrl, state: card.taskState } : undefined;
+  }, [board.data, threadId]);
   const role = t?.role ?? project?.role;
   const readOnly = !canWrite(role);
   const users = useCallback(
@@ -113,7 +121,17 @@ export function SessionView({ threadId, supervisor }: { threadId: string; superv
   const canDelete = t.createdBy === me?.login || role === "owner" || !t.projectId;
   const plan = status.plan ?? t.plan ?? [];
   const edits = sessionEdits(t.messages ?? []);
-  const tab = pickedTab ?? (edits.length ? "diff" : "files");
+  const changes = status.outcome?.changes;
+  const tab = pickedTab ?? "files";
+  const pickTab = (v: string) => {
+    if (v === "diff") setDiffPath(undefined);
+    setTab(v);
+  };
+  const openChange = (path?: string) => {
+    setDiffPath(path);
+    setTab(path ? "diff" : "files");
+    if (isMobile) setDetails(true);
+  };
   const infoModels = models?.info;
 
   const side = supervisor ? (
@@ -124,7 +142,7 @@ export function SessionView({ threadId, supervisor }: { threadId: string; superv
       <SessionsList />
     </div>
   ) : (
-    <Tabs value={tab} onValueChange={setTab} className="flex h-full min-h-0 flex-col gap-0 bg-panel">
+    <Tabs value={tab} onValueChange={pickTab} className="flex h-full min-h-0 flex-col gap-0 bg-panel">
       <TabsList variant="line" className="h-auto w-full shrink-0 justify-start gap-0 overflow-x-auto rounded-none border-b p-0">
         {[
           ["diff", "Diff" + (edits.length ? ` (${edits.length})` : ""), true],
@@ -142,13 +160,13 @@ export function SessionView({ threadId, supervisor }: { threadId: string; superv
         )}
       </TabsList>
       <TabsContent value="diff" className="min-h-0 flex-1 overflow-y-auto">
-        <DiffPanel messages={t.messages ?? []} />
+        <DiffPanel messages={t.messages ?? []} path={diffPath} onShowAll={() => setDiffPath(undefined)} />
       </TabsContent>
       <TabsContent value="files" className="min-h-0 flex-1 overflow-hidden">
         <div className="flex h-full min-h-0 flex-col">
           <PublishedList threadId={threadId} refreshKey={t.updatedAt + String(status.running)} />
           <div className="min-h-0 flex-1">
-            <FilesPanel threadId={threadId} refreshKey={t.updatedAt + String(status.running)} />
+            <FilesPanel threadId={threadId} refreshKey={t.updatedAt + String(status.running)} changes={changes} onOpenChange={openChange} />
           </div>
         </div>
       </TabsContent>
@@ -187,7 +205,7 @@ export function SessionView({ threadId, supervisor }: { threadId: string; superv
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="shrink-0 space-y-1.5 border-b px-3 py-2">
+      <header className="shrink-0 space-y-1.5 border-b px-3 pt-2 pb-1.5">
         <div className="flex flex-wrap items-center gap-2">
           {supervisor ? <Bot className="size-5" /> : null}
           {supervisor ? <h1 className="text-base font-semibold">My assistant</h1> : <TitleEditor id={threadId} title={t.title} editable={!readOnly} />}
@@ -247,15 +265,20 @@ export function SessionView({ threadId, supervisor }: { threadId: string; superv
           />
           {supervisor ? null : envs?.selectable ? <EnvironmentControl threadId={threadId} projectId={t.projectId} readOnly={readOnly} /> : <span className="rounded-md bg-secondary px-2 py-0.5 font-mono">sandbox {envs?.default ?? "default"}</span>}
           {settings.mode === "plan" ? <span className="rounded-md bg-secondary px-2 py-0.5 font-mono">plan mode</span> : null}
-          <StatusBadge status={t.status} />
-          {t.branch ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 font-mono">
-              <GitBranch className="size-3" /> {t.branch}
-            </span>
-          ) : null}
           {models && !models.models.length ? <span className="text-destructive">The server has no model configured, so runs cannot start.</span> : null}
         </div>
       </header>
+      <OutcomeStrip
+        status={t.status}
+        running={status.running}
+        phase={status.phase}
+        outcome={status.outcome}
+        usage={status.usage}
+        model={settings.model ? infoModels?.[settings.model] : undefined}
+        branch={t.branch}
+        pr={pr}
+        onShowChanges={() => openChange()}
+      />
       <div className="min-h-0 flex-1">
         {isMobile ? (
           <div className="flex h-full min-h-0 flex-col">

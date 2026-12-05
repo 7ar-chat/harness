@@ -1,7 +1,7 @@
-// Panels of the session view's right-hand side: files, plan, project memory, activity.
+// Panels of the session view's right-hand side: the changes and files, plan, project memory, activity.
 import { formatDistanceToNowStrict } from "date-fns";
-import { CheckCircle2, Circle, CircleDot, Download, ExternalLink, File as FileIcon, Folder, FolderOpen, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Activity, AppWindow, CheckCircle2, ChevronRight, Circle, CircleDot, Download, ExternalLink, File as FileIcon, FileDiff, Folder, FolderOpen, ListTodo, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { NodeApi, Tree, type NodeRendererProps } from "react-arborist";
 import { api, downloadFile, authHeaders } from "@/api/client";
 import { toastError, useAudit, usePreview } from "@/api/queries";
@@ -9,8 +9,11 @@ import type { PlanItem, WorkspaceFile } from "@/api/types";
 import { Empty, ListSkeleton } from "@/components/app/common";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { blobToDataUrl } from "@/lib/utils";
+import { blobToDataUrl, cn } from "@/lib/utils";
 import { useElementSize } from "@/lib/hooks";
+import type { Changes } from "@/chat/outcome";
+import { plural } from "@/chat/outcome";
+import { DiffStat, PathLabel } from "@/chat/parts";
 
 interface TreeNode {
   id: string;
@@ -86,15 +89,52 @@ function Preview({ threadId, node, onClose }: { threadId: string; node: TreeNode
   );
 }
 
-export function FilesPanel({ threadId, refreshKey }: { threadId: string; refreshKey: unknown }) {
+/** The files the agent changed in this session with their +/- line counts; a click opens that file's diff. */
+export function ChangesList({ changes, onOpen }: { changes: Changes; onOpen?: (path: string) => void }) {
+  return (
+    <section aria-label="Changes" className="p-2">
+      <h3 className="flex items-center gap-2 px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        Changes
+        <span className="font-normal normal-case tracking-normal">{plural(changes.files.length, "file")}</span>
+        <DiffStat added={changes.added} removed={changes.removed} className="ml-auto font-normal normal-case tracking-normal" />
+      </h3>
+      <ul className="space-y-px">
+        {changes.files.map((f) => (
+          <li key={f.path}>
+            <button
+              type="button"
+              onClick={() => onOpen?.(f.path)}
+              className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`Open the diff of ${f.path}`}
+            >
+              <FileDiff className="size-3.5 shrink-0 text-muted-foreground" />
+              <PathLabel path={f.path} />
+              {f.edits > 1 ? <span className="shrink-0 text-[11px] text-muted-foreground">{plural(f.edits, "edit")}</span> : null}
+              <DiffStat added={f.added} removed={f.removed} className="ml-auto pl-2 text-[11px]" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** At most this many top-level entries count as a small workspace: with changes to show, its tree folds away. */
+const FEW_FILES = 6;
+
+/**
+ * The session's files: what the agent changed first (a click opens the diff), then the workspace tree. A small workspace
+ * next to some changes folds its tree behind a toggle, since the changes say more than a short bare listing.
+ */
+export function FilesPanel({ threadId, refreshKey, changes, onOpenChange }: { threadId: string; refreshKey: unknown; changes?: Changes; onOpenChange?: (path: string) => void }) {
+  const hasChanges = !!changes?.files.length;
   const [nodes, setNodes] = useState<TreeNode[] | null>(null);
-  const [err, setErr] = useState<string>();
-  const [preview, setPreview] = useState<TreeNode | null>(null);
-  const [ref, size] = useElementSize<HTMLDivElement>();
+  const [showTree, setShowTree] = useState(false);
   const load = useCallback(
     async (path: string) => (await api.get<WorkspaceFile[]>(`/threads/${threadId}/files?path=${encodeURIComponent(path)}`)).map(toNode),
     [threadId],
   );
+  const [err, setErr] = useState<string>();
   useEffect(() => {
     let alive = true;
     setErr(undefined);
@@ -105,9 +145,61 @@ export function FilesPanel({ threadId, refreshKey }: { threadId: string; refresh
       alive = false;
     };
   }, [load, refreshKey]);
-  if (err) return <Empty title="No workspace yet">{err}</Empty>;
+  if (!hasChanges) return <WorkspaceTree threadId={threadId} nodes={nodes} setNodes={setNodes} load={load} err={err} />;
+  const few = !nodes || nodes.length <= FEW_FILES;
+  const treeOpen = !few || showTree;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className={cn("shrink-0 overflow-y-auto", treeOpen && "max-h-[45%] border-b")}>
+        <ChangesList changes={changes!} onOpen={onOpenChange} />
+      </div>
+      {nodes?.length ? (
+        few ? (
+          <button type="button" aria-expanded={showTree} onClick={() => setShowTree(!showTree)} className="flex shrink-0 items-center gap-1.5 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground">
+            <ChevronRight className={cn("size-3 transition-transform", showTree && "rotate-90")} />
+            Workspace <span className="font-normal normal-case tracking-normal">{plural(nodes.length, "entry", "entries")}</span>
+          </button>
+        ) : (
+          <h3 className="shrink-0 px-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Workspace</h3>
+        )
+      ) : null}
+      {treeOpen && nodes?.length ? (
+        <div className="min-h-0 flex-1">
+          <WorkspaceTree threadId={threadId} nodes={nodes} setNodes={setNodes} load={load} err={err} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function WorkspaceTree({
+  threadId,
+  nodes,
+  setNodes,
+  load,
+  err,
+}: {
+  threadId: string;
+  nodes: TreeNode[] | null;
+  setNodes: Dispatch<SetStateAction<TreeNode[] | null>>;
+  load: (path: string) => Promise<TreeNode[]>;
+  err?: string;
+}) {
+  const [preview, setPreview] = useState<TreeNode | null>(null);
+  const [ref, size] = useElementSize<HTMLDivElement>();
+  if (err)
+    return (
+      <Empty icon={<FolderOpen className="size-6 text-muted-foreground/60" />} title="No workspace yet">
+        The agent gets a workspace on its first run; the files it reads and writes show up here. ({err})
+      </Empty>
+    );
   if (!nodes) return <ListSkeleton rows={3} />;
-  if (!nodes.length) return <Empty title="The workspace is empty">Files the agent creates appear here.</Empty>;
+  if (!nodes.length)
+    return (
+      <Empty icon={<FolderOpen className="size-6 text-muted-foreground/60" />} title="The workspace is empty">
+        Files the agent creates or clones appear here, and the ones it changes are listed with their diffs.
+      </Empty>
+    );
   return (
     <div ref={ref} className="h-full min-h-40 p-2">
       {size.height > 0 ? (
@@ -146,7 +238,12 @@ function findNode(nodes: TreeNode[], id: string): TreeNode | undefined {
 }
 
 export function PlanPanel({ items }: { items: PlanItem[] }) {
-  if (!items.length) return <Empty title="No plan yet">When the agent plans its work, the steps show up here.</Empty>;
+  if (!items.length)
+    return (
+      <Empty icon={<ListTodo className="size-6 text-muted-foreground/60" />} title="No plan yet">
+        For multi-step work the agent keeps a checklist here and ticks it off as it goes. Pick Plan mode in the run settings to have it plan before it changes anything.
+      </Empty>
+    );
   return (
     <ol className="space-y-2 p-3">
       {items.map((p) => (
@@ -161,10 +258,20 @@ export function PlanPanel({ items }: { items: PlanItem[] }) {
 
 export function ActivityPanel({ projectId, threadId }: { projectId?: string; threadId: string }) {
   const audit = useAudit(projectId ?? "", 200);
-  if (!projectId) return <Empty title="Personal session">Activity is recorded for project sessions.</Empty>;
+  if (!projectId)
+    return (
+      <Empty icon={<Activity className="size-6 text-muted-foreground/60" />} title="Personal session">
+        Activity (approvals, answers, hand-offs) is recorded for project sessions, where several people can act on the same work.
+      </Empty>
+    );
   if (audit.isLoading) return <ListSkeleton rows={4} />;
   const rows = (audit.data ?? []).filter((a) => a.threadId === threadId);
-  if (!rows.length) return <Empty title="No activity yet" />;
+  if (!rows.length)
+    return (
+      <Empty icon={<Activity className="size-6 text-muted-foreground/60" />} title="No activity yet">
+        Approvals, answers to the agent's questions and hand-offs in this session are recorded here, with who did them.
+      </Empty>
+    );
   return (
     <ul className="divide-y">
       {rows.map((a) => (
@@ -190,7 +297,7 @@ export function PreviewPanel({ threadId, active }: { threadId: string; active: b
   const info = q.data;
   if (!info?.running)
     return (
-      <Empty title={q.isLoading ? "Looking for the preview…" : "Nothing is running"}>
+      <Empty icon={<AppWindow className="size-6 text-muted-foreground/60" />} title={q.isLoading ? "Looking for the preview…" : "Nothing is running"}>
         Ask the assistant to preview the app: it starts it in this session's sandbox and it shows up here.
       </Empty>
     );

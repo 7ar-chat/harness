@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUsage } from "./usage";
+import { compactUsage, formatUsage } from "./usage";
 
 describe("formatUsage", () => {
   it("is empty without usage", () => {
@@ -21,5 +21,14 @@ describe("formatUsage", () => {
     expect(formatUsage(u, { priced: true, inputPerToken: 0.00001, outputPerToken: 0.00003 })).toBe("1.0k in · 100 out · $0.01");
     expect(formatUsage(u, { priced: false, inputPerToken: 0.00001, outputPerToken: 0.00003 })).toBe("1.0k in · 100 out");
     expect(formatUsage(u, { priced: true })).toBe("1.0k in · 100 out");
+  });
+});
+
+describe("compactUsage", () => {
+  it("is the total tokens and the cost, or nothing without usage", () => {
+    expect(compactUsage(undefined)).toBe("");
+    expect(compactUsage({})).toBe("");
+    expect(compactUsage({ inputTokens: 12400, outputTokens: 830, costUsd: 0.04 })).toBe("13.2k tokens · $0.04");
+    expect(compactUsage({ inputTokens: 1, outputTokens: 0 })).toBe("1 token");
   });
 });

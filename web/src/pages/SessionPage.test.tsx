@@ -121,6 +121,80 @@ describe("SessionPage", () => {
     expect(await page().findByText("All green.")).toBeTruthy();
   });
 
+  it("sums up the outcome: status, files changed with +/-, the last command's exit code, the PR, and the run's duration", async () => {
+    // Arrange: a project session that edited one file, wrote another, and ran the tests twice (the last run failed)
+    const p = project("p1", { name: "payments", role: "owner" });
+    const call = (id: string, name: string, args: unknown) => ({ id, type: "function", function: { name, arguments: JSON.stringify(args) } });
+    const t = full({
+      projectId: "p1",
+      status: "failed",
+      branch: "fix/flaky",
+      messages: [
+        msg("u1", "user", "Fix the flaky test", { author: { login: "alice" }, createdAt: "2026-01-01T10:00:00Z" }),
+        msg("a1", "assistant", "", { createdAt: "2026-01-01T10:01:00Z", toolCalls: [call("c1", "read_file", { path: "/workspace/a.go" }), call("c2", "read_file", { path: "/workspace/b.go" }), call("c3", "edit_file", { path: "/workspace/refund_test.go", oldText: "time.Sleep(10)", newText: "select {\n}" }), call("c4", "write_file", { path: "/workspace/notes.md", content: "a\nb\nc" }), call("c5", "execute_command", { command: "go test ./..." })] }),
+        msg("r5", "tool", JSON.stringify({ exitCode: 1, stdout: "ok  pkg/a\n--- FAIL: TestRefund\nFAIL" }), { toolCallId: "c5", createdAt: "2026-01-01T10:03:12Z" }),
+        msg("a2", "assistant", "The refund test still fails.", { createdAt: "2026-01-01T10:03:12Z" }),
+      ],
+    });
+    mockFetch({
+      ...routes(t),
+      ...shellRoutes(overview({ projects: [{ ...p, threads: [summary("t1", { projectId: "p1" })] }] }), me({ projects: [p] })),
+      "GET /api/projects/p1/members": [],
+      "GET /api/projects/p1/board": { columns: [{ id: "review", title: "Review", cards: [{ threadId: "t1", title: "Flaky test", status: "failed", updatedAt: T, taskState: "review", prNumber: 42, prUrl: "https://github.com/o/r/pull/42" }] }] },
+    });
+    // Act
+    await renderApp("/t/t1");
+    // Assert: one strip with every fact
+    const strip = within(await page().findByRole("group", { name: "Session outcome" }));
+    expect(strip.getByText("Failed")).toBeTruthy();
+    const files = strip.getByRole("button", { name: /2 files changed/ });
+    expect(files.textContent).toContain("+5");
+    expect(files.textContent).toContain("−1");
+    expect((await strip.findByRole("link", { name: "PR #42" })).getAttribute("href")).toBe("https://github.com/o/r/pull/42");
+    expect(strip.getByText("exit 1")).toBeTruthy();
+    expect(strip.getByText("3m 12s")).toBeTruthy();
+    // The transcript: reads folded and muted, the edit's line counts inline, the failed command open on its output's tail
+    expect(page().getByText("Read 2 files")).toBeTruthy();
+    const edit = page().getByText("Edited").closest("[data-kind=edit]") as HTMLElement;
+    expect(edit.textContent).toContain("+2");
+    const failed = screen.getByRole("main").querySelector("[data-kind=command]") as HTMLElement;
+    expect(failed.textContent).toContain("go test ./...");
+    expect(failed.getAttribute("data-failed")).toBe("true");
+    expect(within(failed).getByText(/--- FAIL: TestRefund/)).toBeTruthy();
+    // Act: the files segment opens the Changes list, a changed file opens its diff
+    fireEvent.click(files);
+    const changes = within(await page().findByRole("region", { name: "Changes" }));
+    fireEvent.click(changes.getByRole("button", { name: "Open the diff of /workspace/notes.md" }));
+    // Assert
+    expect(await page().findByRole("region", { name: "Edit of /workspace/notes.md" })).toBeTruthy();
+    expect(page().queryByRole("region", { name: "Edit of /workspace/refund_test.go" })).toBeNull();
+  });
+
+  it("names each author once: you, other people, and someone's assistant", async () => {
+    // Arrange
+    mockFetch(
+      routes(
+        full({
+          messages: [
+            msg("u1", "user", "Mine", { author: { login: "alice" } }),
+            msg("u2", "user", "Also check the settlement test please", { author: { login: "bob", name: "Bob Roe" }, metadata: { steer: true } }),
+            msg("u3", "user", "Run the full suite once more", { author: { login: "", kind: "supervisor", onBehalfOf: "carol" } }),
+            msg("a1", "assistant", "Done."),
+          ],
+        }),
+      ),
+    );
+    // Act
+    await renderApp("/t/t1");
+    await page().findByText("Done.");
+    // Assert
+    expect(page().getByText("You")).toBeTruthy();
+    expect(page().getByText("Bob Roe")).toBeTruthy();
+    expect(page().getByText("carol's assistant")).toBeTruthy();
+    expect(page().queryByText(/my assistant/i)).toBeNull();
+    expect(page().getByText("Agent")).toBeTruthy();
+  });
+
   it("a viewer sees the conversation but cannot send", async () => {
     // Arrange
     const p = project("p1", { name: "payments", role: "viewer" });

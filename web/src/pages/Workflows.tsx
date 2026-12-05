@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Designer } from "@/components/workflows/Designer";
+import { plural } from "@/lib/plural";
 import { RunBadge, RunView } from "@/components/workflows/RunView";
 
 const ago = (iso: string) => `${formatDistanceToNowStrict(new Date(iso))} ago`;
@@ -101,7 +102,7 @@ function WorkflowCard({ w, canEdit, onOpen, onRun }: { w: Workflow; canEdit: boo
       <CardContent className="space-y-3 text-xs text-muted-foreground">
         {w.description ? <p className="line-clamp-2">{w.description}</p> : null}
         <p>
-          {w.nodes.length} steps · v{w.version} · changed {ago(w.updatedAt)}
+          {plural(w.nodes.length, "step")} · v{w.version} · changed {ago(w.updatedAt)}
           {w.updatedBy ? ` by ${w.updatedBy}` : ""}
         </p>
         <div className="flex flex-wrap gap-2">
