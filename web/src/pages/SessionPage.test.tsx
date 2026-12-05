@@ -65,7 +65,7 @@ describe("SessionPage", () => {
     // Assert
     const explorer = within(screen.getByRole("navigation", { name: "Explorer" }));
     expect(explorer.queryByRole("region", { name: "Work" })).toBeNull();
-    expect(explorer.getByText(/Personal\. Pick a project/)).toBeTruthy();
+    expect(explorer.getByRole("region", { name: "Personal sessions" })).toBeTruthy();
     expect(screen.getAllByText("Personal").length).toBeGreaterThan(0);
   });
 

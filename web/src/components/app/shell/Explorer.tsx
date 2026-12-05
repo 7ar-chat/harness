@@ -1,5 +1,6 @@
-// The explorer: project switcher, a short primary list (Home, My assistant, Workflows, Usage, Settings), the projects and the sessions of the open space.
-import { CircleHelp, Compass, Download, Ellipsis, FileText, ChevronDown, ChevronRight, ChevronsUpDown, ChartColumn, Folder, House, LogOut, Monitor, Moon, Plus, Settings, Sun, Trash2, UserCog, Users, Brain, WifiOff, Bot, Workflow } from "lucide-react";
+// The explorer: the space switcher (a project or the personal space, with what waits in the others), a short primary list (Home, My assistant,
+// Workflows, Usage, Settings) and the sessions of the open space. Projects are picked in the switcher, not listed a second time.
+import { CircleHelp, Compass, Download, Ellipsis, FileText, ChevronDown, ChevronRight, ChevronsUpDown, ChartColumn, House, LogOut, Monitor, Moon, Plus, Settings, Sun, Trash2, UserCog, Users, Brain, WifiOff, Bot, Workflow } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { getDevUser, setDevUser } from "@/api/client";
@@ -305,6 +306,8 @@ export function ExplorerBody({ onNavigate }: { onNavigate?: () => void }) {
   // what waits for the person, per project (the badge beside each project)
   const waiting = new Map<string, number>();
   for (const x of [...(review?.threads ?? []), ...(review?.gates ?? []), ...(review?.tasks ?? [])]) if (x.projectId) waiting.set(x.projectId, (waiting.get(x.projectId) ?? 0) + 1);
+  let elsewhere = 0;
+  for (const [id, n] of waiting) if (id !== project?.id) elsewhere += n;
   // sessions live in a space: the open project's own, or the personal ones in the personal space; every session is on the Sessions page
   const owners = new Map<string, boolean>((overview?.projects ?? []).flatMap((p) => p.threads.map((t) => [t.id, p.role === "owner"] as [string, boolean])));
   const pool = project ? project.threads : (overview?.personal ?? []);
@@ -325,6 +328,11 @@ export function ExplorerBody({ onNavigate }: { onNavigate?: () => void }) {
             <span className="sr-only">Switch project: </span>
             {project?.name ?? (overview ? "Personal" : "7ar")}
           </span>
+          {elsewhere ? (
+            <span className={badgeCls} aria-label={`${elsewhere} waiting in other spaces`} title={`${elsewhere} waiting for you in other spaces`}>
+              {elsewhere}
+            </span>
+          ) : null}
           {narrow ? null : (
             <span aria-hidden className="shrink-0 text-[11px] text-muted-foreground">
               switch ⌘P
@@ -364,42 +372,14 @@ export function ExplorerBody({ onNavigate }: { onNavigate?: () => void }) {
           </Row>
         </div>
 
-        <Section
-          title="Projects"
-          count={overview?.projects.length || undefined}
-          action={
-            <button type="button" onClick={newProject} aria-label="New project" title="New project" className={iconBtnCls}>
-              <Plus className="size-3.5" />
+        {overview && !overview.projects.length ? (
+          <p className="px-2.5 pb-1 pt-3 text-xs text-muted-foreground">
+            No project yet.{" "}
+            <button type="button" className="text-primary underline underline-offset-2" onClick={newProject}>
+              Create one
             </button>
-          }
-        >
-          {!project && overview?.projects.length ? <p className="px-2.5 py-1 text-xs text-muted-foreground">Personal. Pick a project to see its work.</p> : null}
-          {overview && !overview.projects.length ? (
-            <p className="px-2.5 py-1 text-xs text-muted-foreground">
-              No project yet.{" "}
-              <button type="button" className="text-primary underline underline-offset-2" onClick={newProject}>
-                Create one
-              </button>
-            </p>
-          ) : null}
-          {(overview?.projects ?? []).map((p) => {
-            const n = waiting.get(p.id) ?? 0;
-            return (
-              <Row
-                key={p.id}
-                href={`/p/${p.id}`}
-                k={`project:${p.id}`}
-                current={tabs.active?.kind !== "session" && tabs.active?.projectId === p.id}
-                icon={<Folder className="size-4 text-muted-foreground" />}
-                onNavigate={onNavigate}
-                label={n ? `${p.name}, ${n} waiting for you` : undefined}
-                meta={n ? <span aria-hidden className={badgeCls}>{n}</span> : null}
-              >
-                {p.name}
-              </Row>
-            );
-          })}
-        </Section>
+          </p>
+        ) : null}
 
         <Section title={project ? `Sessions in ${project.name}` : "Personal sessions"} label={project ? `Sessions in ${project.name}` : "Personal sessions"} action={<NewSessionButton project={project} />}>
           {recent.length ? (

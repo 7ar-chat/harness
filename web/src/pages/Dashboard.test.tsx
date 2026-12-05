@@ -98,7 +98,7 @@ describe("Dashboard", () => {
 });
 
 describe("app shell", () => {
-  it("lists the projects with what waits in each, the open project's sessions and a link to all of them", async () => {
+  it("picks the project in the switcher (with what waits elsewhere), lists the open project's sessions and links to all of them", async () => {
     const o = overview({
       personal: [thread("p1", { title: "Scratch notes", updatedAt: "2026-11-04T09:00:00Z" })],
       projects: [{ ...project("pr", { name: "payments" }), threads: [thread("t1", { title: "Flaky test", status: "waiting_approval" }), thread("t2", { title: "Done", status: "idle" })] }, { ...project("px", { name: "billing" }), threads: [] }],
@@ -114,11 +114,9 @@ describe("app shell", () => {
     expect((await screen.findByRole("button", { name: /^Switch project/ })).textContent).toContain("payments");
     // Home carries the count of everything waiting
     expect(within(nav.getByRole("link", { name: /^Home/ })).getByLabelText("1 waiting for you")).toBeTruthy();
-    // projects only, each with its own count; no session is nested under a project
-    const projects = within(nav.getByRole("region", { name: "Projects" }));
-    expect((await projects.findByRole("link", { name: "payments, 1 waiting for you" })).getAttribute("href")).toBe("/#/p/pr");
-    expect(projects.getByRole("link", { name: "billing" }).getAttribute("href")).toBe("/#/p/px");
-    expect(projects.queryByRole("link", { name: /Flaky test/ })).toBeNull();
+    // the projects are not listed a second time under the switcher; what waits is in the open project, so nothing waits elsewhere
+    expect(nav.queryByRole("region", { name: "Projects" })).toBeNull();
+    expect(screen.queryByLabelText(/waiting in other spaces/)).toBeNull();
     // sessions live in their project: only the open project's, then View all of that project's sessions
     const recent = within(nav.getByRole("region", { name: "Sessions in payments" }));
     expect(recent.getByRole("link", { name: /Flaky test/ }).getAttribute("href")).toBe("/#/t/t1");
@@ -126,6 +124,26 @@ describe("app shell", () => {
     expect(recent.getByRole("link", { name: "View all sessions" }).getAttribute("href")).toBe("/#/p/pr?tab=overview");
     // Workflows follows the project in context
     expect(nav.getByRole("link", { name: "Workflows" }).getAttribute("href")).toBe("/#/p/pr?tab=workflows");
+    // the switcher lists every project with what waits in it, the personal space and New project
+    fireEvent.click(screen.getByRole("button", { name: /^Switch project/ }));
+    const sw = within(await screen.findByRole("dialog", { name: "Switch project" }));
+    expect(sw.getByRole("option", { name: /payments.*1 waiting/ })).toBeTruthy();
+    expect(sw.getByRole("option", { name: /billing/ })).toBeTruthy();
+    expect(sw.getByRole("option", { name: /Personal space/ })).toBeTruthy();
+    expect(sw.getByRole("option", { name: /New project/ })).toBeTruthy();
+  });
+
+  it("flags on the switcher what waits in a project that is not open", async () => {
+    const o = overview({
+      projects: [{ ...project("pr", { name: "payments" }), threads: [] }, { ...project("px", { name: "billing" }), threads: [thread("b1", { title: "Deploy", status: "waiting_approval" })] }],
+    });
+    mockFetch({
+      ...shellRoutes(o, me({ projects: [project("pr", { name: "payments" })] })),
+      "GET /api/projects/pr/members": [],
+      "GET /api/needs-review": { tasks: [], gates: [], threads: [{ projectId: "px", projectName: "billing", thread: thread("b1", { title: "Deploy", status: "waiting_approval" }) }], count: 1 },
+    });
+    await renderApp("/p/pr");
+    expect(await screen.findByLabelText("1 waiting in other spaces")).toBeTruthy();
   });
 
   it("shows the personal sessions in the personal space, capped at eight, and says how many there are in all", async () => {

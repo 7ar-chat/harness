@@ -86,8 +86,9 @@ describe("explorer", () => {
     await nav.findByRole("link", { name: "Workflows" });
     const primary = nav.getAllByRole("link").slice(0, 5).map((a) => a.textContent?.replace(/\s+/g, " ").trim());
     expect(primary).toEqual(["Home", "My assistant", "Workflows", "Usage", "Settings"]);
-    // the projects, then the recent sessions; no project's areas in the explorer (they are the project page's tabs)
-    expect(within(nav.getByRole("region", { name: "Projects" })).getAllByRole("link").map((a) => a.textContent)).toEqual(["payments"]);
+    // the project is picked in the switcher, not listed again; its sessions follow; no project's areas in the explorer (they are the project page's tabs)
+    expect(nav.queryByRole("region", { name: "Projects" })).toBeNull();
+    expect(nav.getByRole("region", { name: "Sessions in payments" })).toBeTruthy();
     expect(nav.queryByRole("link", { name: "Work" })).toBeNull();
     // one Settings in the explorer (yours); the project's Settings is a tab of the project page
     expect(nav.getAllByRole("link", { name: "Settings" })).toHaveLength(1);

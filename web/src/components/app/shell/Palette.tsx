@@ -1,6 +1,7 @@
 // Ctrl/Cmd+K: jump to anything and run commands. Ctrl/Cmd+P: switch project.
 import { useMemo } from "react";
 import { useOverview } from "@/api/queries";
+import { useNeedsReview } from "@/api/factory";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { requestOnboarding } from "@/lib/onboarding";
 import { useTheme } from "@/lib/theme";
@@ -158,6 +159,10 @@ export function Palette({ open, setOpen }: { open: boolean; setOpen: (o: boolean
 export function ProjectSwitcher({ open, setOpen }: { open: boolean; setOpen: (o: boolean) => void }) {
   const overview = useOverview().data;
   const { tabs, projectId, setProjectId } = useShell();
+  const { newProject } = useDialogs();
+  const review = useNeedsReview().data;
+  const waiting = new Map<string, number>();
+  for (const x of [...(review?.threads ?? []), ...(review?.gates ?? []), ...(review?.tasks ?? [])]) if (x.projectId) waiting.set(x.projectId, (waiting.get(x.projectId) ?? 0) + 1);
   const pick = (id?: string) => () => {
     setOpen(false);
     setProjectId(id);
@@ -172,11 +177,26 @@ export function ProjectSwitcher({ open, setOpen }: { open: boolean; setOpen: (o:
           {(overview?.projects ?? []).map((p) => (
             <CommandItem key={p.id} value={`project ${p.name}`} onSelect={pick(p.id)}>
               {p.name}
-              {p.id === projectId ? <span className="ml-auto text-xs text-muted-foreground">current</span> : null}
+              <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+                {waiting.get(p.id) ? <span className="rounded-full bg-warning px-1.5 text-[10px] text-black">{waiting.get(p.id)} waiting</span> : null}
+                {p.id === projectId ? "current" : null}
+              </span>
             </CommandItem>
           ))}
           <CommandItem value="personal space" onSelect={pick(undefined)}>
             Personal space
+            {!projectId ? <span className="ml-auto text-xs text-muted-foreground">current</span> : null}
+          </CommandItem>
+        </CommandGroup>
+        <CommandGroup>
+          <CommandItem
+            value="new project"
+            onSelect={() => {
+              setOpen(false);
+              newProject();
+            }}
+          >
+            New project…
           </CommandItem>
         </CommandGroup>
       </CommandList>

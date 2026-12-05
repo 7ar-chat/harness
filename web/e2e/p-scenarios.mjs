@@ -260,7 +260,7 @@ export async function runP(h) {
       // 5. a task from the Tasks tab
       await nav();
       const explorer = pg.getByRole("navigation", { name: "Explorer" });
-      await click(explorer.getByRole("region", { name: "Projects" }).getByRole("link").first(), "the project (its Work area)");
+      await click(explorer.getByRole("region", { name: /^Sessions in / }).getByRole("link", { name: "View all sessions" }), "the project (its Work area)");
       await click(pg.getByRole("main").getByRole("tab", { name: "Tasks", exact: true }), "the Tasks view");
       const first = pg.getByRole("main").getByRole("button", { name: /Create your first task|New task/ });
       await check("tasks", first, "the create task button");
