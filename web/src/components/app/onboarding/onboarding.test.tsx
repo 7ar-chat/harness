@@ -16,7 +16,15 @@ const withProject = () => {
 };
 
 describe("first-run welcome", () => {
+  it("stays closed while the first-run setup wizard covers a newcomer with no project", async () => {
+    mockFetch(shellRoutes());
+    await renderApp("/");
+    await main().findByRole("button", { name: "Dismiss setup" });
+    expect(screen.queryByRole("dialog", { name: "Welcome to 7ar" })).toBeNull();
+  });
+
   it("opens for a new person, can be skipped, stays away, and reopens from the user menu", async () => {
+    localStorage.setItem("7ar.onboarding.v1.alice", JSON.stringify({ wizardDismissed: true }));
     mockFetch(shellRoutes());
     await renderApp("/");
     const dlg = await screen.findByRole("dialog", { name: "Welcome to 7ar" });

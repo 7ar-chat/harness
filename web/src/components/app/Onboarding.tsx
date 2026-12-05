@@ -22,14 +22,15 @@ import { onboardingAuto, useOnboarding } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
 
 /** Whether the wizard shows: not dismissed, and no project yet or no usable model provider. */
-export function useFirstRun(): { show: boolean; status: OnboardingStatus | null } {
+export function useFirstRun(): { show: boolean; pending: boolean; status: OnboardingStatus | null } {
   const overview = useOverview().data;
   const { state, ready } = useOnboarding();
   const auto = onboardingAuto();
   const q = useOnboardingStatus(auto);
   const status = q.data ?? null;
-  if (!auto || !ready || state.wizardDismissed || !overview || q.isLoading) return { show: false, status };
-  return { show: needsProject(overview) || needsModel(status), status };
+  if (!auto || state.wizardDismissed) return { show: false, pending: false, status };
+  if (!ready || !overview || q.isLoading) return { show: false, pending: true, status };
+  return { show: needsProject(overview) || needsModel(status), pending: false, status };
 }
 
 const needsProject = (o: Overview) => o.projects.length === 0;
@@ -77,7 +78,7 @@ export function Onboarding({ status }: { status: OnboardingStatus | null }) {
             {steps.length} short steps. No API key yet? The demo runs without one.
           </p>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => patch({ wizardDismissed: true })} aria-label="Dismiss setup">
+        <Button variant="ghost" size="sm" onClick={() => patch({ wizardDismissed: true, welcomed: true })} aria-label="Dismiss setup">
           <X /> Dismiss
         </Button>
       </div>

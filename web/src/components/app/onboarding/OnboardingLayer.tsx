@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useOverview } from "@/api/queries";
 import { useDialogs } from "@/components/app/dialogs";
+import { useFirstRun } from "@/components/app/Onboarding";
 import { useShell } from "@/components/app/shell/context";
 import { ONBOARDING_EVENTS, onboardingAuto, useOnboarding } from "@/lib/onboarding";
 import { ShortcutsSheet } from "./Shortcuts";
@@ -25,13 +26,14 @@ export function OnboardingLayer() {
   const [tour, setTour] = useState(false);
   const [keys, setKeys] = useState(false);
   const [auto, setAuto] = useState(false);
+  const firstRun = useFirstRun();
 
-  // first visit: the welcome opens once the person and their data are known
+  // first visit: the welcome opens once the person and their data are known, unless the first-run wizard on the dashboard covers it
   useEffect(() => {
-    if (auto || !login || !ready || !overviewLoaded || state.welcomed || !onboardingAuto()) return;
+    if (auto || !login || !ready || !overviewLoaded || state.welcomed || !onboardingAuto() || firstRun.pending || firstRun.show) return;
     setAuto(true);
     setWelcome(true);
-  }, [auto, login, ready, overviewLoaded, state.welcomed]);
+  }, [auto, login, ready, overviewLoaded, state.welcomed, firstRun.pending, firstRun.show]);
 
   useEffect(() => {
     const w = () => setWelcome(true);
