@@ -63,9 +63,15 @@ function Shell({ login, palette, setPalette, switcher, setSwitcher }: { login: s
   const personalSession = !!sessionId && !!overview?.personal.some((t) => t.id === sessionId) && !overview.projects.some((p) => p.threads.some((t) => t.id === sessionId));
   const threadProject = sessionId ? overview?.projects.find((p) => p.threads.some((t) => t.id === sessionId))?.id : undefined;
   const fromLocation = params.projectId ?? threadProject;
+  // Follow the address only when the address moves (opening a project or one of its sessions). Comparing with `picked` instead would undo a
+  // pick from the switcher: the pick lands first and the address a moment later, so for one render the old address would write the old
+  // project back, and on a place with no project in its address (Home, the personal space) nothing would correct it.
+  const followed = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (fromLocation && fromLocation !== picked) setPicked(fromLocation);
-  }, [fromLocation, picked, setPicked]);
+    if (fromLocation === followed.current) return;
+    followed.current = fromLocation;
+    if (fromLocation) setPicked(fromLocation);
+  }, [fromLocation, setPicked]);
   const projectId = useMemo(() => {
     if (fromLocation) return fromLocation;
     if (personalSession) return undefined;

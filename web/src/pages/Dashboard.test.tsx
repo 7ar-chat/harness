@@ -133,6 +133,19 @@ describe("app shell", () => {
     expect(sw.getByRole("option", { name: /New project/ })).toBeTruthy();
   });
 
+  it("keeps a switch to the personal space made from a project page (the old project does not come back)", async () => {
+    const o = overview({ personal: [thread("me1", { title: "Scratch notes" })], projects: [{ ...project("pr", { name: "payments" }), threads: [thread("t1", { title: "Flaky test" })] }] });
+    mockFetch({ ...shellRoutes(o, me({ projects: [project("pr", { name: "payments" })] })), "GET /api/projects/pr/members": [] });
+    const app = await renderApp("/p/pr");
+    const sw = await screen.findByRole("button", { name: /^Switch project/ });
+    expect(sw.textContent).toContain("payments");
+    fireEvent.click(sw);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Switch project" })).getByRole("option", { name: /Personal space/ }));
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Switch project/ }).textContent).toContain("Personal"));
+    expect(await screen.findByRole("region", { name: "Personal sessions" })).toBeTruthy();
+  });
+
   it("flags on the switcher what waits in a project that is not open", async () => {
     const o = overview({
       projects: [{ ...project("pr", { name: "payments" }), threads: [] }, { ...project("px", { name: "billing" }), threads: [thread("b1", { title: "Deploy", status: "waiting_approval" })] }],
