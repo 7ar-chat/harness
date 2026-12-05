@@ -1,5 +1,6 @@
 // What the agents consumed: tokens (cache reads and writes apart), what it cost, by kind of work, and the monthly cap;
 // then how their runs went over the same range (success, failure, durations, what fails most: RunInsights).
+import { plural } from "@/lib/plural";
 import { HelpButton } from "@/components/app/help";
 import { EmptyGuide } from "@/components/app/EmptyGuide";
 import { insightsRangeOf, RunInsights } from "@/components/app/RunInsights";
@@ -73,7 +74,7 @@ export function DayChart({ rows }: { rows: UsageRow[] }) {
           const x = pad.l + i * bw;
           return (
             <rect key={r.key} x={x + bw * 0.15} y={H - pad.b - h} width={bw * 0.7} height={h} rx={2} className="fill-primary">
-              <title>{`${r.key}: ${money(r.costUsd)}, ${r.runs} runs`}</title>
+              <title>{`${r.key}: ${money(r.costUsd)}, ${plural(r.runs, "run")}`}</title>
             </rect>
           );
         })}
@@ -292,7 +293,7 @@ export function UsagePanel({ projectId }: { projectId?: string }) {
                 return (
                   <li key={k.key} className="flex items-center gap-3 px-3 py-2 text-sm">
                     <span className="flex-1">{k.label}</span>
-                    <span className="text-xs text-muted-foreground tabular-nums">{t?.runs ?? 0} runs</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{plural(t?.runs ?? 0, "run")}</span>
                     <span className="w-24 text-right tabular-nums">{money(t?.costUsd ?? 0)}</span>
                   </li>
                 );

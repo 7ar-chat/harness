@@ -1,4 +1,5 @@
 // The "Tasks" tab of a project: the agent factory's tasks, triggers and spend report.
+import { plural } from "@/lib/plural";
 import { EmptyGuide } from "@/components/app/EmptyGuide";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useProjectSearch } from "@/lib/place";
@@ -910,7 +911,7 @@ function ReportBody({ r }: { r: NonNullable<ReturnType<typeof useFactoryReport>[
         <Stat label="Runs" value={String(r.Total.runs)} />
         <Stat label="Tasks" value={String(states.reduce((n, [, c]) => n + c, 0))} />
       </div>
-      {r.Total.unpriced ? <p className="rounded-md bg-warning/15 p-2 text-sm">{r.Total.unpriced} runs used a model with no known price: their cost shows as $0, it is not free.</p> : null}
+      {r.Total.unpriced ? <p className="rounded-md bg-warning/15 p-2 text-sm">{plural(r.Total.unpriced, "run")} used a model with no known price: their cost shows as $0, it is not free.</p> : null}
       {states.length ? (
         <div className="flex flex-wrap gap-2">
           {states.map(([s, n]) => (

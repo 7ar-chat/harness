@@ -1,4 +1,5 @@
 // Scheduled agent tasks: a prompt the agent runs by itself on a cron or interval schedule. The project tab and the personal page share the panel.
+import { plural } from "@/lib/plural";
 import { EmptyGuide } from "@/components/app/EmptyGuide";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -247,7 +248,7 @@ function NextTimes({ cron, timezone }: { cron: string; timezone: string }) {
   if (!preview.data.times.length) return <p className="text-sm text-destructive">This schedule never fires.</p>;
   return (
     <div className="space-y-1">
-      <p className="text-xs text-muted-foreground">Next {preview.data.times.length} runs ({timezone})</p>
+      <p className="text-xs text-muted-foreground">Next {plural(preview.data.times.length, "run")} ({timezone})</p>
       <ol className="grid gap-x-4 text-sm tabular-nums sm:grid-cols-2" aria-label="Next runs">
         {preview.data.times.map((t) => (
           <li key={t}>{formatIn(t, timezone)}</li>

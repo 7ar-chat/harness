@@ -1,4 +1,5 @@
 // The bottom panel: what needs you (with the decisions inline), the live activity feed, running tasks and this month's spend.
+import { plural } from "@/lib/plural";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNowStrict } from "date-fns";
 import { useMemo, useState, type ReactNode } from "react";
@@ -264,7 +265,7 @@ function UsageNow() {
       <div className="flex items-baseline gap-3">
         <span className="font-mono text-lg">{usd(u.total.costUsd)}</span>
         <span className="text-muted-foreground">this month{cap ? ` of ${usd(cap)}` : ", no cap set"}</span>
-        <span className="ml-auto text-xs text-muted-foreground">{u.total.runs} runs</span>
+        <span className="ml-auto text-xs text-muted-foreground">{plural(u.total.runs, "run")}</span>
       </div>
       {cap > 0 ? (
         <div role="progressbar" aria-label="Spend against the monthly cap" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)} className="h-2 overflow-hidden rounded-full bg-muted">
