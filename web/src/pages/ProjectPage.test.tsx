@@ -83,15 +83,20 @@ describe("ProjectPage", () => {
     mockFetch(routes("member"));
     const member = await renderApp("/p/p1?tab=members");
     await screen.findByRole("button", { name: /^Switch project/ });
-    expect(await screen.findByRole("tab", { name: "Members & access" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Members" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "General" })).toBeNull();
     expect(await openMenu()).toContain("New session");
     member.unmount();
 
     mockFetch(routes("viewer"));
-    await renderApp("/p/p1");
+    const { router } = await renderApp("/p/p1");
     await screen.findByRole("button", { name: /^Switch project/ });
     expect(screen.queryByRole("tab", { name: "General" })).toBeNull();
+    // the Settings area opens a viewer on Members, never on the owners' General view
+    expect(within(screen.getByRole("navigation", { name: "Project areas" })).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/#/p/p1?tab=members");
+    await router.navigate({ to: "/p/$projectId", params: { projectId: "p1" }, search: { tab: "settings" } });
+    expect(await screen.findByRole("tab", { name: "Members" })).toBeTruthy();
+    expect(screen.queryByLabelText("More repositories")).toBeNull();
     const viewer = await openMenu();
     expect(viewer).not.toContain("New session");
     expect(viewer).not.toContain("Import AGENTS.md");
@@ -102,11 +107,20 @@ describe("ProjectPage", () => {
     mockFetch(routes("owner"));
     const { router } = await renderApp("/p/p1");
     await screen.findByRole("button", { name: /^Switch project/ });
-    fireEvent.click(screen.getAllByRole("link", { name: "Settings" })[0]!); // the project's area (the last link is the personal Settings)
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Project areas" })).getByRole("link", { name: "Settings" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "settings" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Members & access" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Members" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "members" }));
-    expect(screen.getByRole("tab", { name: "Members & access", selected: true })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Members", selected: true })).toBeTruthy();
+    expect(await screen.findByText("Alice Doe")).toBeTruthy();
+  });
+
+  it("maps the old tabs to the new areas: ?tab=members opens Settings, Members", async () => {
+    mockFetch(routes("owner"));
+    await renderApp("/p/p1?tab=members");
+    const areas = within(await screen.findByRole("navigation", { name: "Project areas" }));
+    expect(areas.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByRole("tab", { name: "Members", selected: true })).toBeTruthy();
     expect(await screen.findByText("Alice Doe")).toBeTruthy();
   });
 

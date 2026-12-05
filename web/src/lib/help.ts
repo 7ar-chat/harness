@@ -41,19 +41,21 @@ When an agent wants to run something risky, asks a question, or finishes work to
     slug: "where-things-are",
     title: "Where things are",
     group: "Start here",
-    summary: "Four areas for a project, one for you. Each has a few views.",
-    keywords: "navigation menu explorer areas tabs views find where",
-    body: `The explorer on the left is short on purpose. Every place is an **area**, and an area has a few **views** you switch between with the tabs at the top of its page.
+    summary: "A short sidebar, five areas for a project, and one Settings page for you.",
+    keywords: "navigation menu explorer sidebar areas tabs views find where settings",
+    body: `The explorer on the left is short on purpose: **Home** (with the number of things waiting for you), **My assistant**, **Workflows** of the project you are in, **Usage** and **Settings**; then your **Projects** and your **Recent sessions** (**View all** lists every session, personal ones included).
+
+A project page has at most five tabs at the top. Each is an **area**, and an area has a few **views** you switch between with the row below it.
 
 | Area | Views |
 | --- | --- |
-| **Work** | Board, Requirements, Tasks (with their triggers) |
-| **Automation** | Workflows (and their runs), Schedules, Recipes |
-| **Insights** | Overview, Usage & caps, Activity (who did what) |
-| **Settings** | General, Members & access, Roles & executors, Tools & skills, Memory & docs, Notifications |
-| **Me** | Library, Connectors, Memory, My roles, My schedules, My tools & skills, My insights, My usage |
+| **Work** | Board, Sessions, Tasks (with their triggers), Requirements |
+| **Workflows** | Workflows (and their runs), Recipes |
+| **Memory** | What the agents remember, and the project's documents |
+| **Usage** | Usage & caps, Insights |
+| **Settings** | General, Members, Roles, Tools & skills, Schedules, Notifications, Activity (who did what) |
 
-**Me** is yours across every project. **My assistant** is your personal agent. The **Account** link at the bottom of the explorer is for your account.
+**Settings** in the explorer is yours across every project: job search, schedules, library, connectors, tools and skills, roles, memory, your account (and Admin for administrators). **My assistant** is your personal agent.
 
 Looking for something by name? Press **Ctrl/Cmd + K** and type it: every view is in the palette. Ready-made setups such as job search are not areas, see [Use cases](help:use-cases).`,
   },
@@ -116,7 +118,7 @@ The board shows each requirement and the sessions working on it, so you can see 
     keywords: "role coder reviewer planner tester prompt",
     body: `A **role** describes how an agent should behave: its instructions, its model and the tools it may use. Built in roles include coder, planner, reviewer, tester and explorer.
 
-Create your own under **Roles & executors**. A role can be picked for a task, or called in a chat with **@name**.
+Create your own under **Settings**, then **Roles**. A role can be picked for a task, or called in a chat with **@name**.
 
 A role also says which **executor** runs it.`,
   },
@@ -214,7 +216,7 @@ Set the monthly cap under **Usage & caps**. The status bar at the bottom shows w
     keywords: "memory remember knowledge agents.md library docs",
     body: `**Memory** is what agents remember about your project: how to run the tests, a decision, a convention. It is added to later sessions so you do not repeat yourself.
 
-New memories wait for your review (a number appears beside **Memory & docs**). Keep the ones that are right and reject the rest. **Pinned** memories are always used.
+New memories wait for your review (a number appears beside the project's **Memory** tab). Keep the ones that are right and reject the rest. **Pinned** memories are always used.
 
 You can import an \`AGENTS.md\` file into the memory and export it as \`MEMORY.md\`.`,
   },
@@ -301,7 +303,7 @@ Switch it off with the toggle when you no longer need it.`,
     group: "How to",
     summary: "Invite people by email and choose what they may do.",
     keywords: "member invite team role viewer owner access",
-    body: `1. Open your project, then **Members & access**.
+    body: `1. Open your project, then **Settings** and **Members**.
 2. Enter an email address and choose a role: **viewer** (read only), **member** (can work) or **owner** (can manage).
 3. Press **Invite**. They get access when they sign in.
 
@@ -315,7 +317,7 @@ Only project owners can add or remove people.`,
     keywords: "mention at role reviewer",
     body: `In the message box of a session, type **@**. A list of roles appears. Pick one, then write your message: the reply is given by that role.
 
-Create roles under **Settings**, then **Roles & executors**. See [Roles](help:roles).`,
+Create roles under **Settings**, then **Roles**. See [Roles](help:roles).`,
   },
   {
     slug: "glossary",

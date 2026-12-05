@@ -19,7 +19,7 @@ export function useTabLabel(tab: EditorTab, multi: boolean): string {
   const suffix = multi && pname ? ` · ${pname}` : "";
   switch (tab.kind) {
     case "home":
-      return "Dashboard";
+      return "Home";
     case "page":
       return pageTitle(tab.href) ?? tab.href;
     case "session": {

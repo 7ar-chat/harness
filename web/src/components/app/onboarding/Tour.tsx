@@ -14,7 +14,7 @@ export interface TourStep {
 }
 
 export const SHELL_TOUR: Omit<TourStep, "before">[] = [
-  { id: "explorer", target: 'aside[aria-label="Explorer panel"]', title: "The explorer", text: "Your projects, sessions and pages. The Needs you list at the top shows where agents are waiting for you." },
+  { id: "explorer", target: 'aside[aria-label="Explorer panel"]', title: "The explorer", text: "Home (with the count of what waits for you), your assistant, workflows, usage and settings; then your projects and your recent sessions." },
   { id: "tabs", target: '[role="tablist"][aria-label="Open editors"]', title: "Editor tabs", text: "Everything you open stays here as a tab: sessions, the board, tasks, settings. Switch like browser tabs." },
   { id: "needs", target: 'section[aria-label="Panel"]', title: "Needs you", text: "The bottom panel collects what agents ask of you: approve an action, answer a question, review a result. It opens by itself when something waits." },
   { id: "status", target: 'footer[aria-label="Status bar"]', title: "The status bar", text: "The repository, running sessions and what you spent this month against your cap. Its buttons show or hide the explorer and the panel." },

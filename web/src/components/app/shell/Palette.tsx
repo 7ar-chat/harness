@@ -14,11 +14,13 @@ import { ME_AREA, PROJECT_AREAS, viewHref } from "./areas";
 import { projectHref, type EditorTab } from "./tabs";
 
 const PAGES: [string, string][] = [
-  ["/", "Dashboard"],
+  ["/", "Home (dashboard)"],
   ["/inbox", "Needs you"],
   ["/supervisor", "My assistant"],
+  ["/sessions", "All sessions"],
+  ["/settings", "Settings"],
   ["/help", "Help"],
-  ["/profile", "Settings (profile and preferences)"],
+  ["/profile", "Profile and preferences"],
 ];
 
 function OpenTab({ tab, onPick }: { tab: EditorTab; onPick: () => void }) {
