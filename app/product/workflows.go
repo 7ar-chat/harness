@@ -120,6 +120,7 @@ func (s *server) routeWorkflows() {
 	for _, a := range []string{"approve", "send-back", "add-context"} {
 		s.Route("POST /workflow-runs/{id}/nodes/{nid}/"+a, s.gateAction(a))
 	}
+	s.routeWorkflowTerminal()
 }
 
 func workflowFail(w http.ResponseWriter, err error) {

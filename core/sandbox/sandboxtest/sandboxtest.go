@@ -399,6 +399,32 @@ type Backend struct {
 	// CreateDelay slows Create down (to expose races).
 	CreateDelay time.Duration
 	connectErr  error
+	// Terminals makes the sandboxes interactive (see Interactive).
+	Terminals bool
+	ttys      map[string]*Interactive
+}
+
+// instance is what Create and Connect hand out for sb: the sandbox, or its interactive wrapper with Terminals.
+func (b *Backend) instance(sb *Sandbox) sandbox.Instance {
+	if !b.Terminals {
+		return sb
+	}
+	if b.ttys == nil {
+		b.ttys = map[string]*Interactive{}
+	}
+	if it := b.ttys[sb.id]; it != nil {
+		return it
+	}
+	it := NewInteractive(sb)
+	b.ttys[sb.id] = it
+	return it
+}
+
+// Interactive returns the interactive wrapper of sandbox id (nil without Terminals or before it was handed out).
+func (b *Backend) Interactive(id string) *Interactive {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.ttys[id]
 }
 
 // SetConnectErr makes Connect fail with err (nil restores).
@@ -426,11 +452,12 @@ func (b *Backend) Create(ctx context.Context, opts sandbox.CreateOptions) (sandb
 	b.created = append(b.created, sb)
 	b.opts = append(b.opts, opts)
 	hook := b.OnCreate
+	inst := b.instance(sb)
 	b.mu.Unlock()
 	if hook != nil {
 		hook(sb)
 	}
-	return sb, nil
+	return inst, nil
 }
 
 func (b *Backend) Connect(_ context.Context, id string) (sandbox.Instance, error) {
@@ -443,7 +470,7 @@ func (b *Backend) Connect(_ context.Context, id string) (sandbox.Instance, error
 	if !ok {
 		return nil, sandbox.ErrNoSandbox
 	}
-	return sb, nil
+	return b.instance(sb), nil
 }
 
 func (b *Backend) Kill(_ context.Context, id string) error {

@@ -23,6 +23,7 @@
 //	POST   /api/threads/{id}/resume {"interruptId","reason","decision":"approve|deny","always","text","model","interactive","mode"} → 202 Run
 //	GET    /api/threads/{id}/files?path=             → [File]   (read-only, confined to /workspace)
 //	GET    /api/threads/{id}/files/download?path=    → file bytes, Content-Disposition: attachment
+//	GET    /api/threads/{id}/terminal?cwd=&cols=&rows= → WebSocket: a shell in the sandbox (owner/member; see terminal.go)
 //	GET    /api/runs/{id}                            → Run
 //	GET    /api/runs/{id}/events?after=              → text/event-stream of AG-UI events (or Last-Event-ID)
 //	POST   /api/runs/{id}/cancel                     → 202
@@ -174,6 +175,7 @@ func NewServer(h *harness.Harness, o Options) (http.Handler, error) {
 	s.Route("POST /threads/{id}/resume", s.resume)
 	s.Route("GET /threads/{id}/files", s.listFiles)
 	s.Route("GET /threads/{id}/files/download", s.downloadFile)
+	s.Route("GET /threads/{id}/terminal", s.terminal)
 	s.Route("GET /runs/{id}", s.getRun)
 	s.Route("GET /runs/{id}/events", s.events)
 	s.Route("POST /runs/{id}/cancel", s.cancel)
