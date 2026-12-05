@@ -15,6 +15,8 @@ export interface ChatMessage {
   parts: ChatPart[];
   author?: Author;
   createdAt?: string;
+  /** When the last part of an assistant turn was saved (its createdAt is when the turn began). */
+  endedAt?: string;
   /** A mid-run message from a person to the agent. */
   steer?: boolean;
   /** True while the run still streams into this message. */
@@ -32,9 +34,10 @@ export function messagesFromThread(msgs: Message[], hideRunId?: string): ChatMes
       out.push({ id: m.id, role: "user", parts: [{ kind: "text", id: m.id, text: m.content }], author: m.author, createdAt: m.createdAt, steer: m.metadata?.steer === true });
       continue;
     }
+    if (turn && (m.role === "assistant" || m.role === "tool")) turn.endedAt = m.createdAt;
     if (m.role === "assistant") {
       if (!turn) {
-        turn = { id: m.id, role: "assistant", parts: [], createdAt: m.createdAt };
+        turn = { id: m.id, role: "assistant", parts: [], createdAt: m.createdAt, endedAt: m.createdAt };
         out.push(turn);
       }
       if (m.content) turn.parts.push({ kind: "text", id: m.id, text: m.content });

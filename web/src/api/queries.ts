@@ -127,6 +127,7 @@ export function useBoard(projectId: string) {
   return useQuery({
     queryKey: ["board", projectId, stamp],
     queryFn: () => api.get<{ columns: BoardColumn[] }>(`/projects/${projectId}/board`),
+    enabled: !!projectId,
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
