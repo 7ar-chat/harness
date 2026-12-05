@@ -149,10 +149,10 @@ type Draft struct {
 type Relation string
 
 const (
-	RelationInProgress     Relation = "in_progress"      // someone is already on it (an open item)
-	RelationDone           Relation = "done"             // it was done (a done item, a merged pull request)
-	RelationDecidedAgainst Relation = "decided_against"  // project memory holds a decision against it
-	RelationSimilar        Relation = "similar"          // related, not the same
+	RelationInProgress     Relation = "in_progress"     // someone is already on it (an open item)
+	RelationDone           Relation = "done"            // it was done (a done item, a merged pull request)
+	RelationDecidedAgainst Relation = "decided_against" // project memory holds a decision against it
+	RelationSimilar        Relation = "similar"         // related, not the same
 )
 
 // Related is one piece of existing work or knowledge a draft touches.
