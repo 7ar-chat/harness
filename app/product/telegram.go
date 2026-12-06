@@ -139,6 +139,9 @@ type telegramBridge struct {
 	runs map[string]bool
 	// told remembers the approvals already sent to a chat, so a status event is not announced twice.
 	told map[string]bool
+	// quiet are the watcher's assistant runs whose batch the chat already got: only an approval or a question they
+	// end on is relayed, not their summary.
+	quiet map[string]bool
 }
 
 type linkEntry struct {
@@ -153,7 +156,7 @@ type tgAction struct {
 }
 
 func newTelegramBridge(s *server) *telegramBridge {
-	return &telegramBridge{s: s, t: s.opt.Telegram, codes: map[string]linkEntry{}, actions: map[string]tgAction{}, runs: map[string]bool{}, told: map[string]bool{}}
+	return &telegramBridge{s: s, t: s.opt.Telegram, codes: map[string]linkEntry{}, actions: map[string]tgAction{}, runs: map[string]bool{}, told: map[string]bool{}, quiet: map[string]bool{}}
 }
 
 func (b *telegramBridge) pendingFor(login string) *linkPending {
@@ -221,11 +224,34 @@ func (b *telegramBridge) markRun(id string) {
 	b.runs[id] = true
 }
 
+// markWatchRun routes the result of the watcher's assistant run to Telegram; quiet when the chat already got the
+// batch (then only an approval or a question is relayed).
+func (b *telegramBridge) markWatchRun(id string, quiet bool) {
+	b.markRun(id)
+	if !quiet {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.quiet) > 1000 {
+		b.quiet = map[string]bool{}
+	}
+	b.quiet[id] = true
+}
+
 func (b *telegramBridge) takeRun(id string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	ok := b.runs[id]
 	delete(b.runs, id)
+	return ok
+}
+
+func (b *telegramBridge) takeQuiet(id string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	ok := b.quiet[id]
+	delete(b.quiet, id)
 	return ok
 }
 
@@ -550,11 +576,12 @@ func (b *telegramBridge) onFinished(ctx context.Context, ev FeedEvent) {
 		if !b.takeRun(ev.RunID) {
 			return // a web chat: the answer is on screen
 		}
+		quiet := b.takeQuiet(ev.RunID)
 		cn, err := b.s.team.GetConnector(ctx, ev.owner, store.ConnectorTelegram)
 		if err != nil {
 			return
 		}
-		b.assistantResult(ctx, ev, *cn)
+		b.assistantResult(ctx, ev, *cn, quiet)
 		return
 	}
 	what, ok := attentionEvent(ev)
@@ -575,7 +602,9 @@ func (b *telegramBridge) onFinished(ctx context.Context, ev FeedEvent) {
 	}
 }
 
-func (b *telegramBridge) assistantResult(ctx context.Context, ev FeedEvent, cn store.Connector) {
+// assistantResult relays how an assistant run ended: its approval (with buttons), its question, or its answer (not
+// when quiet: the watcher's batch was already sent).
+func (b *telegramBridge) assistantResult(ctx context.Context, ev FeedEvent, cn store.Connector, quiet bool) {
 	login := cn.Login
 	th, err := b.assistantClient(login).GetThread(ctx, ev.ThreadID)
 	if err != nil {
@@ -595,6 +624,7 @@ func (b *telegramBridge) assistantResult(ctx context.Context, ev FeedEvent, cn s
 		_ = b.send(ctx, cn.Account, text, [][]map[string]string{{{"text": "Approve", "callback_data": "ap:" + yes}, {"text": "Deny", "callback_data": "ap:" + no}}})
 	case th.PendingQuestion != nil:
 		_ = b.send(ctx, cn.Account, th.PendingQuestion.Question, nil)
+	case quiet:
 	default:
 		for i := len(th.Messages) - 1; i >= 0; i-- {
 			if m := th.Messages[i]; m.Role == store.RoleAssistant && strings.TrimSpace(m.Content) != "" {

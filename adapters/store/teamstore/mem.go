@@ -458,6 +458,9 @@ func (m *Mem) UpdateProject(_ context.Context, id string, patch store.ProjectPat
 	if patch.SlackChannel != nil {
 		p.SlackChannel = *patch.SlackChannel
 	}
+	if patch.RemoteApprovals != nil {
+		p.RemoteApprovals = *patch.RemoteApprovals
+	}
 	p.UpdatedAt = time.Now().UTC()
 	out := *p
 	return &out, m.save()

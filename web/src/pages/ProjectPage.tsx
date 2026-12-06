@@ -148,15 +148,40 @@ function Github({ pid, owner }: { pid: string; owner: boolean }) {
   );
 }
 
+/** The levels of the remote-approval setting, each with its one-line explanation. */
+const REMOTE_APPROVALS: { value: string; label: string; text: string }[] = [
+  { value: "none", label: "None", text: "From a chat (the assistant, Telegram, Slack, MCP) people read, start work, steer, answer and cancel; every approval, gate, retry, budget and merge waits for the web." },
+  { value: "safe", label: "Safe (default)", text: "Also approve or deny tool calls that stay inside the workspace (reads, edits, local commands) and touch no protected path, retry, and pass workflow gates; pushes, secrets, network, publishing, destructive commands and budgets stay in the web." },
+  { value: "all", label: "All", text: "Everything from a chat, except \"always\" approvals and merges, which are web-only in every setting." },
+];
+
+function RemoteApprovalsField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">Approvals from a chat</legend>
+      <p className="text-xs text-muted-foreground">What may be decided about this project's work from a chat, where the diff or the command may not be in view.</p>
+      {REMOTE_APPROVALS.map((o) => (
+        <label key={o.value} className="flex items-start gap-2 text-sm">
+          <input type="radio" name="remote-approvals" value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="mt-1" />
+          <span>
+            <span className="font-medium">{o.label}</span>
+            <span className="block text-xs text-muted-foreground">{o.text}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function Settings({ pid }: { pid: string }) {
   const { data: p } = useProject(pid);
   const update = useUpdateProject(pid);
   const del = useDeleteProject();
   const navigate = useNavigate();
-  const [f, setF] = useState({ name: "", description: "", repoUrl: "", extraRepos: "", defaultBranch: "", slackChannel: "" });
+  const [f, setF] = useState({ name: "", description: "", repoUrl: "", extraRepos: "", defaultBranch: "", slackChannel: "", remoteApprovals: "safe" });
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
-    if (p) setF({ name: p.name, description: p.description ?? "", repoUrl: p.repoUrl ?? "", extraRepos: (p.extraRepos ?? []).join("\n"), defaultBranch: p.defaultBranch ?? "", slackChannel: p.slackChannel ?? "" });
+    if (p) setF({ name: p.name, description: p.description ?? "", repoUrl: p.repoUrl ?? "", extraRepos: (p.extraRepos ?? []).join("\n"), defaultBranch: p.defaultBranch ?? "", slackChannel: p.slackChannel ?? "", remoteApprovals: p.remoteApprovals || "safe" });
   }, [p]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
@@ -178,6 +203,7 @@ function Settings({ pid }: { pid: string }) {
           <Label htmlFor="s-desc">Description</Label>
           <Textarea id="s-desc" value={f.description} onChange={set("description")} rows={3} />
         </div>
+        <RemoteApprovalsField value={f.remoteApprovals} onChange={(remoteApprovals) => setF({ ...f, remoteApprovals })} />
         <h2 className="border-t pt-4 text-base font-semibold">Repositories</h2>
         <div className="space-y-2">
           <Label htmlFor="s-repo">Repository URL</Label>

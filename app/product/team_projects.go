@@ -230,9 +230,19 @@ func (s *server) patchProject(w http.ResponseWriter, r *http.Request, c Caller) 
 		ExtraRepos *[]string `json:"extraRepos"`
 		// SlackChannel is a channel id or #name; empty stops the channel notifications.
 		SlackChannel *string `json:"slackChannel"`
+		// RemoteApprovals is none, safe or all: what may be decided from a chat (see remotegate.go).
+		RemoteApprovals *string `json:"remoteApprovals"`
 	}
 	if !decode(w, r, &body) {
 		return
+	}
+	if body.RemoteApprovals != nil {
+		v, ok := parseRemoteApprovals(*body.RemoteApprovals)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "invalid_request", "remoteApprovals must be none, safe or all.")
+			return
+		}
+		body.RemoteApprovals = &v
 	}
 	if body.Name != nil && (strings.TrimSpace(*body.Name) == "" || len(*body.Name) > 100) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "A project name of 1 to 100 characters is required.")
@@ -276,7 +286,8 @@ func (s *server) patchProject(w http.ResponseWriter, r *http.Request, c Caller) 
 		body.SlackChannel = &id
 	}
 	up, err := s.team.UpdateProject(r.Context(), p.ID, store.ProjectPatch{Name: body.Name, Description: body.Description,
-		RepoURL: body.RepoURL, DefaultBranch: body.DefaultBranch, ExtraRepos: body.ExtraRepos, SlackChannel: body.SlackChannel})
+		RepoURL: body.RepoURL, DefaultBranch: body.DefaultBranch, ExtraRepos: body.ExtraRepos, SlackChannel: body.SlackChannel,
+		RemoteApprovals: body.RemoteApprovals})
 	if err != nil {
 		fail(w, err)
 		return
