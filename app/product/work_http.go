@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/7ar-chat/harness/core/factory"
@@ -178,21 +179,44 @@ func (s *server) workFail(w http.ResponseWriter, err error) {
 // guardCreate runs the check before one of the web's own creation routes: it answers 409 and returns false when the
 // check blocks and ack is not its token. A check that fails for another reason does not stop the creation (it is
 // logged): the route has already checked the caller's access.
-func (s *server) guardCreate(ctx context.Context, w http.ResponseWriter, actor string, d work.Draft, ack string, o checkOpts) bool {
-	ws, ok := s.work.(*workService)
-	if !ok || s.team == nil {
-		return true
+//
+// When it returns true the caller creates the work and then calls release: until then the project's creations are
+// serialized, so two people creating the same work at once do not both pass the check.
+func (s *server) guardCreate(ctx context.Context, w http.ResponseWriter, actor string, d work.Draft, ack string, o checkOpts) (release func(), ok bool) {
+	ws, isWork := s.work.(*workService)
+	if !isWork || s.team == nil {
+		return func() {}, true
+	}
+	unlock, err := s.lockCreations(ctx, d.ProjectID)
+	if err != nil {
+		http.Error(w, "the request was cancelled", http.StatusServiceUnavailable)
+		return func() {}, false
 	}
 	res, err := ws.check(ctx, work.Actor{Login: actor, Channel: work.ChannelWeb}, d, o)
 	if err != nil {
 		slog.Warn("work: the check before creating failed; creating anyway", "project", d.ProjectID, "error", err)
-		return true
+		return unlock, true
 	}
 	if res.Blocking() && !hmac.Equal([]byte(ack), []byte(res.Token)) {
+		unlock()
 		writeRelated(w, res)
-		return false
+		return func() {}, false
 	}
-	return true
+	return unlock, true
+}
+
+// creationLocks serializes the check-then-create of each project (one slot per project, so a waiter honours its context).
+var creationLocks sync.Map // project id → chan struct{}
+
+func (s *server) lockCreations(ctx context.Context, projectID string) (func(), error) {
+	v, _ := creationLocks.LoadOrStore(projectID, make(chan struct{}, 1))
+	ch := v.(chan struct{})
+	select {
+	case ch <- struct{}{}:
+		return func() { <-ch }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // excludeRequirement leaves a requirement and the work linked to it out of a check (its own dispatch).

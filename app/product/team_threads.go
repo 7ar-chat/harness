@@ -37,9 +37,13 @@ func (s *server) createThreadTeam(w http.ResponseWriter, r *http.Request, c Call
 		}
 		// A session started with a title is checked like any new work; the "+" starts an untitled one, which the web
 		// checks with its first message (POST /api/work/check) before sending it.
-		if strings.TrimSpace(body.Title) != "" && !s.guardCreate(r.Context(), w, c.Actor,
-			work.Draft{ProjectID: body.ProjectID, Kind: work.KindSession, Title: body.Title}, body.Acknowledged, checkOpts{}) {
-			return
+		if strings.TrimSpace(body.Title) != "" {
+			release, ok := s.guardCreate(r.Context(), w, c.Actor,
+				work.Draft{ProjectID: body.ProjectID, Kind: work.KindSession, Title: body.Title}, body.Acknowledged, checkOpts{})
+			if !ok {
+				return
+			}
+			defer release()
 		}
 	}
 	th, err := s.API(c).CreateThread(r.Context(), body.Title)

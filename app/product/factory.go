@@ -415,9 +415,11 @@ func (s *server) createTask(w http.ResponseWriter, r *http.Request, c Caller) {
 	if base == "" {
 		base = p.DefaultBranch
 	}
-	if !s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: b.Title, Body: b.Spec}, b.Acknowledged, checkOpts{}) {
+	release, ok := s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: b.Title, Body: b.Spec}, b.Acknowledged, checkOpts{})
+	if !ok {
 		return
 	}
+	defer release()
 	t, _, err := s.factory().Tasks.Create(r.Context(), factory.Task{
 		ProjectID: p.ID, Owner: c.Actor, Title: b.Title, Spec: b.Spec, Role: b.Role, Model: b.Model, Policy: b.Policy,
 		Repo: repo, BaseBranch: base, Budget: b.Budget, MaxAttempts: b.MaxAttempts, AutoMerge: b.AutoMerge,

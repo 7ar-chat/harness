@@ -853,6 +853,11 @@ func (w *workService) create(ctx context.Context, actor work.Actor, d work.Draft
 			return work.Item{}, fmt.Errorf("%w: no such requirement in the project", work.ErrInvalid)
 		}
 	}
+	unlock, err := s.lockCreations(ctx, p.ID)
+	if err != nil {
+		return work.Item{}, err
+	}
+	defer unlock()
 	res, err := w.check(ctx, actor, d, o)
 	if err != nil {
 		return work.Item{}, err
