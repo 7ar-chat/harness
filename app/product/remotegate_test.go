@@ -72,10 +72,12 @@ func TestRemoteGateTable(t *testing.T) {
 		for name := range calls {
 			for _, k := range []work.ActionKind{work.ActApprove, work.ActDeny} {
 				var w want
-				switch set {
-				case work.RemoteNone:
+				switch {
+				case k == work.ActDeny:
+					w = want{ok: true} // denying stops a call: allowed from a chat in every setting
+				case set == work.RemoteNone:
 					w = want{false, "approvals are web-only in this project"}
-				case work.RemoteAll:
+				case set == work.RemoteAll:
 					w = want{ok: true}
 				default:
 					w = want{ok: safeCalls[name]}
@@ -107,7 +109,8 @@ func TestRemoteGateTable(t *testing.T) {
 		row{work.RemoteSafe, work.Action{Kind: work.ActApprove}, "secrets", want{false, "reads secrets"}},
 		row{work.RemoteSafe, work.Action{Kind: work.ActApprove}, "destructive", want{false, "destructive"}},
 		row{work.RemoteSafe, work.Action{Kind: work.ActApprove}, "protected", want{false, "protected path .github/workflows/ci.yml"}},
-		row{work.RemoteSafe, work.Action{Kind: work.ActDeny}, "dotenv", want{false, "protected path"}},
+		row{work.RemoteSafe, work.Action{Kind: work.ActApprove}, "dotenv", want{false, "protected path"}},
+		row{work.RemoteNone, work.Action{Kind: work.ActDeny}, "force-push", want{ok: true}},
 		row{work.RemoteSafe, work.Action{Kind: work.ActApprove}, "publish", want{false, "publishes"}},
 		row{work.RemoteSafe, work.Action{Kind: work.ActApprove}, "network", want{false, "network"}},
 		row{work.RemoteSafe, work.Action{Kind: work.ActApprove}, "mcp-tool", want{false, "network"}},

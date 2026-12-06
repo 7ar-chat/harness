@@ -105,9 +105,9 @@ func (g *RemoteGate) AllowRemote(ctx context.Context, actor work.Actor, item wor
 		return err
 	}
 	switch a.Kind {
-	case work.ActSteer, work.ActAnswer, work.ActCancel:
-		return nil // every setting
-	case work.ActApprove, work.ActDeny:
+	case work.ActSteer, work.ActAnswer, work.ActCancel, work.ActDeny:
+		return nil // every setting: denying a tool call stops it, like cancelling, so it is safe from anywhere
+	case work.ActApprove:
 		switch setting {
 		case work.RemoteAll:
 			return nil

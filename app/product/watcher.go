@@ -39,10 +39,9 @@ import (
 
 // watcherWork is the work service the watcher reads factory work from.
 //
-// MERGE(ws-work): return s.work once the server carries the work.Service (and give that service s.remoteGate() as
-// its work.Gatekeeper). Until then the watcher covers sessions only.
+// watcherWork is the work layer the watcher reads factory work from (tasks, runs, requirements); sessions come from the feed.
 func (s *server) watcherWork() work.Service {
-	return nil
+	return s.work
 }
 
 // watchEvent is one thing to tell a user.

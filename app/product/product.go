@@ -273,6 +273,10 @@ func (s *server) Install(hs *httpapi.Server) error {
 	if err := s.setupNotifications(); err != nil {
 		return err
 	}
+	// Chat actions follow each project's remote-approval setting unless the embedder supplies its own gatekeeper.
+	if s.opt.WorkGatekeeper == nil {
+		s.opt.WorkGatekeeper = s.remoteGate()
+	}
 	s.work = &workService{s: s}
 	s.routeTeam()
 	s.routeWork()
