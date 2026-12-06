@@ -223,3 +223,13 @@ func secretText(s string) bool {
 	}
 	return false
 }
+
+// ProtectedMatch reports the first of patterns that the path p matches, with the rules the policy applies to the
+// writes of a task (DefaultProtected when patterns is nil). Other layers use it to judge a tool call as the policy
+// does (the remote-approval gate of app/product).
+func ProtectedMatch(patterns []string, p string) (string, bool) {
+	if patterns == nil {
+		patterns = DefaultProtected
+	}
+	return matchProtected(patterns, p)
+}

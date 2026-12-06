@@ -751,10 +751,20 @@ func TestTeamUpdateProjectChangesOnlyThePatchedFields(t *testing.T) {
 			t.Fatalf("after clearing: %+v", got)
 		}
 
+		// Act: the remote-approval setting, alone (empty until set: the default)
+		if got.RemoteApprovals != "" {
+			t.Fatalf("default remote approvals = %q", got.RemoteApprovals)
+		}
+		got, err = s.UpdateProject(ctx, "p1", store.ProjectPatch{RemoteApprovals: str("none")})
+		must(t, err)
+		if listed, _ := s.ListProjects(ctx, "alice"); got.RemoteApprovals != "none" || got.DefaultBranch != "trunk" || len(listed) == 0 || listed[0].RemoteApprovals != "none" {
+			t.Fatalf("after setting remote approvals: %+v, listed %+v", got, listed)
+		}
+
 		// Act: an empty patch changes no field.
 		same, err := s.UpdateProject(ctx, "p1", store.ProjectPatch{})
 		must(t, err)
-		if same.Name != got.Name || same.DefaultBranch != "trunk" || same.Description != "" {
+		if same.Name != got.Name || same.DefaultBranch != "trunk" || same.Description != "" || same.RemoteApprovals != "none" {
 			t.Fatalf("empty patch changed fields: %+v", same)
 		}
 		if other, _ := s.GetProject(ctx, "p2"); other.Name != "other" {

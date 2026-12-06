@@ -878,6 +878,7 @@ export interface Project {
   extraRepos?: string[];
   githubInstallation?: number;
   slackChannel?: string;
+  remoteApprovals?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -1339,6 +1340,11 @@ export interface Suggest {
 export interface SupervisorSettings {
   watch: boolean;
   stuckMinutes: number;
+  digest: string;
+  digestHour: number;
+  timezone: string;
+  quietFrom: number;
+  quietTo: number;
 }
 
 export interface TapdStatus {

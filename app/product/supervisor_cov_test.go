@@ -65,7 +65,10 @@ func tmSupModel() *llmtest.Model {
 	})
 }
 
-func newTmSup(t *testing.T) *tmSup {
+func newTmSup(t *testing.T) *tmSup { return newTmSupWith(t, Options{}, nil) }
+
+// newTmSupWith is newTmSup with more product options (Team is set) and a hook on the supervisor before it is bound.
+func newTmSupWith(t *testing.T, prod Options, pre func(*Supervisor)) *tmSup {
 	t.Helper()
 	tm := teamstore.NewMem()
 	ctx := context.Background()
@@ -78,7 +81,11 @@ func newTmSup(t *testing.T) *tmSup {
 	st := memstore.New()
 	st.Now = func() time.Time { return time.Now().Add(-time.Duration(skew.Load())) }
 	sv := NewSupervisor(tm)
-	r := newRig(t, rigOpts{team: true, store: st, model: tmSupModel(), sup: sv, prod: Options{Team: tm}})
+	if pre != nil {
+		pre(sv)
+	}
+	prod.Team = tm
+	r := newRig(t, rigOpts{team: true, store: st, model: tmSupModel(), sup: sv, prod: prod})
 	p := r.json("POST", "/api/projects", "alice", `{"name":"api"}`, 201)["id"].(string)
 	r.json("PUT", "/api/projects/"+p+"/members/bob", "alice", `{"role":"member"}`, 204)
 	r.json("PUT", "/api/projects/"+p+"/members/carol", "alice", `{"role":"viewer"}`, 204)
@@ -511,12 +518,12 @@ func TestTmSupervisorSettingsRoutes(t *testing.T) {
 		prefs map[string]any
 		want  supervisorSettings
 	}{
-		"int":            {map[string]any{"supervisor": map[string]any{"watch": true, "stuckMinutes": 4}}, supervisorSettings{true, 4}},
-		"float":          {map[string]any{"supervisor": map[string]any{"watch": true, "stuckMinutes": float64(6)}}, supervisorSettings{true, 6}},
-		"zero minutes":   {map[string]any{"supervisor": map[string]any{"stuckMinutes": 0}}, supervisorSettings{false, 10}},
-		"wrong type":     {map[string]any{"supervisor": map[string]any{"watch": "yes", "stuckMinutes": "9"}}, supervisorSettings{false, 10}},
-		"not an object":  {map[string]any{"supervisor": "on"}, supervisorSettings{false, 10}},
-		"no preferences": {nil, supervisorSettings{false, 10}},
+		"int":            {map[string]any{"supervisor": map[string]any{"watch": true, "stuckMinutes": 4}}, defSettings(true, 4)},
+		"float":          {map[string]any{"supervisor": map[string]any{"watch": true, "stuckMinutes": float64(6)}}, defSettings(true, 6)},
+		"zero minutes":   {map[string]any{"supervisor": map[string]any{"stuckMinutes": 0}}, defSettings(false, 10)},
+		"wrong type":     {map[string]any{"supervisor": map[string]any{"watch": "yes", "stuckMinutes": "9"}}, defSettings(false, 10)},
+		"not an object":  {map[string]any{"supervisor": "on"}, defSettings(false, 10)},
+		"no preferences": {nil, defSettings(false, 10)},
 	} {
 		if err := r.tm.SetUserPrefs(ctx, "dave", tc.prefs); err != nil {
 			t.Fatal(err)
@@ -637,9 +644,6 @@ func TestTmAttentionEventsAndRecipients(t *testing.T) {
 	if got("unknown-project", "alice") != "" {
 		t.Fatalf("recipients of an unknown project = %q", got("unknown-project", "alice"))
 	}
-	if d := dedupe([]string{"a", "b", "a", "c", "b"}); strings.Join(d, "") != "abc" {
-		t.Fatalf("dedupe = %v", d)
-	}
 }
 
 // watch turns the watcher on for the logins.
@@ -652,10 +656,20 @@ func (r *tmSup) watch(logins ...string) {
 	}
 }
 
+// defSettings are the default watcher settings with watch and stuckMinutes set.
+func defSettings(watch bool, stuck int) supervisorSettings {
+	return supervisorSettings{Watch: watch, StuckMinutes: stuck, Digest: digestImmediate, DigestHour: 9}
+}
+
+// pending renders the user's queued events as the assistant thread would read them.
 func (r *tmSup) pending(login string) []string {
 	r.sv.mu.Lock()
 	defer r.sv.mu.Unlock()
-	return append([]string(nil), r.sv.pending[login]...)
+	var out []string
+	for _, e := range r.sv.pending[login] {
+		out = append(out, renderLine(e, styleAssistant))
+	}
+	return out
 }
 
 func TestTmWatcherQueuesAttentionForWatchingMembersOnly(t *testing.T) {
@@ -689,7 +703,7 @@ func TestTmWatcherFlushStartsOneBatchedRunPerUserAndHonoursTheCooldown(t *testin
 	r.watch("alice")
 	t1, t2 := r.thread("bob", "First"), r.thread("bob", "Second")
 	for _, th := range []string{t1, t2, t1} {
-		r.sv.onEvent(r.ctx, FeedEvent{Type: "run.finished", Status: "failed", ProjectID: r.project, ThreadID: th, owner: "bob"})
+		r.sv.onEvent(r.ctx, FeedEvent{Type: "run.finished", Status: "failed", ProjectID: r.project, ThreadID: th, RunID: "r-" + th, owner: "bob"})
 	}
 	sup := supervisorThread(r.rig, "alice")
 
@@ -701,7 +715,7 @@ func TestTmWatcherFlushStartsOneBatchedRunPerUserAndHonoursTheCooldown(t *testin
 	msgs := r.json("GET", "/api/threads/"+sup, "alice", "", 200)["messages"].([]any)
 	first := msgs[0].(map[string]any)
 	content := first["content"].(string)
-	if !strings.HasPrefix(content, "[watcher] These sessions need attention:") || strings.Count(content, "\n- ") != 2 {
+	if !strings.HasPrefix(content, "[watcher] These need attention:") || strings.Count(content, "\n- ") != 2 {
 		t.Fatalf("watcher message = %q", content)
 	}
 	if a := first["author"].(map[string]any); a["kind"] != "system" || a["onBehalfOf"] != "alice" {
@@ -712,7 +726,7 @@ func TestTmWatcherFlushStartsOneBatchedRunPerUserAndHonoursTheCooldown(t *testin
 	}
 
 	// New attention inside the cooldown waits for a later flush instead of starting another run
-	r.sv.onEvent(r.ctx, FeedEvent{Type: "run.finished", Status: "failed", ProjectID: r.project, ThreadID: t1, owner: "bob"})
+	r.sv.onEvent(r.ctx, FeedEvent{Type: "run.finished", Status: "failed", ProjectID: r.project, ThreadID: t1, RunID: "r-again", owner: "bob"})
 	r.sv.flush(r.ctx)
 	if len(r.pending("alice")) != 1 {
 		t.Fatalf("cooldown: pending = %v", r.pending("alice"))

@@ -118,10 +118,13 @@ type Project struct {
 	GitHubInstallation int64 `json:"githubInstallation,omitempty"`
 	// SlackChannel is the id of the Slack channel the project's team-visible notifications go to (empty: direct
 	// messages only).
-	SlackChannel string    `json:"slackChannel,omitempty"`
-	CreatedBy    string    `json:"createdBy"`
-	CreatedAt    time.Time `json:"createdAt"`
-	UpdatedAt    time.Time `json:"updatedAt"`
+	SlackChannel string `json:"slackChannel,omitempty"`
+	// RemoteApprovals is what may be decided about the project's work from a chat (Telegram, Slack, MCP, the
+	// assistant): "none", "safe" or "all" (core/work.RemoteApprovals); empty means "safe".
+	RemoteApprovals string    `json:"remoteApprovals,omitempty"`
+	CreatedBy       string    `json:"createdBy"`
+	CreatedAt       time.Time `json:"createdAt"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 // ProjectPatch is a partial project update.
@@ -133,6 +136,7 @@ type ProjectPatch struct {
 	ExtraRepos         *[]string
 	GitHubInstallation *int64
 	SlackChannel       *string
+	RemoteApprovals    *string
 }
 
 // Member is a user's role in a project.

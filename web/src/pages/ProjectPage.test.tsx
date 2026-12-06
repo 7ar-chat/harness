@@ -157,4 +157,29 @@ describe("ProjectPage", () => {
     await waitFor(() => expect(f.find("PATCH", "/api/projects/p1")).toHaveLength(1));
     expect((f.find("PATCH", "/api/projects/p1")[0]?.body as { extraRepos: string[] }).extraRepos).toEqual(["https://github.com/acme/web", "https://github.com/acme/docs"]);
   });
+
+  it("lets an owner choose what may be approved from a chat, safe by default, each level explained", async () => {
+    const p = project("p1", { name: "payments", role: "owner" });
+    const f = mockFetch({ ...routes("owner"), "GET /api/projects/p1": p, "PATCH /api/projects/p1": { ...p, remoteApprovals: "none" } });
+    await renderApp("/p/p1?tab=settings");
+    const group = within((await screen.findByText("Approvals from a chat")).closest("fieldset")!);
+    const radio = (name: RegExp) => group.getByRole("radio", { name }) as HTMLInputElement;
+    expect(radio(/^Safe \(default\)/).checked).toBe(true);
+    expect(radio(/^None/).checked).toBe(false);
+    expect(group.getByText(/pushes, secrets, network, publishing, destructive commands and budgets stay in the web/)).toBeTruthy();
+    expect(group.getByText(/"always" approvals and merges, which are web-only in every setting/)).toBeTruthy();
+    expect(group.getByText(/every approval, gate, retry, budget and merge waits for the web/)).toBeTruthy();
+    fireEvent.click(radio(/^None/));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(f.find("PATCH", "/api/projects/p1")).toHaveLength(1));
+    expect((f.find("PATCH", "/api/projects/p1")[0]?.body as { remoteApprovals: string }).remoteApprovals).toBe("none");
+  });
+
+  it("shows the project's stored remote-approval level", async () => {
+    const p = project("p1", { name: "payments", role: "owner", remoteApprovals: "all" });
+    mockFetch({ ...routes("owner"), "GET /api/projects/p1": p });
+    await renderApp("/p/p1?tab=settings");
+    const group = within((await screen.findByText("Approvals from a chat")).closest("fieldset")!);
+    await waitFor(() => expect((group.getByRole("radio", { name: /^All/ }) as HTMLInputElement).checked).toBe(true));
+  });
 });

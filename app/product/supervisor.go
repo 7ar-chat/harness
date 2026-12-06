@@ -3,7 +3,6 @@ package product
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/engine/approvals"
 	"github.com/7ar-chat/harness/engine/tools"
@@ -29,12 +29,15 @@ import (
 // of the user, in the messages and in the project audit log.
 //
 //	GET /api/supervisor                 → the caller's supervisor thread (created on first use), like GET /api/threads/{id}
-//	GET /api/supervisor/settings        → {watch, stuckMinutes}
-//	PUT /api/supervisor/settings {watch,stuckMinutes}
+//	GET /api/supervisor/settings        → {watch, stuckMinutes, digest, digestHour, timezone, quietFrom, quietTo}
+//	PUT /api/supervisor/settings {watch,stuckMinutes,digest,digestHour,timezone,quietFrom,quietTo}
 //
-// With watch on, a watcher tells the supervisor when a session waits for the
-// user (approval, question), fails, or looks stuck, and the supervisor runs to
-// deal with it (one run at a time, batched).
+// With watch on, a watcher (watcher.go) tells the user when their work needs
+// them: a session waits (approval, question), fails or looks stuck; a factory
+// task, workflow run or requirement waits for a budget, a merge, a gate or an
+// answer, failed (or failed the same way again and again) or runs without
+// progress. Batches go to the user's linked Telegram and Slack chats and to
+// the assistant thread, whose run deals with them.
 
 // assistantTitle is the name of the user's assistant (their supervisor thread).
 const assistantTitle = "My assistant"
@@ -46,13 +49,23 @@ type Supervisor struct {
 	// StuckAfter is how long a running session may stay silent before the
 	// watcher calls it stuck (default 10 minutes).
 	StuckAfter time.Duration
-	// Cooldown is the least time between two watcher-started runs for a user (default 2 minutes).
+	// Cooldown is the least time between two watcher batches for a user in the immediate digest (default 2 minutes).
 	Cooldown time.Duration
+	// Remind is how long the watcher keeps quiet about an item it announced that still waits for the same thing,
+	// before it reminds the user (default 24 hours).
+	Remind time.Duration
+	// Work is where the watcher reads factory work (tasks, workflow runs, requirements) from; nil: sessions only.
+	// The server sets it at bind (see watcherWork).
+	Work work.Service
+	// Now is the watcher's clock (nil: time.Now); tests move it.
+	Now func() time.Time
 
 	mu      sync.Mutex
-	pending map[string][]string // user → attention lines
-	last    map[string]time.Time
-	stuck   map[string]string // thread id → run id already reported
+	pending map[string][]watchEvent        // user → what waits to be announced
+	told    map[string]map[string]toldItem // user → item key → what was last announced, and when
+	backlog map[string]*webBacklog         // user → batches the assistant thread has not been given yet
+	last    map[string]time.Time           // user → when the last batch was sent
+	stuck   map[string]string              // thread id → run id already reported
 }
 
 // NewSupervisor returns the supervisor over the team store. Pass Tools() in
@@ -60,8 +73,9 @@ type Supervisor struct {
 // to the web server.
 func NewSupervisor(team store.TeamStore) *Supervisor {
 	approvals.RegisterRisky("session_send", "session_cancel", "session_approve", "session_answer", "session_spawn")
-	return &Supervisor{team: team, StuckAfter: 10 * time.Minute, Cooldown: 2 * time.Minute,
-		pending: map[string][]string{}, last: map[string]time.Time{}, stuck: map[string]string{}}
+	return &Supervisor{team: team, StuckAfter: 10 * time.Minute, Cooldown: 2 * time.Minute, Remind: 24 * time.Hour,
+		pending: map[string][]watchEvent{}, told: map[string]map[string]toldItem{}, backlog: map[string]*webBacklog{},
+		last: map[string]time.Time{}, stuck: map[string]string{}}
 }
 
 // Tools is the tool provider: the supervisor tools, offered on supervisor threads only.
@@ -102,6 +116,9 @@ func (sv *Supervisor) isSupervisorThread(ctx context.Context, threadID string) b
 // bind connects the supervisor to its server and starts the watcher.
 func (sv *Supervisor) bind(s *server) {
 	sv.s = s
+	if sv.Work == nil {
+		sv.Work = s.watcherWork()
+	}
 	go sv.watch(context.Background())
 }
 
@@ -149,25 +166,58 @@ func (s *server) getSupervisor(w http.ResponseWriter, r *http.Request, c Caller)
 type supervisorSettings struct {
 	Watch        bool `json:"watch"`
 	StuckMinutes int  `json:"stuckMinutes"`
+	// Digest is when the watcher's batches are sent: "immediate" (as things happen, at most every Cooldown),
+	// "hourly" (on the hour) or "daily" (at DigestHour).
+	Digest     string `json:"digest"`
+	DigestHour int    `json:"digestHour"`
+	// Timezone is the IANA zone of DigestHour and the quiet hours ("" is UTC).
+	Timezone string `json:"timezone"`
+	// QuietFrom and QuietTo are hours (0-23): no batch is sent from QuietFrom until QuietTo (what came in waits for
+	// the end); equal values mean no quiet hours. A daily digest is sent at its hour even inside them.
+	QuietFrom int `json:"quietFrom"`
+	QuietTo   int `json:"quietTo"`
+}
+
+// Digest preferences.
+const (
+	digestImmediate = "immediate"
+	digestHourly    = "hourly"
+	digestDaily     = "daily"
+)
+
+// prefInt reads a number of a preferences map: float64 after a JSON round trip, int straight from memory.
+func prefInt(m map[string]any, key string) (int, bool) {
+	switch v := m[key].(type) {
+	case float64:
+		return int(v), true
+	case int:
+		return v, true
+	}
+	return 0, false
 }
 
 func (sv *Supervisor) settings(ctx context.Context, login string) supervisorSettings {
-	out := supervisorSettings{StuckMinutes: int(sv.StuckAfter / time.Minute)}
+	out := supervisorSettings{StuckMinutes: int(sv.StuckAfter / time.Minute), Digest: digestImmediate, DigestHour: 9}
 	prefs, err := sv.team.UserPrefs(ctx, login)
 	if err != nil {
 		return out
 	}
 	if m, ok := prefs["supervisor"].(map[string]any); ok {
 		out.Watch, _ = m["watch"].(bool)
-		switch v := m["stuckMinutes"].(type) { // float64 after a JSON round trip, int straight from memory
-		case float64:
-			if v >= 1 {
-				out.StuckMinutes = int(v)
-			}
-		case int:
-			if v >= 1 {
-				out.StuckMinutes = v
-			}
+		if v, ok := prefInt(m, "stuckMinutes"); ok && v >= 1 {
+			out.StuckMinutes = v
+		}
+		if d, _ := m["digest"].(string); d == digestHourly || d == digestDaily {
+			out.Digest = d
+		}
+		if v, ok := prefInt(m, "digestHour"); ok && v >= 0 && v < 24 {
+			out.DigestHour = v
+		}
+		out.Timezone, _ = m["timezone"].(string)
+		f, okf := prefInt(m, "quietFrom")
+		t, okt := prefInt(m, "quietTo")
+		if okf && okt && f >= 0 && f < 24 && t >= 0 && t < 24 {
+			out.QuietFrom, out.QuietTo = f, t
 		}
 	}
 	return out
@@ -193,12 +243,29 @@ func (s *server) putSupervisorSettings(w http.ResponseWriter, r *http.Request, c
 	if body.StuckMinutes < 1 || body.StuckMinutes > 24*60 {
 		body.StuckMinutes = int(s.sup.StuckAfter / time.Minute)
 	}
+	switch body.Digest {
+	case "":
+		body.Digest = digestImmediate
+	case digestImmediate, digestHourly, digestDaily:
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_request", "digest must be immediate, hourly or daily.")
+		return
+	}
+	if body.DigestHour < 0 || body.DigestHour > 23 || body.QuietFrom < 0 || body.QuietFrom > 23 || body.QuietTo < 0 || body.QuietTo > 23 {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Hours go from 0 to 23.")
+		return
+	}
+	if _, err := time.LoadLocation(body.Timezone); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Unknown time zone "+body.Timezone+".")
+		return
+	}
 	prefs, err := s.team.UserPrefs(r.Context(), c.Actor)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	prefs["supervisor"] = map[string]any{"watch": body.Watch, "stuckMinutes": body.StuckMinutes}
+	prefs["supervisor"] = map[string]any{"watch": body.Watch, "stuckMinutes": body.StuckMinutes, "digest": body.Digest,
+		"digestHour": body.DigestHour, "timezone": body.Timezone, "quietFrom": body.QuietFrom, "quietTo": body.QuietTo}
 	if err := s.team.SetUserPrefs(r.Context(), c.Actor, prefs); err != nil {
 		fail(w, err)
 		return
@@ -594,194 +661,6 @@ func (s *server) projectNames(ctx context.Context, actor string) map[string]stri
 	if list, err := s.team.ListProjects(ctx, actor); err == nil {
 		for _, p := range list {
 			out[p.ID] = p.Name
-		}
-	}
-	return out
-}
-
-// ---- the watcher ----
-
-// watch turns feed events (and silence) into attention for the users who turned the watcher on.
-// It sees the events of this process only: with a FeedBus every replica runs a watcher and each
-// event is produced on exactly one replica, so each is handled once.
-func (sv *Supervisor) watch(ctx context.Context) {
-	sub, done := sv.s.hub.subscribe(localOnly)
-	defer done()
-	tick := time.NewTicker(15 * time.Second)
-	defer tick.Stop()
-	scan := time.NewTicker(time.Minute)
-	defer scan.Stop()
-	for {
-		select {
-		case ev := <-sub.ch:
-			sv.onEvent(ctx, ev)
-		case <-tick.C:
-			sv.flush(ctx)
-		case <-scan.C:
-			sv.scanStuck(ctx)
-		case <-ctx.Done():
-			return
-		}
-	}
-}
-
-// attentionEvent says whether a feed event needs the user, and describes it.
-func attentionEvent(ev FeedEvent) (string, bool) {
-	if ev.Type != "run.finished" {
-		return "", false
-	}
-	switch ev.Status {
-	case "waiting_approval":
-		return "waits for an approval", true
-	case "waiting_input":
-		return "asks a question", true
-	case "failed", "interrupted":
-		return "failed", true
-	}
-	return "", false
-}
-
-// recipients are the users who should hear about an event on a thread.
-func (sv *Supervisor) recipients(ctx context.Context, projectID, owner string) []string {
-	if projectID == "" {
-		return []string{owner}
-	}
-	members, err := sv.team.ListMembers(ctx, projectID)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, m := range members {
-		if store.RoleAtLeast(m.Role, store.RoleMember) {
-			out = append(out, m.Login)
-		}
-	}
-	return out
-}
-
-func (sv *Supervisor) onEvent(ctx context.Context, ev FeedEvent) {
-	what, ok := attentionEvent(ev)
-	if !ok || ev.ThreadID == "" || sv.isSupervisorThread(ctx, ev.ThreadID) {
-		return
-	}
-	sv.queue(ctx, ev.ProjectID, ev.owner, ev.ThreadID, what)
-}
-
-func (sv *Supervisor) queue(ctx context.Context, projectID, owner, threadID, what string) {
-	title := threadID
-	if t, err := sv.s.H.Store.GetThread(ctx, owner, threadID); err == nil && t.Title != "" {
-		title = t.Title
-	}
-	line := fmt.Sprintf("session %q (thread_id %s) %s", title, threadID, what)
-	for _, u := range sv.recipients(ctx, projectID, owner) {
-		if !sv.settings(ctx, u).Watch {
-			continue
-		}
-		sv.mu.Lock()
-		sv.pending[u] = append(sv.pending[u], line)
-		sv.mu.Unlock()
-	}
-}
-
-// scanStuck reports running sessions that went quiet.
-func (sv *Supervisor) scanStuck(ctx context.Context) {
-	if sv.team == nil {
-		return
-	}
-	// Only sessions of users watching matter; walk their projects.
-	seen := map[string]bool{}
-	users, _ := sv.watchers(ctx)
-	for _, u := range users {
-		after := time.Duration(sv.settings(ctx, u).StuckMinutes) * time.Minute
-		doc, err := sv.s.overviewFor(ctx, u)
-		if err != nil {
-			continue
-		}
-		var all []threadSummary
-		all = append(all, doc.Personal...)
-		for _, p := range doc.Projects {
-			all = append(all, p.Threads...)
-		}
-		for _, t := range all {
-			if t.Status != "running" || time.Since(t.UpdatedAt) < after || seen[t.ID+t.RunID] {
-				continue
-			}
-			seen[t.ID+t.RunID] = true
-			sv.mu.Lock()
-			already := sv.stuck[t.ID] == t.RunID
-			sv.stuck[t.ID] = t.RunID
-			sv.mu.Unlock()
-			// Every replica scans; the bus lets one of them report a stuck run.
-			if already || !sv.s.hub.claim("stuck:"+t.RunID, 24*time.Hour) {
-				continue
-			}
-			sv.queue(ctx, t.ProjectID, t.CreatedBy, t.ID, fmt.Sprintf("has been running without activity for over %d minutes", int(after/time.Minute)))
-		}
-	}
-}
-
-// watchers lists the users with the watcher on.
-func (sv *Supervisor) watchers(ctx context.Context) ([]string, error) {
-	users, err := sv.team.ListUsers(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, u := range users {
-		if sv.settings(ctx, u.Login).Watch {
-			out = append(out, u.Login)
-		}
-	}
-	return out, nil
-}
-
-// flush starts a supervisor run for each user with queued attention.
-func (sv *Supervisor) flush(ctx context.Context) {
-	sv.mu.Lock()
-	users := make([]string, 0, len(sv.pending))
-	for u, l := range sv.pending {
-		if len(l) > 0 {
-			users = append(users, u)
-		}
-	}
-	sv.mu.Unlock()
-	for _, u := range users {
-		sv.mu.Lock()
-		wait := time.Since(sv.last[u]) < sv.Cooldown
-		lines := append([]string(nil), sv.pending[u]...)
-		sv.mu.Unlock()
-		if wait {
-			continue
-		}
-		id, err := sv.s.supervisorThread(ctx, u)
-		if err != nil {
-			continue
-		}
-		msg := "[watcher] These sessions need attention:\n- " + strings.Join(dedupe(lines), "\n- ")
-		cl := inproc.New(sv.s.H, u, inproc.WithModels(sv.s.O.Models, sv.s.O.DefaultModel),
-			inproc.WithAuthor(harness.Author{Kind: store.AuthorSystem, OnBehalfOf: u}))
-		run, err := cl.Send(ctx, id, msg, client.SendOptions{Sandbox: "off", Interactive: true})
-		if err != nil {
-			continue // busy or failing: try again at the next tick
-		}
-		sv.mu.Lock()
-		delete(sv.pending, u)
-		sv.last[u] = time.Now()
-		sv.mu.Unlock()
-		if sv.s.tg != nil {
-			sv.s.tg.markRun(run.ID)
-		}
-		sv.s.AfterRun(Caller{Login: u, Actor: u}, run, "supervisor.watch", nil)
-	}
-}
-
-func dedupe(in []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, s := range in {
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
 		}
 	}
 	return out

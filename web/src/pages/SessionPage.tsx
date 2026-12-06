@@ -4,7 +4,7 @@ import { ModelPicker } from "@/components/app/ModelPicker";
 import { Bot, ChevronDown, ChevronUp, Pencil, SlidersHorizontal, Square, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { ApiError, canWrite } from "@/api/client";
-import { supervisorQuery, threadQuery, useBoard, useDeleteThread, useMe, useMembers, useModels, useOverview, useRenameThread, useSupervisorSettings, useSaveSupervisorSettings } from "@/api/queries";
+import { supervisorQuery, threadQuery, useBoard, useDeleteThread, useMe, useMembers, useModels, useOverview, useRenameThread } from "@/api/queries";
 import type { Author } from "@/api/types";
 import { PublishedList } from "@/chat/artifacts";
 import { ChatView, type ChatStatus } from "@/chat/ChatView";
@@ -25,6 +25,7 @@ import { MemoryManager } from "./Memory";
 import { DiffPanel, sessionEdits } from "./DiffPanel";
 import { ActivityPanel, FilesPanel, PlanPanel, PreviewPanel } from "./panels";
 import { SessionCard } from "./Dashboard";
+import { SupervisorSettingsBar } from "./WatcherSettings";
 
 const SUGGESTIONS = ["What's running?", "Anything stuck?", "Approve safe pending requests"];
 
@@ -48,24 +49,6 @@ function TitleEditor({ id, title, editable }: { id: string; title: string; edita
     if (v.trim() && v.trim() !== title) rename.mutate(v.trim());
   };
   return <Input autoFocus value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => (e.key === "Enter" ? save() : e.key === "Escape" ? setEditing(false) : null)} className="h-8 max-w-sm" aria-label="Session title" />;
-}
-
-export function SupervisorSettingsBar() {
-  const s = useSupervisorSettings().data;
-  const save = useSaveSupervisorSettings();
-  if (!s) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-3 text-xs">
-      <label className="flex items-center gap-2">
-        <Switch checked={s.watch} onCheckedChange={(watch) => save.mutate({ ...s, watch })} aria-label="Watch my sessions for me" /> Watch my sessions for me
-      </label>
-      <label className="flex items-center gap-2">
-        Stuck after
-        <Input type="number" min={1} defaultValue={s.stuckMinutes} className="h-7 w-16" aria-label="Stuck minutes" onBlur={(e) => Number(e.target.value) > 0 && Number(e.target.value) !== s.stuckMinutes && save.mutate({ ...s, stuckMinutes: Number(e.target.value) })} />
-        min
-      </label>
-    </div>
-  );
 }
 
 function SessionsList() {
