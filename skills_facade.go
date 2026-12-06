@@ -5,8 +5,8 @@ import (
 
 	"net/http"
 
+	"github.com/7ar-chat/harness/adapters/safenet"
 	"github.com/7ar-chat/harness/core/store"
-	mcptools "github.com/7ar-chat/harness/features/mcp"
 	"github.com/7ar-chat/harness/features/skills"
 )
 
@@ -27,4 +27,4 @@ func NewSkillRegistry(builtin fs.FS, st store.SkillStore) *SkillRegistry {
 }
 
 // SafeTransport is the HTTP transport that refuses loopback, private and metadata addresses.
-func SafeTransport() *http.Transport { return mcptools.SafeTransport() }
+func SafeTransport() *http.Transport { return safenet.SafeTransport() }

@@ -452,7 +452,7 @@ type fixedManager struct {
 	sb sandbox.Sandbox
 }
 
-func (m fixedManager) Enabled() bool { return true }
+func (m fixedManager) Enabled() bool                                        { return true }
 func (m fixedManager) Get(context.Context, string) (sandbox.Sandbox, error) { return m.sb, nil }
 
 func sectionOver(t *testing.T, sb sandbox.Sandbox) (*projectdocs.Docs, string) {
