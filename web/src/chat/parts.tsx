@@ -10,6 +10,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { parseArgs, summarizeArgs, type SubagentState } from "@/lib/agui";
 import { cn } from "@/lib/utils";
 import { aggregateChanges, commandResult, fileEditOf, formatElapsed, plural, tail, toolKind } from "./outcome";
+import { isWorkTool } from "./work";
+import { WorkToolRow } from "./WorkCards";
 
 const DiffBlock = lazy(() => import("./DiffBlock").then((m) => ({ default: m.DiffBlock })));
 
@@ -248,6 +250,7 @@ function OtherRow({ toolName, argsText, result, isError, artifact }: ToolRowProp
 }
 
 export function ToolRow(p: ToolRowProps) {
+  if (isWorkTool(p.toolName)) return <WorkToolRow {...p} />;
   switch (toolKind(p.toolName)) {
     case "command":
       return <CommandRow {...p} />;

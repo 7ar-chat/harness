@@ -379,7 +379,7 @@ func linkTelegram(t *testing.T, r *rig, tg *fakeTG, user string, chat int) {
 }
 
 func TestTelegramLinkingIsOneTimeAndPerAccount(t *testing.T) {
-	r, tg := tgRig(t, func() (string, string) { return "list_sessions", `{}` })
+	r, tg := tgRig(t, func() (string, string) { return "list_work", `{}` })
 	pend := rawBody(r.do("GET", "/api/connectors", "alice", "").Body)
 	if !strings.Contains(pend, `"kind":"telegram","configured":true,"connected":false`) {
 		t.Fatalf("connectors = %s", pend)
@@ -423,20 +423,22 @@ func TestTelegramLinkingIsOneTimeAndPerAccount(t *testing.T) {
 func TestTelegramTalksToTheAssistantAndAsksForApprovals(t *testing.T) {
 	var target string
 	r, tg := tgRig(t, func() (string, string) {
-		return "session_send", `{"thread_id":"` + target + `","message":"please add tests"}`
+		return "act_on_work", `{"kind":"session","id":"` + target + `","action":"steer","text":"please add tests"}`
 	})
 	p := r.json("POST", "/api/projects", "alice", `{"name":"api"}`, 201)["id"].(string)
-	target = r.json("POST", "/api/threads", "alice", `{"projectId":"`+p+`"}`, 201)["id"].(string)
+	r.json("PUT", "/api/projects/"+p+"/members/bob", "alice", `{"role":"member"}`, 204)
+	target = r.json("POST", "/api/threads", "bob", `{"projectId":"`+p+`","title":"Login page"}`, 201)["id"].(string)
 	linkTelegram(t, r.rig, tg, "alice", 111)
 
-	// A message in the chat reaches the assistant, which wants to act: the approval comes with buttons.
+	// A message in the chat reaches the assistant, which wants to steer bob's session: the confirmation says what will
+	// happen, in words, with buttons.
 	tg.say(111, "tell the session to add tests")
-	m := tg.waitSent(t, 111, "session_send")
-	if m["reply_markup"] == nil {
-		t.Fatalf("approval message without buttons: %v", m)
+	m := tg.waitSent(t, 111, "Tell bob's session “Login page” (api)")
+	if m["reply_markup"] == nil || !strings.Contains(m["text"].(string), "“please add tests”") || !strings.Contains(m["text"].(string), "/t/"+target) {
+		t.Fatalf("confirmation = %v", m)
 	}
 	kb := m["reply_markup"].(map[string]any)["inline_keyboard"].([]any)[0].([]any)
-	if len(kb) != 2 || kb[0].(map[string]any)["text"] != "Approve" || kb[1].(map[string]any)["text"] != "Deny" {
+	if len(kb) != 2 || kb[0].(map[string]any)["text"] != "Confirm" || kb[1].(map[string]any)["text"] != "Cancel" {
 		t.Fatalf("buttons = %v", kb)
 	}
 	// The assistant thread shows the message as typed by alice.

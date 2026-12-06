@@ -673,7 +673,7 @@ func TestTelegramCallbacksRefuseStaleAndForeignButtons(t *testing.T) {
 
 // ---- through the assistant ----
 
-// cnTGModel plays the assistant (it has list_sessions) and the project sessions, by what the user last wrote.
+// cnTGModel plays the assistant (it has list_work) and the project sessions, by what the user last wrote.
 func cnTGModel(target func() string) *llmtest.Model {
 	return llmtest.NewFunc(func(c llmtest.Call) llmtest.Turn {
 		if len(c.Tools) == 0 {
@@ -681,7 +681,7 @@ func cnTGModel(target func() string) *llmtest.Model {
 		}
 		assistant := false
 		for _, tl := range c.Tools {
-			assistant = assistant || toolName(tl) == "list_sessions"
+			assistant = assistant || toolName(tl) == "list_work"
 		}
 		if c.Messages[len(c.Messages)-1].Role == ai.RoleTool {
 			return llmtest.Turn{Chunks: llmtest.Text("done")}
@@ -703,7 +703,7 @@ func cnTGModel(target func() string) *llmtest.Model {
 		case strings.Contains(said, "ask"):
 			return llmtest.Turn{Chunks: []*ai.Message{llmtest.Finish(llmtest.ToolCall(0, "q1", "ask_user", `{"question":"Which colour?"}`), "tool_calls")}}
 		case assistant && strings.Contains(said, "approve"):
-			return llmtest.Turn{Chunks: []*ai.Message{llmtest.Finish(llmtest.ToolCall(0, "c1", "session_send", `{"thread_id":"`+target()+`","message":"please add tests"}`), "tool_calls")}}
+			return llmtest.Turn{Chunks: []*ai.Message{llmtest.Finish(llmtest.ToolCall(0, "c1", "act_on_work", `{"kind":"session","id":"`+target()+`","action":"steer","text":"please add tests"}`), "tool_calls")}}
 		}
 		return llmtest.Turn{Chunks: llmtest.Text("ack")}
 	})
@@ -884,13 +884,13 @@ func TestTelegramMessageSteersARunningAssistant(t *testing.T) {
 }
 
 func TestTelegramApprovalButtons(t *testing.T) {
-	// Arrange: the assistant wants to message a session, which needs approval.
+	// Arrange: the assistant wants to message bob's session, which alice confirms.
 	e := newCnTGEnv(t)
-	e.target = e.projectThread("alice", "Target")
+	e.target = e.projectThread("bob", "Target")
 	e.link(t, "alice", 111)
 	e.link(t, "bob", 222)
 	e.tg.say(111, "please approve this")
-	m := e.tg.waitSent(t, 111, "session_send")
+	m := e.tg.waitSent(t, 111, "Tell bob's session “Target”")
 	kb := m["reply_markup"].(map[string]any)["inline_keyboard"].([]any)[0].([]any)
 	approve, deny := kb[0].(map[string]any)["callback_data"].(string), kb[1].(map[string]any)["callback_data"].(string)
 

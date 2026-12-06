@@ -330,10 +330,11 @@ func (s *server) BeforeRun(r *http.Request, threadID string, o *client.SendOptio
 	s.forceSupervisorRun(r, threadID, o)
 }
 
-// BeforeResume makes the supervisor's approvals interactive and returns the tool awaiting a decision.
+// BeforeResume makes the supervisor's approvals interactive, once (its acting tools are confirmed call by call: no
+// "always" for the run), and returns the tool awaiting a decision.
 func (s *server) BeforeResume(r *http.Request, c Caller, threadID string, body *client.ResumeRequest) string {
 	if s.sup != nil && s.sup.isSupervisorThread(r.Context(), threadID) {
-		body.Interactive = true
+		body.Interactive, body.Always = true, false
 	}
 	if s.team == nil {
 		return ""

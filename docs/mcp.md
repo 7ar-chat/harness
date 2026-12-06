@@ -4,9 +4,13 @@ harness-web in team mode serves an [MCP](https://modelcontextprotocol.io) server
 work: from Claude Desktop, Claude Code, Cursor or any MCP client, a person sees what their agents are doing, what waits
 for them, starts work (after the server checked it is not already done or in progress) and acts on it, as themselves.
 
-The built-in assistant uses the same tools: they are defined once in `app/product/mcpserver` and exposed through two adapters,
-`mcpserver.NewHandler` (MCP over Streamable HTTP) and `mcpserver.HarnessTools` (a `tools.Provider` for an in-process
-agent). A test keeps the two identical (names, descriptions, argument schemas).
+The built-in assistant ("My assistant", in the web, Telegram and Slack) runs on exactly these tools and no others: they
+are defined once in `app/product/mcpserver` and exposed through two adapters, `mcpserver.NewHandler` (MCP over
+Streamable HTTP) and `mcpserver.HarnessTools` (a `tools.Provider` for an in-process agent). A test keeps the two
+identical (names, descriptions, argument schemas), and another that the assistant is offered exactly this list. The
+assistant acts as `work.Actor{Login: <the person>, Channel: assistant|telegram|slack, Assistant: true}`, the channel
+being the one the person wrote from, and asks the person to confirm each acting call in the chat (see `docs/team.md`,
+"My assistant"). A tool added here is the assistant's too.
 
 Every tool goes through `core/work.Service`, the one work model every surface shares, as
 `work.Actor{Login: <token owner>, Channel: mcp}`. The MCP layer decides nothing about permissions: the service applies
@@ -16,11 +20,11 @@ the person's project roles and each project's remote-approval setting.
 
 | Tool | Arguments | What it returns |
 |---|---|---|
-| `list_work` | `project_id`, `kinds` (session, task, requirement, run), `states` (queued, running, needs_you, in_review, idle, done, failed, cancelled), `owner`, `query`, `include_closed`, `limit` (1-200) | One line per item, the ones waiting for a person first: kind, id, state and what it waits for, title, project, who is on it (owner, and where it was started from), pull request, link |
-| `get_work` | `kind`, `id` | The detail: state, owner, pull request, what it waits for (the pending tool call and its input, the question, the gate) and whether that can be answered from a chat, what was asked, the recent activity, sub-items, and the actions available from here |
+| `list_work` | `project_id`, `kinds` (session, task, requirement, run), `states` (queued, running, needs_you, in_review, idle, done, failed, cancelled), `owner`, `query`, `include_closed`, `limit` (1-200) | One line per item, the ones waiting for a person first: kind, id, state and what it waits for, title, project, who is on it (owner, and where it was started from), how long it has been going ("started 2h ago", or when it ended), pull request, link |
+| `get_work` | `kind`, `id` | The detail: state, owner, when it started and its last activity, pull request, what it waits for (the pending tool call and its input, the question, the gate) and whether that can be answered from a chat, what was asked, the recent activity, sub-items, and the actions available from here |
 | `check_work` | `project_id`, `title`, `body`, `kind` (task, session, requirement), `role`, `parent_id` | The verdict (clear, related, duplicate, already_done, decided_against) and the related work: in progress, done, decisions against it. Creates nothing |
 | `create_work` | as `check_work`, plus `acknowledged` | The created item and its link; or, when the check blocks, **nothing created**: the related work and an acknowledgement token. The model must show the related work to the person and resubmit with `acknowledged` only after the person confirms |
-| `act_on_work` | `kind`, `id`, `action` (approve, deny, answer, steer, retry, raise_budget, gate_approve, gate_reject, merge, cancel), `text`, `always` (approve only), `budget_usd`, `budget_tokens` | What was done and the item's new state; or, when the action must be taken in the web app, a plain result saying so with the item's link |
+| `act_on_work` | `kind`, `id`, `action` (approve, deny, answer, steer, retry, raise_budget, gate_approve, gate_reject, merge, cancel), `text`, `budget_usd`, `budget_tokens` | What was done and the item's new state; or, when the action must be taken in the web app, a plain result saying so with the item's link |
 | `list_projects` | none | The projects the person is a member of, with their role and ids |
 | `whats_waiting` | `project_id`, `mine_only` | Everything waiting for a person (approvals, questions, gates, merges, budgets, repeated failures), grouped by project |
 
@@ -28,6 +32,7 @@ Argument schemas are closed (unknown arguments are refused) and validated on the
 back as tool results a model can read (`isError: true`), never as protocol errors: an unknown item ("Not found"), a role
 that does not allow it ("Not allowed"), invalid arguments ("Invalid request: ..."). A refusal of the remote-approval
 gatekeeper (`work.ErrWebOnly`) is not an error: the result says the action was not done and gives the link.
+Approvals are once: approving a tool "always" (for the rest of a run) is web-only in every setting, so no tool offers it.
 
 ## Authentication: personal access tokens
 
@@ -115,6 +120,7 @@ mux.Handle("/mcp", mcpserver.NewHandler(mcpserver.Options{
 	Allowed: accountIsApproved,          // optional
 }))
 
-// The same tools for an in-process agent, acting as the run's user from the assistant's channel:
+// The same tools for an in-process agent, acting as the run's user from the assistant's channel (product's assistant
+// passes its own ActorFunc, which takes the channel the run came from):
 opts.Tools = append(opts.Tools, mcpserver.HarnessTools(mcpserver.Deps{Work: svc, Projects: projects}, mcpserver.AssistantActor))
 ```

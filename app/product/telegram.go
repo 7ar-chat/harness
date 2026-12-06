@@ -444,11 +444,12 @@ func (b *telegramBridge) link(ctx context.Context, chat, code, username, first s
 	}
 }
 
-// assistantClient acts for the user on their assistant thread.
+// assistantClient acts for the user on their assistant thread; what it sends is recorded as coming from Telegram, so
+// the assistant acts from that channel (assistantChannel).
 func (b *telegramBridge) assistantClient(login string) client.Client {
 	s := b.s
 	return inproc.New(s.H, login, inproc.WithModels(s.O.Models, s.O.DefaultModel),
-		inproc.WithAuthor(harness.Author{Login: login, Kind: store.AuthorUser}))
+		inproc.WithAuthor(harness.Author{Login: login, Kind: store.AuthorUser, Via: viaTelegram}))
 }
 
 // toAssistant puts a Telegram message into the assistant's thread: it answers
@@ -467,7 +468,7 @@ func (b *telegramBridge) toAssistant(ctx context.Context, login, text string) (s
 	var run *client.Run
 	switch {
 	case th.PendingApproval != nil:
-		return "I am waiting for your decision on a request; use its Approve / Deny buttons.", nil
+		return "I am waiting for your decision on a request; use its buttons.", nil
 	case th.PendingQuestion != nil:
 		run, err = cl.Resume(ctx, id, client.ResumeRequest{InterruptID: th.PendingQuestion.InterruptID, Reason: "ask_user", Text: text, Interactive: true})
 	case th.ActiveRun != nil:
@@ -620,8 +621,11 @@ func (b *telegramBridge) assistantResult(ctx context.Context, ev FeedEvent, cn s
 		}
 		yes := b.addAction(tgAction{login: login, thread: ev.ThreadID, interrupt: id, approve: true})
 		no := b.addAction(tgAction{login: login, thread: ev.ThreadID, interrupt: id})
-		text := fmt.Sprintf("I want to run %s:\n%s", tool, clip(preview, 1500))
-		_ = b.send(ctx, cn.Account, text, [][]map[string]string{{{"text": "Approve", "callback_data": "ap:" + yes}, {"text": "Deny", "callback_data": "ap:" + no}}})
+		yesLabel, noLabel := "Approve", "Deny"
+		if _, ok := b.s.confirmText(ctx, login, tool, preview); ok {
+			yesLabel, noLabel = "Confirm", "Cancel"
+		}
+		_ = b.send(ctx, cn.Account, b.s.approvalText(ctx, login, tool, preview), [][]map[string]string{{{"text": yesLabel, "callback_data": "ap:" + yes}, {"text": noLabel, "callback_data": "ap:" + no}}})
 	case th.PendingQuestion != nil:
 		_ = b.send(ctx, cn.Account, th.PendingQuestion.Question, nil)
 	case quiet:

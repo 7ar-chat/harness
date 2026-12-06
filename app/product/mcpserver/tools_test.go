@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/7ar-chat/harness/core/work"
 )
@@ -138,9 +139,9 @@ func TestCreateWorkBlocksThenCreatesOnceAcknowledged(t *testing.T) {
 
 func TestActOnWork(t *testing.T) {
 	f := newFakeWork()
-	r := call(t, f, "act_on_work", `{"kind":"session","id":"s1","action":"approve","always":true}`)
+	r := call(t, f, "act_on_work", `{"kind":"session","id":"s1","action":"approve"}`)
 	wantText(t, r, false, "Done: approve on session s1", "[running]")
-	if a := f.acts[0]; a.Kind != work.ActApprove || !a.Always {
+	if a := f.acts[0]; a.Kind != work.ActApprove || a.Always {
 		t.Fatalf("act = %+v", a)
 	}
 	call(t, f, "act_on_work", `{"kind":"task","id":"t1","action":"raise_budget","budget_usd":25}`)
@@ -153,11 +154,47 @@ func TestActOnWork(t *testing.T) {
 	}
 }
 
+func TestNoToolOffersAnAlwaysApproval(t *testing.T) {
+	// "Always" approvals are web-only in every project setting, and every channel these tools serve is remote: the
+	// tools do not offer them at all (an MCP client or the assistant cannot grant itself autonomy for a run).
+	for _, tl := range Tools() {
+		if _, ok := tl.Input.Properties["always"]; ok {
+			t.Fatalf("%s takes always", tl.Name)
+		}
+	}
+	f := newFakeWork()
+	wantText(t, call(t, f, "act_on_work", `{"kind":"session","id":"s1","action":"approve","always":true}`), true, "Invalid arguments")
+	if len(f.acts) != 0 {
+		t.Fatalf("acts = %+v", f.acts)
+	}
+}
+
+func TestLinesSayHowLongWorkHasBeenGoing(t *testing.T) {
+	defer func(n func() time.Time) { now = n }(now)
+	now = func() time.Time { return t0.Add(2 * time.Hour) }
+	f := newFakeWork()
+	f.items[0].CreatedAt = t0
+	f.items[0].UpdatedAt = t0.Add(110 * time.Minute)
+	f.items = append(f.items, work.Item{Kind: work.KindTask, ID: "t3", Title: "Old cache", Owner: "carol", State: work.StateDone,
+		UpdatedAt: t0.Add(-72 * time.Hour)})
+	r := call(t, f, "list_work", `{"include_closed":true}`)
+	wantText(t, r, false, "Add rate limits · api · on it: alice (via web) · started 2h ago", "on it: carol · done 3d ago")
+	f.details["task/t1"] = work.Detail{Item: f.items[0]}
+	wantText(t, call(t, f, "get_work", `{"kind":"task","id":"t1"}`), false, "When: started 2h ago, last activity 10m ago")
+	if age(time.Time{}) != "" || age(t0.Add(2*time.Hour-time.Second)) != "just now" {
+		t.Fatal("age of a zero or a recent time")
+	}
+}
+
 func TestWebOnlyActionsGiveTheLink(t *testing.T) {
 	f := newFakeWork()
 	f.actErr = fmt.Errorf("%w: merges stay in the web app", work.ErrWebOnly)
 	r := call(t, f, "act_on_work", `{"kind":"task","id":"t2","action":"merge"}`)
-	wantText(t, r, false, "NOT DONE: merge on task t2 must be taken in the web app", "https://7ar.test/#/tasks/t2")
+	wantText(t, r, false, "NOT DONE: merge on task t2 must be taken in the web app (merges stay in the web app)", "https://7ar.test/#/tasks/t2")
+	// The gatekeeper's form: the reason first, then ErrWebOnly.
+	f.actErr = fmt.Errorf("this command pushes to a branch: %w", work.ErrWebOnly)
+	r = call(t, f, "act_on_work", `{"kind":"task","id":"t2","action":"approve"}`)
+	wantText(t, r, false, "must be taken in the web app (this command pushes to a branch). Send the person this link")
 }
 
 func TestListProjects(t *testing.T) {

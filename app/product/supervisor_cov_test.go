@@ -2,7 +2,6 @@ package product
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"sync/atomic"
@@ -12,6 +11,7 @@ import (
 	"github.com/7ar-chat/harness/adapters/store/memstore"
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
+	"github.com/7ar-chat/harness/app/product/mcpserver"
 	"github.com/7ar-chat/harness/core/store"
 )
 
@@ -26,13 +26,13 @@ type tmSup struct {
 	ctx     context.Context
 }
 
-// tmSupModel plays the agents: the assistant (it has list_sessions) acknowledges; a session answers by what its
+// tmSupModel plays the agents: the assistant (it has list_work) acknowledges; a session answers by what its
 // users wrote: "block" never ends, "ask" asks a question, "exec" runs a command (which needs approval), "boom" fails.
 func tmSupModel() *llmtest.Model {
 	return llmtest.NewFunc(func(c llmtest.Call) llmtest.Turn {
 		assistant := false
 		for _, tl := range c.Tools {
-			if toolName(tl) == "list_sessions" {
+			if toolName(tl) == "list_work" {
 				assistant = true
 			}
 		}
@@ -112,367 +112,12 @@ func (r *tmSup) settle(user, thread, msg string, interactive bool) {
 	r.waitIdle(thread, user)
 }
 
-// asJSON round-trips a tool result into generic JSON, as the model sees it.
-func asJSON(t *testing.T, v any) map[string]any {
-	t.Helper()
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m map[string]any
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatal(err)
-	}
-	return m
-}
-
-func (r *tmSup) sessions(user string, in listArgs) []map[string]any {
-	r.t.Helper()
-	res, err := r.sv.listSessions(r.ctx, user, in)
-	if err != nil {
-		r.t.Fatalf("listSessions(%s): %v", user, err)
-	}
-	var out []map[string]any
-	list, _ := asJSON(r.t, res)["sessions"].([]any) // null when there are none
-	for _, s := range list {
-		out = append(out, s.(map[string]any))
-	}
-	return out
-}
-
-func TestTmListSessionsRanksWhatNeedsTheUserFirst(t *testing.T) {
-	// Arrange: one session per state
-	r := newTmSup(t)
-	idle := r.thread("alice", "idle one")
-	r.settle("alice", idle, "hello", false)
-	failed := r.thread("alice", "failed one")
-	r.run("alice", failed, "boom", false)
-	r.waitIdle(failed, "alice")
-	asking := r.thread("alice", "asking one")
-	finished(t, r.stream(r.run("alice", asking, "ask me", true), "alice"))
-	r.waitIdle(asking, "alice")
-	waiting := r.thread("alice", "approval one")
-	finished(t, r.stream(r.run("alice", waiting, "exec it", true), "alice"))
-	r.waitIdle(waiting, "alice")
-	running := r.thread("alice", "running one")
-	r.run("alice", running, "block", false)
-
-	// Act
-	rows := r.sessions("bob", listArgs{})
-
-	// Assert: approvals/questions, then failures, then running, then the rest; each says what it waits for
-	var order []string
-	for _, row := range rows {
-		order = append(order, row["title"].(string))
-	}
-	if len(order) != 5 {
-		t.Fatalf("sessions = %v", order)
-	}
-	if !(strings.HasPrefix(order[0], "a") && strings.HasPrefix(order[1], "a")) { // "approval one" / "asking one"
-		t.Fatalf("attention first: %v", order)
-	}
-	if order[2] != "failed one" || order[3] != "running one" || order[4] != "idle one" {
-		t.Fatalf("order = %v", order)
-	}
-	byTitle := map[string]map[string]any{}
-	for _, row := range rows {
-		byTitle[row["title"].(string)] = row
-	}
-	if w := byTitle["approval one"]["waiting_for"]; w != "approval for tool execute_command" {
-		t.Fatalf("approval waits for %v", w)
-	}
-	if w := byTitle["asking one"]["waiting_for"]; w != "answer to: Which colour?" {
-		t.Fatalf("question waits for %v", w)
-	}
-	if byTitle["idle one"]["project"] != "api" || byTitle["idle one"]["created_by"] != "alice" || byTitle["idle one"]["status"] != "idle" {
-		t.Fatalf("idle row = %v", byTitle["idle one"])
-	}
-	// filters
-	if only := r.sessions("bob", listArgs{Status: "failed"}); len(only) != 1 || only[0]["title"] != "failed one" {
-		t.Fatalf("status filter = %v", only)
-	}
-	if got := r.sessions("bob", listArgs{ProjectID: r.project, Status: "waiting_input"}); len(got) != 1 || got[0]["title"] != "asking one" {
-		t.Fatalf("project+status filter = %v", got)
-	}
-	// the user's assistant thread is never one of their sessions
-	if _, err := r.sv.s.supervisorThread(r.ctx, "bob"); err != nil {
-		t.Fatal(err)
-	}
-	if got := r.sessions("bob", listArgs{}); len(got) != 5 {
-		t.Fatalf("assistant thread listed: %v", got)
-	}
-	// a project the user is not in is "not found", a viewer may list
-	if _, err := r.sv.listSessions(r.ctx, "dave", listArgs{ProjectID: r.project}); !errors.Is(err, errNotFound) {
-		t.Fatalf("outsider: %v", err)
-	}
-	if got := r.sessions("carol", listArgs{ProjectID: r.project}); len(got) != 5 {
-		t.Fatalf("viewer sees %d sessions", len(got))
-	}
-	if got := r.sessions("dave", listArgs{}); len(got) != 0 {
-		t.Fatalf("dave sees %v", got)
-	}
-}
-
-func TestTmAttentionRank(t *testing.T) {
-	order := []string{"waiting_approval", "waiting_input", "failed", "running", "queued", "idle", "whatever"}
-	want := []int{0, 0, 1, 2, 2, 3, 3}
-	for i, s := range order {
-		if got := attentionRank(s); got != want[i] {
-			t.Errorf("attentionRank(%q) = %d, want %d", s, got, want[i])
-		}
-	}
-}
-
-func TestTmReadSessionShowsAuthorsPendingStateAndClipsLongText(t *testing.T) {
-	// Arrange
-	r := newTmSup(t)
-	th := r.thread("alice", "work")
-	r.settle("alice", th, "first from alice", false)
-	r.settle("bob", th, "second from bob", false)
-	if _, err := r.sv.sendToSession(r.ctx, "carol", sendArgs{ThreadID: th, Message: "x"}); !errors.Is(err, errForbidden) {
-		t.Fatalf("viewer send: %v", err)
-	}
-	sent, err := r.sv.sendToSession(r.ctx, "bob", sendArgs{ThreadID: th, Message: "from the assistant"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	finished(t, r.stream(asJSON(t, sent)["run_id"].(string), "bob"))
-	r.waitIdle(th, "bob")
-
-	// Act
-	res, err := r.sv.readSession(r.ctx, "carol", readArgs{ThreadID: th}) // a viewer may read
-	if err != nil {
-		t.Fatal(err)
-	}
-	last1, _ := r.sv.readSession(r.ctx, "carol", readArgs{ThreadID: th, Last: 1})
-
-	// Assert: authors by display name, the supervisor named with who it acts for
-	doc := asJSON(t, res)
-	var users []string
-	for _, m := range doc["messages"].([]any) {
-		if m := m.(map[string]any); m["role"] == "user" {
-			users = append(users, m["author"].(string)+": "+m["content"].(string))
-		}
-	}
-	want := []string{"Alice: first from alice", "Bob: second from bob", "supervisor (for bob): from the assistant"}
-	if strings.Join(users, "|") != strings.Join(want, "|") {
-		t.Fatalf("users = %v", users)
-	}
-	if doc["title"] != "work" || doc["thread_id"] != th {
-		t.Fatalf("doc = %v", doc)
-	}
-	if msgs := asJSON(t, last1)["messages"].([]any); len(msgs) != 1 {
-		t.Fatalf("last_messages=1 gave %d", len(msgs))
-	}
-	if _, err := r.sv.readSession(r.ctx, "dave", readArgs{ThreadID: th}); !errors.Is(err, errNotFound) {
-		t.Fatalf("outsider read: %v", err)
-	}
-	if _, err := r.sv.readSession(r.ctx, "alice", readArgs{ThreadID: "no-such-thread"}); err == nil {
-		t.Fatal("reading an unknown thread succeeded")
-	}
-
-	// pending approval and question are reported with their ids
-	ap := r.thread("alice", "approval")
-	finished(t, r.stream(r.run("alice", ap, "exec", true), "alice"))
-	r.waitIdle(ap, "alice")
-	q := r.thread("alice", "question")
-	finished(t, r.stream(r.run("alice", q, "ask", true), "alice"))
-	r.waitIdle(q, "alice")
-	apDoc, _ := r.sv.readSession(r.ctx, "bob", readArgs{ThreadID: ap})
-	qDoc, _ := r.sv.readSession(r.ctx, "bob", readArgs{ThreadID: q})
-	if pa, _ := asJSON(t, apDoc)["pending_approval"].(map[string]any); pa["toolName"] != "execute_command" || pa["id"] == "" {
-		t.Fatalf("pending approval = %v", asJSON(t, apDoc))
-	}
-	if pq, _ := asJSON(t, qDoc)["pending_question"].(map[string]any); pq["question"] != "Which colour?" || pq["interruptId"] == "" {
-		t.Fatalf("pending question = %v", asJSON(t, qDoc))
-	}
-	run := r.thread("alice", "running")
-	id := r.run("alice", run, "block", false)
-	rDoc, _ := r.sv.readSession(r.ctx, "bob", readArgs{ThreadID: run})
-	if ar, _ := asJSON(t, rDoc)["active_run"].(map[string]any); ar["id"] != id {
-		t.Fatalf("active run = %v", asJSON(t, rDoc))
-	}
-}
-
 func TestTmClipTruncatesByBytes(t *testing.T) {
 	if clip("short", 10) != "short" || clip("exactly10!", 10) != "exactly10!" {
 		t.Fatal("text within the limit must be returned as is")
 	}
 	if got := clip(strings.Repeat("a", 20), 5); got != "aaaaa…" {
 		t.Fatalf("clip = %q", got)
-	}
-}
-
-func TestTmSendToSession(t *testing.T) {
-	r := newTmSup(t)
-	th := r.thread("alice", "work")
-
-	// validation and authorization come before anything is touched
-	if _, err := r.sv.sendToSession(r.ctx, "bob", sendArgs{ThreadID: th, Message: "  "}); err == nil || !strings.Contains(err.Error(), "message is required") {
-		t.Fatalf("blank: %v", err)
-	}
-	if _, err := r.sv.sendToSession(r.ctx, "carol", sendArgs{ThreadID: th, Message: "hi"}); !errors.Is(err, errForbidden) {
-		t.Fatalf("viewer: %v", err)
-	}
-	if _, err := r.sv.sendToSession(r.ctx, "dave", sendArgs{ThreadID: th, Message: "hi"}); !errors.Is(err, errNotFound) {
-		t.Fatalf("outsider: %v", err)
-	}
-
-	// an idle session gets a new run; the audit log names the supervisor and who it acts for
-	res, err := r.sv.sendToSession(r.ctx, "bob", sendArgs{ThreadID: th, Message: "please start"})
-	if err != nil || asJSON(t, res)["delivered_as"] != "new_run" {
-		t.Fatalf("idle send = %v, %v", res, err)
-	}
-	finished(t, r.stream(asJSON(t, res)["run_id"].(string), "bob"))
-	r.waitIdle(th, "bob")
-	log, _ := r.tm.ListAudit(r.ctx, r.project, 20)
-	var seen bool
-	for _, e := range log {
-		seen = seen || (e.Action == "supervisor.send" && e.Actor == "supervisor" && e.OnBehalfOf == "bob" && e.ThreadID == th)
-	}
-	if !seen {
-		t.Fatalf("audit = %+v", log)
-	}
-
-	// a running session is steered, not restarted
-	r.run("alice", th, "block", false)
-	res, err = r.sv.sendToSession(r.ctx, "bob", sendArgs{ThreadID: th, Message: "use tabs"})
-	if err != nil || asJSON(t, res)["delivered_as"] != "steer" {
-		t.Fatalf("running send = %v, %v", res, err)
-	}
-
-	// a session waiting for a decision must be answered through the right tool
-	wait := r.thread("alice", "waiting")
-	finished(t, r.stream(r.run("alice", wait, "exec", true), "alice"))
-	r.waitIdle(wait, "alice")
-	if _, err := r.sv.sendToSession(r.ctx, "bob", sendArgs{ThreadID: wait, Message: "go on"}); err == nil || !strings.Contains(err.Error(), "session_approve") {
-		t.Fatalf("send to a waiting session: %v", err)
-	}
-}
-
-func TestTmApproveAnswerAndCancel(t *testing.T) {
-	r := newTmSup(t)
-
-	// approve: argument and state checks
-	wait := r.thread("alice", "waiting")
-	idle := r.thread("alice", "idle")
-	r.settle("alice", idle, "hello", false)
-	if _, err := r.sv.approveSession(r.ctx, "bob", approveArgs{ThreadID: wait, Decision: "maybe"}); err == nil || !strings.Contains(err.Error(), "approve or deny") {
-		t.Fatalf("bad decision: %v", err)
-	}
-	if _, err := r.sv.approveSession(r.ctx, "bob", approveArgs{ThreadID: idle, Decision: "approve"}); err == nil || !strings.Contains(err.Error(), "no pending approval") {
-		t.Fatalf("nothing pending: %v", err)
-	}
-	finished(t, r.stream(r.run("alice", wait, "exec", true), "alice"))
-	r.waitIdle(wait, "alice")
-	if _, err := r.sv.approveSession(r.ctx, "carol", approveArgs{ThreadID: wait, Decision: "approve"}); !errors.Is(err, errForbidden) {
-		t.Fatalf("viewer approving: %v", err)
-	}
-	if _, err := r.sv.approveSession(r.ctx, "dave", approveArgs{ThreadID: wait, Decision: "approve"}); !errors.Is(err, errNotFound) {
-		t.Fatalf("outsider approving: %v", err)
-	}
-	// a denial resumes the run without executing, and names the tool
-	res, err := r.sv.approveSession(r.ctx, "bob", approveArgs{ThreadID: wait, Decision: "deny"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := asJSON(t, res)
-	if doc["tool"] != "execute_command" || doc["decision"] != "deny" {
-		t.Fatalf("approval = %v", doc)
-	}
-	finished(t, r.stream(doc["run_id"].(string), "bob"))
-	r.waitIdle(wait, "bob")
-	log, _ := r.tm.ListAudit(r.ctx, r.project, 50)
-	var audited bool
-	for _, e := range log {
-		audited = audited || (e.Action == "supervisor.approval" && e.OnBehalfOf == "bob" && e.Detail["decision"] == "deny" && e.Detail["tool"] == "execute_command")
-	}
-	if !audited {
-		t.Fatalf("audit = %+v", log)
-	}
-	if _, err := r.sv.approveSession(r.ctx, "bob", approveArgs{ThreadID: wait, Decision: "approve"}); err == nil {
-		t.Fatal("approving twice succeeded")
-	}
-
-	// answer
-	q := r.thread("alice", "question")
-	if _, err := r.sv.answerSession(r.ctx, "bob", answerArgs{ThreadID: q, Text: "red"}); err == nil || !strings.Contains(err.Error(), "no pending question") {
-		t.Fatalf("nothing asked: %v", err)
-	}
-	finished(t, r.stream(r.run("alice", q, "ask me", true), "alice"))
-	r.waitIdle(q, "alice")
-	if _, err := r.sv.answerSession(r.ctx, "carol", answerArgs{ThreadID: q, Text: "red"}); !errors.Is(err, errForbidden) {
-		t.Fatalf("viewer answering: %v", err)
-	}
-	res, err = r.sv.answerSession(r.ctx, "bob", answerArgs{ThreadID: q, Text: "red"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	finished(t, r.stream(asJSON(t, res)["run_id"].(string), "bob"))
-	r.waitIdle(q, "bob")
-	if th := r.json("GET", "/api/threads/"+q, "alice", "", 200); th["pendingQuestion"] != nil {
-		t.Fatalf("question still pending: %v", th["pendingQuestion"])
-	}
-
-	// cancel
-	run := r.thread("alice", "running")
-	if _, err := r.sv.cancelSession(r.ctx, "bob", cancelArgs{ThreadID: run}); err == nil || !strings.Contains(err.Error(), "no running run") {
-		t.Fatalf("nothing running: %v", err)
-	}
-	id := r.run("alice", run, "block", false)
-	if _, err := r.sv.cancelSession(r.ctx, "carol", cancelArgs{ThreadID: run}); !errors.Is(err, errForbidden) {
-		t.Fatalf("viewer cancelling: %v", err)
-	}
-	if _, err := r.sv.cancelSession(r.ctx, "bob", cancelArgs{ThreadID: run}); err != nil {
-		t.Fatal(err)
-	}
-	evs := r.stream(id, "alice")
-	if out := finished(t, evs)["outcome"].(map[string]any); out["type"] != "cancelled" {
-		t.Fatalf("outcome = %v", out)
-	}
-	log, _ = r.tm.ListAudit(r.ctx, r.project, 50)
-	audited = false
-	for _, e := range log {
-		audited = audited || (e.Action == "supervisor.cancel" && e.OnBehalfOf == "bob")
-	}
-	if !audited {
-		t.Fatalf("cancel not audited: %+v", log)
-	}
-}
-
-func TestTmSpawnSession(t *testing.T) {
-	r := newTmSup(t)
-	if _, err := r.sv.spawnSession(r.ctx, "bob", spawnArgs{ProjectID: r.project, Task: " "}); err == nil || !strings.Contains(err.Error(), "task is required") {
-		t.Fatalf("blank task: %v", err)
-	}
-	if _, err := r.sv.spawnSession(r.ctx, "carol", spawnArgs{ProjectID: r.project, Task: "x"}); !errors.Is(err, errForbidden) {
-		t.Fatalf("viewer: %v", err)
-	}
-	if _, err := r.sv.spawnSession(r.ctx, "dave", spawnArgs{ProjectID: r.project, Task: "x"}); !errors.Is(err, errNotFound) {
-		t.Fatalf("outsider: %v", err)
-	}
-	if _, err := r.sv.spawnSession(r.ctx, "bob", spawnArgs{ProjectID: "nope", Task: "x"}); !errors.Is(err, errNotFound) {
-		t.Fatalf("unknown project: %v", err)
-	}
-	if ths, _ := r.h.Store.ListThreads(r.ctx, "carol", 10, nil); len(ths) != 0 {
-		t.Fatalf("a refused spawn created threads: %v", ths)
-	}
-
-	res, err := r.sv.spawnSession(r.ctx, "bob", spawnArgs{ProjectID: r.project, Task: "do the thing", Title: "Spawned"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := asJSON(t, res)
-	id := doc["thread_id"].(string)
-	finished(t, r.stream(doc["run_id"].(string), "bob"))
-	r.waitIdle(id, "bob")
-	th := r.json("GET", "/api/threads/"+id, "alice", "", 200) // visible to the whole project
-	if th["title"] != "Spawned" || th["createdBy"] != "bob" || th["projectId"] != r.project {
-		t.Fatalf("spawned = %v", th)
-	}
-	first := th["messages"].([]any)[0].(map[string]any)
-	if a := first["author"].(map[string]any); first["content"] != "do the thing" || a["kind"] != "supervisor" || a["onBehalfOf"] != "bob" {
-		t.Fatalf("first message = %v", first)
 	}
 }
 
@@ -588,10 +233,19 @@ func TestTmSupervisorToolsAreOfferedOnSupervisorThreadsOnly(t *testing.T) {
 		return names
 	}
 
+	// exactly the MCP server's tools, in their order: one definition list for both
 	got := list(sup, "bob")
-	want := []string{"list_sessions", "read_session", "session_send", "session_approve", "session_answer", "session_cancel", "session_spawn"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("supervisor tools = %v", got)
+	var want []string
+	for _, tl := range mcpserver.Tools() {
+		want = append(want, tl.Name)
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") || len(want) != 7 {
+		t.Fatalf("supervisor tools = %v, want %v", got, want)
+	}
+	for _, old := range []string{"list_sessions", "read_session", "session_send", "session_approve", "session_answer", "session_cancel", "session_spawn"} {
+		if strings.Contains(","+strings.Join(got, ",")+",", ","+old+",") {
+			t.Fatalf("the session-only tool %s is still offered", old)
+		}
 	}
 	if got := list(plain, "bob"); len(got) != 0 {
 		t.Fatalf("an ordinary thread got %v", got)
@@ -599,7 +253,7 @@ func TestTmSupervisorToolsAreOfferedOnSupervisorThreadsOnly(t *testing.T) {
 	if got := list(sup, "bob"); len(got) == 0 {
 		t.Fatal("tools vanished")
 	}
-	if r.sv.Tools().Name() != "supervisor" {
+	if r.sv.Tools().Name() != "assistant" {
 		t.Fatal("provider name")
 	}
 	// unbound: nothing, rather than a crash
