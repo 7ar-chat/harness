@@ -271,6 +271,12 @@ func (s *server) taskEntry(t factory.Task, projectName, role string, th *store.T
 		it.Summary = t.Result
 	}
 	it.Summary = oneLine(it.Summary, 300)
+	if t.Attempts > 0 {
+		it.Progress = fmt.Sprintf("attempt %d", t.Attempts)
+		if t.MaxAttempts > 0 {
+			it.Progress += fmt.Sprintf(" of %d", t.MaxAttempts)
+		}
+	}
 	return workEntry{item: it, spec: t.Spec, task: &t, role: role}
 }
 

@@ -366,12 +366,9 @@ func TestAssistantCreatesWorkOnlyThroughTheCheck(t *testing.T) {
 	if res := resolve("start anyway"); !strings.HasPrefix(res, "Created session ") {
 		t.Fatalf("acknowledged: %s", res)
 	}
-	// Clear work is created without a second confirmation.
+	// Clear work is started on the person's button: not before it, and not by a typed "yes".
 	e.on("start certs", draft("Rotate the TLS certificates of the gateway", "They expire in May.", ""))
-	if out, _ := e.ask("alice", "start certs"); out != "success" {
-		t.Fatalf("clear create: %s", out)
-	}
-	if res := lastToolResult(t, e.rig, sup, "alice"); !strings.HasPrefix(res, "Created session ") {
+	if res := resolve("start certs"); !strings.HasPrefix(res, "Created session ") {
 		t.Fatalf("clear create: %s", res)
 	}
 }
@@ -436,6 +433,8 @@ func TestConfirmTextSaysWhatWillHappen(t *testing.T) {
 		{"act_on_work", `{"kind":"task","id":"t1","action":"raise_budget","budget_usd":12}`, "Raise the budget of task t1 to $12.00"},
 		{"act_on_work", `{"kind":"run","id":"r1","action":"gate_reject","text":"needs a test"}`, "Send back the gate of run r1\n“needs a test”"},
 		{"create_work", `{"project_id":"` + e.project + `","title":"Dark mode","body":"x","acknowledged":"tok"}`, "Start “Dark mode” in api, despite the related work found?"},
+		{"create_work", `{"project_id":"` + e.project + `","title":"Echo","body":"x"}`, "Start “Echo” in api? It runs unattended in a sandbox and will not ask before each command."},
+		{"create_work", `{"project_id":"` + e.project + `","title":"Echo","body":"x","policy":"supervised"}`, "Start “Echo” in api? Every command, file write and network call of the agent will wait for your approval."},
 	} {
 		got, ok := s.confirmText(e.ctx, "alice", c.tool, c.args)
 		if !ok || !strings.HasPrefix(got, c.want) {

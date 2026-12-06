@@ -239,3 +239,26 @@ func TestEveryToolIsDescribedForAModel(t *testing.T) {
 		t.Fatal("create_work does not tell the model to ask the person")
 	}
 }
+
+// A refusal always carries a link: the item's, and when the item has none, its project's.
+func TestWebOnlyRefusalFallsBackToTheProjectLink(t *testing.T) {
+	f := newFakeWork()
+	f.actErr = fmt.Errorf("this call touches the protected path .env: %w", work.ErrWebOnly)
+	f.details["task/t9"] = work.Detail{Item: work.Item{Kind: work.KindTask, ID: "t9", ProjectID: "p1", Title: "No url"}}
+	r := call(t, f, "act_on_work", `{"kind":"task","id":"t9","action":"approve"}`)
+	wantText(t, r, false, "NOT DONE", "https://7ar.test/#/p/p1")
+}
+
+// A person's request for approvals (policy supervised) reaches the server, and the tool says what the default does.
+func TestCreateWorkCarriesThePolicyAndDescribesTheDefault(t *testing.T) {
+	f := newFakeWork()
+	call(t, f, "create_work", `{"project_id":"p1","kind":"task","title":"Echo","body":"Run echo hi","policy":"supervised"}`)
+	if len(f.drafts) == 0 || f.drafts[len(f.drafts)-1].Policy != "supervised" {
+		t.Fatalf("drafts = %+v", f.drafts)
+	}
+	for _, d := range definitions() {
+		if d.Name == "create_work" && (!strings.Contains(d.Description, "without asking") || !strings.Contains(d.Description, "supervised")) {
+			t.Fatalf("create_work does not say what a task does about approvals: %s", d.Description)
+		}
+	}
+}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/app/product/mcpserver"
+	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/engine/agent"
@@ -132,9 +133,14 @@ type confirmArgs struct {
 	BudgetUSD    float64         `json:"budget_usd"`
 	BudgetTokens int64           `json:"budget_tokens"`
 	// create_work
-	ProjectID    string `json:"project_id"`
-	Title        string `json:"title"`
-	Acknowledged string `json:"acknowledged"`
+	ProjectID    string    `json:"project_id"`
+	Title        string    `json:"title"`
+	Body         string    `json:"body"`
+	DraftKind    work.Kind `json:"-"`
+	Role         string    `json:"role"`
+	ParentID     string    `json:"parent_id"`
+	Policy       string    `json:"policy"`
+	Acknowledged string    `json:"acknowledged"`
 }
 
 // needsConfirm reports whether an assistant's call waits for the person's confirmation.
@@ -150,7 +156,23 @@ func (sv *Supervisor) needsConfirm(ctx context.Context, run *store.Run, toolName
 		return false // invalid arguments: the tool refuses the call without doing anything
 	}
 	if toolName == "create_work" {
-		return strings.TrimSpace(in.Acknowledged) != ""
+		if strings.TrimSpace(in.Acknowledged) != "" {
+			return true
+		}
+		// Clear work is started on the person's button, like everything else the assistant does; work the check
+		// blocks is not asked about: the tool answers NOT CREATED with the related work, which is what the person needs.
+		svc := sv.s.workService()
+		if svc == nil {
+			return false
+		}
+		var raw struct {
+			Kind work.Kind `json:"kind"`
+		}
+		_ = json.Unmarshal([]byte(arguments), &raw)
+		actor := work.Actor{Login: run.UserLogin, Channel: sv.s.assistantChannel(ctx, run.ThreadID), Assistant: true}
+		res, err := svc.Check(ctx, actor, work.Draft{ProjectID: in.ProjectID, Kind: raw.Kind, Title: in.Title, Body: in.Body,
+			Role: in.Role, ParentID: in.ParentID})
+		return err == nil && !res.Blocking()
 	}
 	confirmed := slices.Contains(confirmedActions, in.Action)
 	if !confirmed && in.Action != work.ActSteer {
@@ -191,7 +213,14 @@ func (s *server) confirmText(ctx context.Context, login, toolName, preview strin
 				where = p.Name
 			}
 		}
-		return fmt.Sprintf("Start “%s” in %s, despite the related work found?", oneLine(in.Title, 120), where), true
+		if strings.TrimSpace(in.Acknowledged) != "" {
+			return fmt.Sprintf("Start “%s” in %s, despite the related work found?", oneLine(in.Title, 120), where), true
+		}
+		how := "It runs unattended in a sandbox and will not ask before each command."
+		if in.Policy == factory.PolicySupervised {
+			how = "Every command, file write and network call of the agent will wait for your approval."
+		}
+		return fmt.Sprintf("Start “%s” in %s? %s", oneLine(in.Title, 120), where, how), true
 	}
 	what := fmt.Sprintf("%s %s", in.Kind, in.ID)
 	var d work.Detail
@@ -240,6 +269,9 @@ func (s *server) confirmText(ctx context.Context, login, toolName, preview strin
 		fmt.Fprintf(&b, "Merge the pull request of %s", what)
 	case work.ActCancel:
 		fmt.Fprintf(&b, "Cancel %s", what)
+		if st := itemProgress(d); st != "" {
+			fmt.Fprintf(&b, "\nNow: %s", st)
+		}
 	case work.ActSteer:
 		fmt.Fprintf(&b, "Tell %s", what)
 	case work.ActAnswer:
@@ -270,4 +302,23 @@ func clip(s string, n int) string {
 		return s
 	}
 	return s[:n] + "…"
+}
+
+// itemProgress is where an item stands, in a line, for a person deciding whether to stop it: its state, how far along
+// its attempts are, and what it last said ("running · attempt 2 of 3 · CI failing on the e2e job").
+func itemProgress(d work.Detail) string {
+	if d.ID == "" {
+		return ""
+	}
+	parts := []string{string(d.State)}
+	if d.RawState != "" && d.RawState != string(d.State) {
+		parts[0] = d.RawState
+	}
+	if d.Progress != "" {
+		parts = append(parts, d.Progress)
+	}
+	if d.Summary != "" {
+		parts = append(parts, oneLine(d.Summary, 200))
+	}
+	return strings.Join(parts, " · ")
 }
