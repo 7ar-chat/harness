@@ -18,6 +18,7 @@ import (
 	"github.com/7ar-chat/harness/core/githost"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/usage"
+	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
 )
@@ -377,6 +378,8 @@ type taskBody struct {
 	DependsOn   []string       `json:"dependsOn"`
 	Labels      []string       `json:"labels"`
 	Priority    int            `json:"priority"`
+	// Acknowledged is the token of the check's answer the person saw (a 409 related_work): create anyway.
+	Acknowledged string `json:"acknowledged"`
 }
 
 func (s *server) createTask(w http.ResponseWriter, r *http.Request, c Caller) {
@@ -411,6 +414,9 @@ func (s *server) createTask(w http.ResponseWriter, r *http.Request, c Caller) {
 	base := b.BaseBranch
 	if base == "" {
 		base = p.DefaultBranch
+	}
+	if !s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: b.Title, Body: b.Spec}, b.Acknowledged, checkOpts{}) {
+		return
 	}
 	t, _, err := s.factory().Tasks.Create(r.Context(), factory.Task{
 		ProjectID: p.ID, Owner: c.Actor, Title: b.Title, Spec: b.Spec, Role: b.Role, Model: b.Model, Policy: b.Policy,
@@ -538,36 +544,45 @@ func describeBudget(b factory.Budget) string {
 // again at once, so it is refused with what the task spent. It writes the failure response and returns false when
 // the task must not be resumed.
 func (s *server) changeBudget(w http.ResponseWriter, r *http.Request, c Caller, role string, t *factory.Task, b factory.Budget) bool {
-	if t.Owner != c.Actor && !store.RoleAtLeast(role, store.RoleOwner) {
-		writeError(w, http.StatusForbidden, "forbidden", "only the task's creator or a project owner can change its budget.")
+	err := s.applyBudget(r.Context(), c.Actor, role, t, b)
+	var de *dispatchError
+	switch {
+	case errors.As(err, &de):
+		writeError(w, de.status, de.code, de.msg)
 		return false
-	}
-	if err := validBudget(b); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_budget", err.Error())
-		return false
-	}
-	if b.MaxUSD > 0 && b.MaxUSD <= t.Spent.USD || b.MaxTokens > 0 && b.MaxTokens <= t.Spent.Tokens {
-		writeError(w, http.StatusBadRequest, "invalid_budget",
-			fmt.Sprintf("the task already spent %s and %d tokens; set a higher cap, or 0 to remove it.", money.FormatUSD(t.Spent.USD), t.Spent.Tokens))
-		return false
-	}
-	ctx := r.Context()
-	_, err := s.factory().Store.UpdateTask(ctx, t.ID, factory.Patch{IfState: []factory.State{factory.StateBlocked}, Budget: &b})
-	if errors.Is(err, factory.ErrConflict) {
-		writeError(w, http.StatusConflict, "conflict", "Only a blocked task can be resumed.")
-		return false
-	}
-	if err != nil {
+	case err != nil:
 		fail(w, err)
 		return false
 	}
-	text := fmt.Sprintf("budget changed by %s: %s -> %s", c.Actor, describeBudget(t.Budget), describeBudget(b))
-	e := factory.TaskEvent{TaskID: t.ID, Kind: factory.EventBudget, Text: text, Data: map[string]any{"actor": c.Actor, "from": t.Budget, "to": b}, At: time.Now()}
+	return true
+}
+
+// applyBudget replaces the cap of a blocked task for actor (see changeBudget); a refusal is a *dispatchError.
+func (s *server) applyBudget(ctx context.Context, actor, role string, t *factory.Task, b factory.Budget) error {
+	if t.Owner != actor && !store.RoleAtLeast(role, store.RoleOwner) {
+		return &dispatchError{http.StatusForbidden, "forbidden", "only the task's creator or a project owner can change its budget."}
+	}
+	if err := validBudget(b); err != nil {
+		return &dispatchError{http.StatusBadRequest, "invalid_budget", err.Error()}
+	}
+	if b.MaxUSD > 0 && b.MaxUSD <= t.Spent.USD || b.MaxTokens > 0 && b.MaxTokens <= t.Spent.Tokens {
+		return &dispatchError{http.StatusBadRequest, "invalid_budget",
+			fmt.Sprintf("the task already spent %s and %d tokens; set a higher cap, or 0 to remove it.", money.FormatUSD(t.Spent.USD), t.Spent.Tokens)}
+	}
+	_, err := s.factory().Store.UpdateTask(ctx, t.ID, factory.Patch{IfState: []factory.State{factory.StateBlocked}, Budget: &b})
+	if errors.Is(err, factory.ErrConflict) {
+		return &dispatchError{http.StatusConflict, "conflict", "Only a blocked task can be resumed."}
+	}
+	if err != nil {
+		return err
+	}
+	text := fmt.Sprintf("budget changed by %s: %s -> %s", actor, describeBudget(t.Budget), describeBudget(b))
+	e := factory.TaskEvent{TaskID: t.ID, Kind: factory.EventBudget, Text: text, Data: map[string]any{"actor": actor, "from": t.Budget, "to": b}, At: time.Now()}
 	// The cap is already stored; a lost history line must not leave the task blocked.
 	if err := s.factory().Store.AppendEvent(ctx, e); err != nil {
 		slog.Warn("product: recording a budget change failed", "task", t.ID, "error", err)
 	}
-	return true
+	return nil
 }
 
 func (s *server) listTriggers(w http.ResponseWriter, r *http.Request, c Caller) {

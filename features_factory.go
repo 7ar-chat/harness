@@ -112,6 +112,12 @@ type FactoryOptions struct {
 	// protected from every automated change. Needs a Forge and Learning.
 	Improve *learning.ImproverOptions
 
+	// BeforeTriggerTask, when set, is asked before a trigger (a cron tick or a GitHub webhook) creates its task: false
+	// skips the task, as if that tick or event had already created it (the host has recorded why, for example that the
+	// same work is already in progress). A task whose source key already exists is not asked about: creating it
+	// returns the existing one.
+	BeforeTriggerTask func(ctx context.Context, t factory.Task) bool
+
 	// OnSpawn is told of every thread the factory creates for a task (the task's run and its delegated
 	// sub-agents), before its first run is queued. A team host links the thread to the task's project here
 	// so the project's members can watch the agent work. An error is logged, never fatal.
@@ -523,8 +529,12 @@ func FactoryFeature(o FactoryOptions) Feature {
 			b.Section(checkout.Section())
 		}
 
-		f.Webhook = triggers.NewWebhook(triggers.Options{Store: o.Store, Controller: svc, Secret: o.WebhookSecret, OnEvent: onEvent})
-		f.Triggers = triggers.NewScheduler(triggers.Options{Store: o.Store, Controller: svc})
+		var trig factory.Controller = svc
+		if o.BeforeTriggerTask != nil {
+			trig = triggerGuard{Controller: svc, store: o.Store, allow: o.BeforeTriggerTask}
+		}
+		f.Webhook = triggers.NewWebhook(triggers.Options{Store: o.Store, Controller: trig, Secret: o.WebhookSecret, OnEvent: onEvent})
+		f.Triggers = triggers.NewScheduler(triggers.Options{Store: o.Store, Controller: trig})
 
 		b.OnReady(func(h *Harness) {
 			spawner.H = h
@@ -573,4 +583,25 @@ func (r sandboxReleaser) TaskFinished(ctx context.Context, t factory.Task, _ []f
 	for id := range ids {
 		h.ReleaseSandbox(ctx, id)
 	}
+}
+
+// triggerGuard is the Controller the triggers create their tasks through when FactoryOptions.BeforeTriggerTask is set.
+type triggerGuard struct {
+	factory.Controller
+	store factory.Store
+	allow func(ctx context.Context, t factory.Task) bool
+}
+
+// Create asks the host first, unless the task's source key already has a task (a redelivery: the store returns it).
+// A refused task is reported as not new, which the triggers read as "already created".
+func (g triggerGuard) Create(ctx context.Context, t factory.Task) (*factory.Task, bool, error) {
+	if t.Source.Key != "" {
+		if have, err := g.store.ListTasks(ctx, factory.Filter{ProjectID: t.ProjectID, SourceKey: t.Source.Key, Limit: 1}); err == nil && len(have) > 0 {
+			return g.Controller.Create(ctx, t)
+		}
+	}
+	if !g.allow(ctx, t) {
+		return nil, false, nil
+	}
+	return g.Controller.Create(ctx, t)
 }

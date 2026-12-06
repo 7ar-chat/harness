@@ -21,6 +21,7 @@ import (
 	"github.com/7ar-chat/harness/core/requirements"
 	"github.com/7ar-chat/harness/core/roles"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/core/workflows"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/httpapi"
@@ -108,6 +109,13 @@ type Options struct {
 	// ModelSetup, with Team, lets the first-run wizard see the model provider and lets an administrator connect one
 	// (see onboarding.go). Nil: the wizard cannot tell and skips that step.
 	ModelSetup ModelSetup
+	// WorkGatekeeper decides which actions on work may be taken from a chat (MCP, the assistant, Telegram, Slack) under
+	// each project's remote-approval setting (see work.go). Nil: every remote approval, gate, merge and budget action is
+	// refused (work.ErrWebOnly); the rest still works from a chat.
+	WorkGatekeeper work.Gatekeeper
+	// WorkJudge, when set, lets the check before creating work ask a model whether a decision of the project memory
+	// rules a draft out (see work_check.go; ModelJudge builds one). Nil: such decisions are reported as similar only.
+	WorkJudge WorkJudge
 }
 
 type server struct {
@@ -135,6 +143,8 @@ type server struct {
 	tapdBox *secretBox
 	// intakeBox seals the Linear and Jira credentials of the intake list (see intake.go).
 	intakeBox *secretBox
+	// work is the work layer every surface shares (see work.go; nil without Options.Team).
+	work work.Service
 }
 
 // New returns the HTTP handler: the API of h with the product on top.
@@ -256,7 +266,9 @@ func (s *server) Install(hs *httpapi.Server) error {
 	if err := s.setupNotifications(); err != nil {
 		return err
 	}
+	s.work = &workService{s: s}
 	s.routeTeam()
+	s.routeWork()
 	s.routeNotifications()
 	s.routeAdmin()
 	s.routeCapabilities()

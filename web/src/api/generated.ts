@@ -1531,6 +1531,115 @@ export interface WeekPoint {
   started: number;
 }
 
+export interface WorkAction {
+  kind: WorkActionKind;
+  text?: string;
+  always?: boolean;
+  budget?: WorkBudget;
+}
+
+export type WorkActionKind = "approve" | "deny" | "answer" | "steer" | "retry" | "raise_budget" | "gate_approve" | "gate_reject" | "merge" | "cancel";
+
+export interface WorkBudget {
+  maxUsd?: number;
+  maxTokens?: number;
+}
+
+export interface WorkCheckResult {
+  verdict: WorkVerdict;
+  related: WorkRelated[];
+  token?: string;
+}
+
+export interface WorkConflict {
+  error: WorkConflictError;
+  related: WorkCheckResult;
+}
+
+export interface WorkConflictError {
+  code: string;
+  message: string;
+}
+
+export interface WorkDetail extends WorkItem {
+  spec?: string;
+  recent?: string[];
+  children?: WorkItem[];
+  actions: WorkActionKind[];
+}
+
+export interface WorkDraft {
+  projectId: string;
+  kind: WorkKind;
+  title: string;
+  body: string;
+  role?: string;
+  parentId?: string;
+  acknowledged?: string;
+}
+
+export interface WorkItem {
+  kind: WorkKind;
+  id: string;
+  projectId?: string;
+  projectName?: string;
+  title: string;
+  owner: string;
+  via?: string;
+  state: WorkState;
+  rawState: string;
+  need?: WorkNeed;
+  pr?: WorkPR;
+  parentId?: string;
+  summary?: string;
+  url: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type WorkKind = "session" | "task" | "requirement" | "run";
+
+export interface WorkList {
+  items: WorkItem[];
+}
+
+export interface WorkMemoryRef {
+  id: string;
+  text: string;
+}
+
+export interface WorkNeed {
+  kind: WorkNeedKind;
+  reason?: string;
+  tool?: string;
+  input?: string;
+  question?: string;
+  remote: boolean;
+  remoteWhy?: string;
+}
+
+export type WorkNeedKind = "approval" | "answer" | "gate" | "merge" | "budget" | "repeated_failure" | "blocked";
+
+export interface WorkPR {
+  number: number;
+  url: string;
+  state: string;
+}
+
+export interface WorkRelated {
+  relation: WorkRelation;
+  score: number;
+  why: string;
+  item?: WorkItem;
+  memory?: WorkMemoryRef;
+}
+
+export type WorkRelation = "in_progress" | "done" | "decided_against" | "similar";
+
+export type WorkState = "queued" | "running" | "needs_you" | "in_review" | "idle" | "done" | "failed" | "cancelled";
+
+export type WorkVerdict = "clear" | "duplicate" | "already_done" | "decided_against" | "related";
+
 export interface Workflow {
   id: string;
   projectId: string;

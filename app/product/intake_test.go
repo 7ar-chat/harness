@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -270,8 +271,15 @@ func TestInvestigateCreatesOrReusesTheRequirementAndStartsASession(t *testing.T)
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	// Again (another person, another session): the same requirement, a second session.
-	again := e.json("POST", e.path("/investigate"), "alice", body, 201)
+	// Again (another person): bob is already on it, so the check stops it (409) until alice acknowledges what it found;
+	// then the same requirement gets a second session.
+	conflict := e.json("POST", e.path("/investigate"), "alice", body, 409)
+	related := conflict["related"].(map[string]any)
+	if related["verdict"] != "duplicate" || related["related"].([]any)[0].(map[string]any)["item"].(map[string]any)["id"] != sid {
+		t.Fatalf("related: %v", related)
+	}
+	acked := strings.TrimSuffix(body, "}") + `,"acknowledged":` + strconv.Quote(related["token"].(string)) + "}"
+	again := e.json("POST", e.path("/investigate"), "alice", acked, 201)
 	if again["requirementId"] != rid || again["created"] != false || again["sessionId"] == sid {
 		t.Fatalf("again: %v", again)
 	}

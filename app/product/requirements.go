@@ -16,6 +16,7 @@ import (
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/requirements"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/hosts/client"
 )
@@ -150,6 +151,8 @@ type requirementBody struct {
 	Priority *int      `json:"priority"`
 	Labels   *[]string `json:"labels"`
 	Status   *string   `json:"status"`
+	// Acknowledged (create only) is the token of the check's answer the person saw: create anyway.
+	Acknowledged string `json:"acknowledged"`
 }
 
 func (s *server) createRequirement(w http.ResponseWriter, r *http.Request, c Caller) {
@@ -176,6 +179,9 @@ func (s *server) createRequirement(w http.ResponseWriter, r *http.Request, c Cal
 	}
 	if b.Status != nil {
 		req.Status = requirements.Status(*b.Status)
+	}
+	if !s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindRequirement, Title: req.Title, Body: req.Body}, b.Acknowledged, checkOpts{}) {
+		return
 	}
 	created, _, err := s.opt.Requirements.Create(r.Context(), req)
 	if err != nil {
@@ -425,6 +431,8 @@ func (s *server) dispatchRequirementRoute(w http.ResponseWriter, r *http.Request
 	var b struct {
 		Policy string          `json:"policy"`
 		Budget *factory.Budget `json:"budget"`
+		// Acknowledged is the token of the check's answer the person saw: dispatch anyway.
+		Acknowledged string `json:"acknowledged"`
 	}
 	if !decode(w, r, &b) {
 		return
@@ -446,6 +454,11 @@ func (s *server) dispatchRequirementRoute(w http.ResponseWriter, r *http.Request
 	}
 	if err := validBudget(budget); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_budget", err.Error())
+		return
+	}
+	// The requirement itself and what already worked on it are not "someone else on it".
+	if !req.Status.Closed() && !s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: req.Title, Body: req.Body},
+		b.Acknowledged, checkOpts{exclude: excludeRequirement(req)}) {
 		return
 	}
 	up, err := s.dispatch(r.Context(), c, p, req, policy, budget)

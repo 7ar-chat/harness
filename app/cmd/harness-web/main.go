@@ -10,6 +10,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -165,6 +166,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		prod.ProjectData = &product.ProjectDataOptions{Store: bt.projdata, TapdAllowPrivate: getenv("HARNESS_TAPD_ALLOW_PRIVATE") == "1"}
 	}
 	prod.TrustIdentityHeaders = trusted
+	// The check before creating work asks the default model, once and briefly, whether a decision of the project
+	// memory rules a draft out (WORK_CHECK_MODEL picks another model; "off" never asks).
+	if jm := cmp.Or(getenv("WORK_CHECK_MODEL"), *model); jm != "off" && h.Agent != nil {
+		prod.WorkJudge = product.ModelJudge(h.Agent.Models, jm)
+	}
 	prod.ModelSetup = newModelSetup(cfg, *model)
 	if bt.wfs != nil {
 		prod.Workflows = bt.wfs

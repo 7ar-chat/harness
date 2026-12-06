@@ -8,6 +8,7 @@ import (
 
 	"github.com/7ar-chat/harness/core/roles"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/hosts/client"
 )
 
@@ -23,6 +24,8 @@ func (s *server) createThreadTeam(w http.ResponseWriter, r *http.Request, c Call
 	var body struct {
 		Title     string `json:"title"`
 		ProjectID string `json:"projectId"`
+		// Acknowledged is the token of the check's answer the person saw (a 409 related_work): create anyway.
+		Acknowledged string `json:"acknowledged"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -30,6 +33,12 @@ func (s *server) createThreadTeam(w http.ResponseWriter, r *http.Request, c Call
 	if body.ProjectID != "" {
 		if _, err := s.requireProject(r.Context(), body.ProjectID, c.Actor, store.RoleMember); err != nil {
 			s.FailAccess(w, err)
+			return
+		}
+		// A session started with a title is checked like any new work; the "+" starts an untitled one, which the web
+		// checks with its first message (POST /api/work/check) before sending it.
+		if strings.TrimSpace(body.Title) != "" && !s.guardCreate(r.Context(), w, c.Actor,
+			work.Draft{ProjectID: body.ProjectID, Kind: work.KindSession, Title: body.Title}, body.Acknowledged, checkOpts{}) {
 			return
 		}
 	}

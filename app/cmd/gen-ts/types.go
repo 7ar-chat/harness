@@ -7,6 +7,7 @@ import (
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/features/factory/budget"
 	"github.com/7ar-chat/harness/features/memory"
 	"github.com/7ar-chat/harness/hosts/client"
@@ -77,6 +78,12 @@ func enums() []enum {
 		{"FeedType", []string{"thread.created", "thread.updated", "thread.deleted", "run.started", "run.finished", "message.sent",
 			"member.changed", "project.changed", "memory.changed", "task.created", "task.updated", "task.blocked",
 			"requirement.changed", "digest.ready", "workflow.changed", "workflow.run", "workflow.gate", "schedule.updated"}},
+		{"WorkKind", []string{string(work.KindSession), string(work.KindTask), string(work.KindRequirement), string(work.KindRun)}},
+		{"WorkState", []string{string(work.StateQueued), string(work.StateRunning), string(work.StateNeedsYou), string(work.StateInReview), string(work.StateIdle), string(work.StateDone), string(work.StateFailed), string(work.StateCancelled)}},
+		{"WorkNeedKind", []string{string(work.NeedApproval), string(work.NeedAnswer), string(work.NeedGate), string(work.NeedMerge), string(work.NeedBudget), string(work.NeedRepeatedFailure), string(work.NeedBlocked)}},
+		{"WorkRelation", []string{string(work.RelationInProgress), string(work.RelationDone), string(work.RelationDecidedAgainst), string(work.RelationSimilar)}},
+		{"WorkVerdict", []string{string(work.VerdictClear), string(work.VerdictDuplicate), string(work.VerdictAlreadyDone), string(work.VerdictDecidedAgainst), string(work.VerdictRelated)}},
+		{"WorkActionKind", []string{string(work.ActApprove), string(work.ActDeny), string(work.ActAnswer), string(work.ActSteer), string(work.ActRetry), string(work.ActRaiseBudget), string(work.ActGateApprove), string(work.ActGateReject), string(work.ActMerge), string(work.ActCancel)}},
 		{"FactoryState", []string{string(factory.StatePending), string(factory.StateReady), string(factory.StateRunning), string(factory.StateReview), string(factory.StateBlocked), string(factory.StateDone), string(factory.StateFailed), string(factory.StateCancelled)}},
 	}
 }
@@ -113,6 +120,14 @@ func overrides() map[string]string {
 		"factory.Task.state":               "FactoryState",
 		"budget.TaskSpend.State":           "FactoryState",
 		"product.inboxTask.kind":           "\"blocked\" | \"review\"",
+		"work.Item.kind":                   "WorkKind",
+		"work.Item.state":                  "WorkState",
+		"work.Need.kind":                   "WorkNeedKind",
+		"work.Related.relation":            "WorkRelation",
+		"work.CheckResult.verdict":         "WorkVerdict",
+		"work.Detail.actions":              "WorkActionKind[]",
+		"work.Action.kind":                 "WorkActionKind",
+		"work.Draft.kind":                  "WorkKind",
 	}
 }
 

@@ -14,12 +14,14 @@ import (
 	"time"
 
 	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/githost"
 	"github.com/7ar-chat/harness/core/intake"
 	"github.com/7ar-chat/harness/core/netguard"
 	"github.com/7ar-chat/harness/core/projdata"
 	"github.com/7ar-chat/harness/core/requirements"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/core/work"
 )
 
 // Intake: the open issues of everything a project tracks work in, in one list, each with an Investigate button that
@@ -43,7 +45,10 @@ import (
 // An issue is "linked" when a requirement of the project has it as its source (the requirements import, or an
 // earlier Investigate); the list then carries the requirement and its sessions. Investigate creates that requirement
 // when there is none, starts a session with the issue as its prompt, links the session and moves the requirement to
-// in progress. The project has no default-workflow setting today, so Investigate always starts a plain session.
+// in progress. With the agent factory on, the work is a factory task (so it goes through a pull request, the review
+// and the project's budget); without it, a plain session. Investigate is checked like any new work first (see
+// work_check.go): it answers 409 related_work when someone is already on the issue, it was done, or the team decided
+// against it, unless the body carries the check's token as "acknowledged".
 
 const (
 	intakeDomain     = "harness-intake:"
@@ -92,10 +97,12 @@ type IntakeList struct {
 	Issues  []IntakeIssue  `json:"issues"`
 }
 
-// IntakeInvestigation is the answer of Investigate.
+// IntakeInvestigation is the answer of Investigate: the factory task it started (when the factory is on), else the
+// session.
 type IntakeInvestigation struct {
 	RequirementID string                   `json:"requirementId"`
-	SessionID     string                   `json:"sessionId"`
+	SessionID     string                   `json:"sessionId,omitempty"`
+	TaskID        string                   `json:"taskId,omitempty"`
 	Created       bool                     `json:"created"` // the requirement is new
 	Requirement   requirements.Requirement `json:"requirement"`
 }
@@ -651,6 +658,8 @@ func (s *server) investigateIssue(w http.ResponseWriter, r *http.Request, c Call
 		URL    string   `json:"url"`
 		Author string   `json:"author"`
 		Labels []string `json:"labels"`
+		// Acknowledged is the token of the check's answer the person saw: investigate anyway.
+		Acknowledged string `json:"acknowledged"`
 	}
 	if !decode(w, r, &b) {
 		return
@@ -668,6 +677,12 @@ func (s *server) investigateIssue(w http.ResponseWriter, r *http.Request, c Call
 	if len(body) > intake.MaxBody {
 		body = body[:intake.MaxBody]
 	}
+	// The issue's own requirement is not "someone on it"; the sessions and tasks already linked to it are.
+	own := origin.Key()
+	ownReq := func(e *workEntry) bool { return e.req != nil && e.req.Source.Key() == own }
+	if !s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: b.Title, Body: body}, b.Acknowledged, checkOpts{exclude: ownReq}) {
+		return
+	}
 	req, created, err := s.opt.Requirements.Create(r.Context(), requirements.Requirement{
 		ProjectID: p.ID, Title: b.Title, Body: body, Labels: b.Labels, Author: c.Actor, Source: origin,
 	})
@@ -682,13 +697,38 @@ func (s *server) investigateIssue(w http.ResponseWriter, r *http.Request, c Call
 	if origin.Number > 0 {
 		ref = fmt.Sprintf("%s#%d", origin.Repo, origin.Number)
 	}
-	sid, err := s.startRequirementSession(r.Context(), c, p, req, investigatePrompt(req, ref), "intake.investigate")
-	if err != nil {
-		fail(w, err)
-		return
+	var sid, tid string
+	patch := requirements.Patch{}
+	if f := s.factory(); f != nil {
+		st, err := s.opt.Requirements.GetSettings(r.Context(), p.ID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		t, _, err := f.Tasks.Create(r.Context(), factory.Task{
+			ProjectID: p.ID, Owner: c.Actor, Title: req.Title, Spec: investigatePrompt(req, ref), Policy: st.Policy,
+			Repo: projectRepo(p), BaseBranch: p.DefaultBranch, Budget: factory.Budget(st.Budget), Labels: req.Labels, Priority: req.Priority,
+			Source: factory.Source{Kind: string(work.ChannelIntake), URL: origin.URL},
+		})
+		if errors.Is(err, factory.ErrInvalid) {
+			writeError(w, http.StatusBadRequest, "invalid_task", err.Error())
+			return
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		f.Tasks.Kick()
+		tid, patch.AddTaskID = t.ID, t.ID
+		s.note(inProject(c, p.ID), "", "task.create", map[string]any{"task": t.ID, "title": t.Title, "requirement": req.ID, "via": "intake"}, FeedEvent{Type: "task.created", Title: t.Title})
+	} else {
+		if sid, err = s.startRequirementSession(r.Context(), c, p, req, investigatePrompt(req, ref), "intake.investigate"); err != nil {
+			fail(w, err)
+			return
+		}
+		patch.AddThreadID = sid
 	}
 	// The issue is open where it lives, so investigating it reopens a closed requirement; one in review stays there.
-	patch := requirements.Patch{AddThreadID: sid}
 	if req.Status != requirements.StatusInReview {
 		st, empty := requirements.StatusInProgress, ""
 		patch.Status, patch.Flag = &st, &empty
@@ -698,6 +738,6 @@ func (s *server) investigateIssue(w http.ResponseWriter, r *http.Request, c Call
 		fail(w, err)
 		return
 	}
-	s.note(inProject(c, p.ID), sid, "intake.investigate", map[string]any{"requirement": up.ID, "source": b.Kind}, FeedEvent{Type: "requirement.changed", Title: up.Title})
-	writeJSON(w, http.StatusCreated, IntakeInvestigation{RequirementID: up.ID, SessionID: sid, Created: created, Requirement: *up})
+	s.note(inProject(c, p.ID), sid, "intake.investigate", map[string]any{"requirement": up.ID, "source": b.Kind, "task": tid}, FeedEvent{Type: "requirement.changed", Title: up.Title})
+	writeJSON(w, http.StatusCreated, IntakeInvestigation{RequirementID: up.ID, SessionID: sid, TaskID: tid, Created: created, Requirement: *up})
 }
