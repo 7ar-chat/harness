@@ -943,6 +943,32 @@ func TestTelegramApprovalButtons(t *testing.T) {
 	e.tg.waitAnswer(t, "no longer valid")
 }
 
+func TestTelegramButtonsGoWhenTheApprovalIsDecidedOnTheWeb(t *testing.T) {
+	// Arrange: a request waits in the chat.
+	e := newCnTGEnv(t)
+	e.target = e.projectThread("bob", "Target")
+	e.link(t, "alice", 111)
+	e.link(t, "bob", 222)
+	e.tg.say(111, "please approve this")
+	e.tg.waitSent(t, 111, "Tell bob's session “Target”")
+	sup := e.json("GET", "/api/supervisor", "alice", "", 200)["id"].(string)
+	th := e.json("GET", "/api/threads/"+sup, "alice", "", 200)
+	id := th["pendingApproval"].(map[string]any)["id"].(string)
+
+	// Act: alice denies it in the web app.
+	e.json("POST", "/api/threads/"+sup+"/resume", "alice", `{"interruptId":"`+id+`","decision":"deny"}`, 202)
+
+	// Assert: the chat's buttons are taken away, once.
+	deadline := time.Now().Add(10 * time.Second)
+	for e.tg.count("editMessageReplyMarkup") == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if edits := e.tg.callsOf("editMessageReplyMarkup"); len(edits) != 1 || edits[0]["chat_id"] != float64(111) {
+		t.Fatalf("keyboard edits = %v", edits)
+	}
+}
+
 func TestTelegramQuestionsAreAnsweredFromTheChat(t *testing.T) {
 	// Arrange
 	e := newCnTGEnv(t)

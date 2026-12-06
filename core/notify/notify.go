@@ -52,7 +52,7 @@ var events = []EventInfo{
 	{TaskBlocked, "A task is blocked", "A task stopped and needs a person to unblock it.", true, true},
 	{TaskReview, "A task is ready for review", "A task finished its work and its pull request is ready.", false, true},
 	{TaskFailed, "A task failed", "A task ran out of attempts or hit an error.", true, true},
-	{TaskDone, "A task is done or merged", "A task finished or its pull request was merged.", false, false},
+	{TaskDone, "A task is done or merged", "A task finished or its pull request was merged.", false, true},
 	{ApprovalWaiting, "An approval is waiting", "An agent asks for permission before it goes on.", true, true},
 	{QuestionWaiting, "A question is waiting", "An agent asks you something and waits for the answer.", true, true},
 	{BudgetWarn, "Spend reached 80% of the cap", "A monthly spend cap is almost used up.", false, true},

@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -153,6 +154,8 @@ type tgAction struct {
 	login, thread, interrupt string
 	approve                  bool
 	expires                  time.Time
+	// chat and message locate the prompt that carries the buttons, to take them away once it is decided elsewhere.
+	chat, message int64
 }
 
 func newTelegramBridge(s *server) *telegramBridge {
@@ -353,9 +356,15 @@ func sleepCtx(ctx context.Context, d time.Duration) {
 }
 
 func (b *telegramBridge) send(ctx context.Context, chat string, text string, buttons [][]map[string]string) error {
+	_, err := b.sendID(ctx, chat, text, buttons)
+	return err
+}
+
+// sendID is send, answering the id of the last message sent.
+func (b *telegramBridge) sendID(ctx context.Context, chat string, text string, buttons [][]map[string]string) (int64, error) {
 	id, err := strconv.ParseInt(chat, 10, 64)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -364,7 +373,7 @@ func (b *telegramBridge) send(ctx context.Context, chat string, text string, but
 	runes := []rune(text)
 	for len(runes) > 3800 {
 		if err := b.t.call(ctx, "sendMessage", map[string]any{"chat_id": id, "text": string(runes[:3800])}, nil); err != nil {
-			return err
+			return 0, err
 		}
 		runes = runes[3800:]
 	}
@@ -372,7 +381,11 @@ func (b *telegramBridge) send(ctx context.Context, chat string, text string, but
 	if buttons != nil {
 		p["reply_markup"] = map[string]any{"inline_keyboard": buttons}
 	}
-	return b.t.call(ctx, "sendMessage", p, nil)
+	var out struct {
+		MessageID int64 `json:"message_id"`
+	}
+	err = b.t.call(ctx, "sendMessage", p, &out)
+	return out.MessageID, err
 }
 
 func (b *telegramBridge) handle(ctx context.Context, u tgUpdate) {
@@ -539,6 +552,9 @@ func (b *telegramBridge) handleCallback(ctx context.Context, u tgUpdate) {
 	if err != nil || th.PendingApproval == nil || th.PendingApproval["id"] != act.interrupt {
 		answer("Already handled.")
 		// Resolved elsewhere (the web app, another chat): take the dead buttons away.
+		b.mu.Lock()
+		b.markCleared(act)
+		b.mu.Unlock()
 		_ = b.t.call(ctx, "editMessageReplyMarkup", map[string]any{"chat_id": cb.Message.Chat.ID, "message_id": cb.Message.MessageID, "reply_markup": map[string]any{"inline_keyboard": [][]any{}}}, nil)
 		return
 	}
@@ -553,6 +569,7 @@ func (b *telegramBridge) handleCallback(ctx context.Context, u tgUpdate) {
 	}
 	b.mu.Lock()
 	delete(b.actions, key)
+	b.markCleared(act)
 	b.mu.Unlock()
 	b.s.note(Caller{Login: act.login, Actor: act.login}, act.thread, "approval.telegram", map[string]any{"decision": decision}, FeedEvent{Type: "message.sent"})
 	b.markRun(run.ID)
@@ -582,6 +599,9 @@ func (b *telegramBridge) onFinished(ctx context.Context, ev FeedEvent) {
 		return
 	}
 	if b.s.sup.isSupervisorThread(ctx, ev.ThreadID) {
+		if cn, err := b.s.team.GetConnector(ctx, ev.owner, store.ConnectorTelegram); err == nil {
+			b.dropStaleButtons(ctx, cn.Login, ev.ThreadID)
+		}
 		if !b.takeRun(ev.RunID) {
 			return // a web chat: the answer is on screen
 		}
@@ -655,7 +675,56 @@ func (b *telegramBridge) sendApproval(ctx context.Context, login, id, chat strin
 	if _, ok := b.s.confirmText(ctx, login, tool, preview); ok {
 		yesLabel, noLabel = "Confirm", "Cancel"
 	}
-	_ = b.send(ctx, chat, b.s.approvalText(ctx, login, tool, preview), [][]map[string]string{{{"text": yesLabel, "callback_data": "ap:" + yes}, {"text": noLabel, "callback_data": "ap:" + no}}})
+	msg, _ := b.sendID(ctx, chat, b.s.approvalText(ctx, login, tool, preview), [][]map[string]string{{{"text": yesLabel, "callback_data": "ap:" + yes}, {"text": noLabel, "callback_data": "ap:" + no}}})
+	if cid, err := strconv.ParseInt(chat, 10, 64); err == nil && msg != 0 {
+		b.mu.Lock()
+		for _, k := range []string{yes, no} {
+			if a, ok := b.actions[k]; ok {
+				a.chat, a.message = cid, msg
+				b.actions[k] = a
+			}
+		}
+		b.mu.Unlock()
+	}
+}
+
+// markCleared notes that the prompt of act has its buttons taken away (b.mu held): its other button is not edited again.
+func (b *telegramBridge) markCleared(act tgAction) {
+	if act.message == 0 {
+		return
+	}
+	for k, a := range b.actions {
+		if a.chat == act.chat && a.message == act.message {
+			a.message = 0
+			b.actions[k] = a
+		}
+	}
+}
+
+// dropStaleButtons takes the buttons away from the prompts of a thread whose approval was decided somewhere else
+// (the web app, another chat): they would only answer "Already handled".
+func (b *telegramBridge) dropStaleButtons(ctx context.Context, login, thread string) {
+	th, err := b.assistantClient(login).GetThread(ctx, thread)
+	if err != nil {
+		return
+	}
+	pending, _ := th.PendingApproval["id"].(string)
+	type target struct{ chat, msg int64 }
+	var stale []target
+	b.mu.Lock()
+	for k, a := range b.actions {
+		if a.thread != thread || a.message == 0 || (th.PendingApproval != nil && a.interrupt == pending) {
+			continue
+		}
+		if t := (target{a.chat, a.message}); !slices.Contains(stale, t) { // one prompt, two buttons
+			stale = append(stale, t)
+		}
+		delete(b.actions, k)
+	}
+	b.mu.Unlock()
+	for _, t := range stale {
+		_ = b.t.call(ctx, "editMessageReplyMarkup", map[string]any{"chat_id": t.chat, "message_id": t.msg, "reply_markup": map[string]any{"inline_keyboard": [][]any{}}}, nil)
+	}
 }
 
 // markTold reports whether an approval was already announced (and remembers it otherwise).

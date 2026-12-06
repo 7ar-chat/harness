@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -137,6 +138,8 @@ type slackAction struct {
 	// project, when set, lets that project's members (not only the owner) act on the thread.
 	project string
 	expires time.Time
+	// channel and ts locate the prompt that carries the buttons, to take them away once it is decided elsewhere.
+	channel, ts string
 }
 
 // slackBridge is the app's side of the server.
@@ -697,6 +700,9 @@ func (b *slackBridge) handleButton(ctx context.Context, value, user, channel, ts
 		done = fmt.Sprintf("Chosen by <@%s>: %s", user, act.answer)
 	} else {
 		if th.PendingApproval == nil || th.PendingApproval["id"] != act.interrupt {
+			b.mu.Lock()
+			b.markCleared(act)
+			b.mu.Unlock()
 			b.finishButton(ctx, channel, ts, "Already handled.")
 			return
 		}
@@ -713,6 +719,7 @@ func (b *slackBridge) handleButton(ctx context.Context, value, user, channel, ts
 	}
 	b.mu.Lock()
 	delete(b.actions, key)
+	b.markCleared(act)
 	b.mu.Unlock()
 	caller := Caller{Login: act.login, Actor: actor}
 	detail := map[string]any{"decision": req.Decision, "via": "slack"}
@@ -768,21 +775,27 @@ var (
 
 // send posts text (split to fit Slack) and, on the last part, the blocks (buttons).
 func (b *slackBridge) send(ctx context.Context, d slackDest, text string, blocks []any) error {
+	_, err := b.sendTS(ctx, d, text, blocks)
+	return err
+}
+
+// sendTS is send, answering the timestamp (the id) of the last message posted.
+func (b *slackBridge) sendTS(ctx context.Context, d slackDest, text string, blocks []any) (string, error) {
 	text = strings.TrimSpace(slackText(text))
 	if text == "" {
 		text = "(empty)"
 	}
 	runes := []rune(text)
 	for len(runes) > 3500 {
-		if err := b.post(ctx, d, string(runes[:3500]), nil); err != nil {
-			return err
+		if _, err := b.post(ctx, d, string(runes[:3500]), nil); err != nil {
+			return "", err
 		}
 		runes = runes[3500:]
 	}
 	return b.post(ctx, d, string(runes), blocks)
 }
 
-func (b *slackBridge) post(ctx context.Context, d slackDest, text string, blocks []any) error {
+func (b *slackBridge) post(ctx context.Context, d slackDest, text string, blocks []any) (string, error) {
 	p := map[string]any{"channel": d.channel, "text": text, "unfurl_links": false}
 	if d.threadTS != "" {
 		p["thread_ts"] = d.threadTS
@@ -790,11 +803,14 @@ func (b *slackBridge) post(ctx context.Context, d slackDest, text string, blocks
 	if blocks != nil {
 		p["blocks"] = blocks
 	}
-	err := b.sl.call(ctx, "chat.postMessage", p, nil)
+	var out struct {
+		TS string `json:"ts"`
+	}
+	err := b.sl.call(ctx, "chat.postMessage", p, &out)
 	if err != nil {
 		slog.Warn("slack: could not post a message", "channel", d.channel, "error", err)
 	}
-	return err
+	return out.TS, err
 }
 
 // send on the server's side: a direct message to a Slack user.
@@ -807,6 +823,9 @@ func (b *slackBridge) onFinished(ctx context.Context, ev FeedEvent) {
 		return
 	}
 	if b.s.sup.isSupervisorThread(ctx, ev.ThreadID) {
+		if cn, err := b.s.team.GetConnector(ctx, ev.owner, connectorSlack); err == nil {
+			b.dropStaleButtons(ctx, cn.Login, ev.ThreadID)
+		}
 		dest, ok := b.takeRun(ev.RunID)
 		if !ok {
 			return // a web chat: the answer is on screen
@@ -849,7 +868,56 @@ func (b *slackBridge) sendApproval(ctx context.Context, cn store.Connector, th *
 	if dest.threadTS != "" { // a mention in a channel: the request itself goes to the direct messages
 		_ = b.send(ctx, dest, "I need your approval for this; I sent it to you in a direct message.", nil)
 	}
-	_ = b.send(ctx, slackDest{channel: cn.Account}, text, blocks)
+	ts, _ := b.sendTS(ctx, slackDest{channel: cn.Account}, text, blocks)
+	if ts != "" {
+		b.mu.Lock()
+		for _, k := range []string{yes, no} {
+			if a, ok := b.actions[k]; ok {
+				a.channel, a.ts = cn.Account, ts
+				b.actions[k] = a
+			}
+		}
+		b.mu.Unlock()
+	}
+}
+
+// markCleared notes that the prompt of act was rewritten (b.mu held): its other button is not edited again.
+func (b *slackBridge) markCleared(act slackAction) {
+	if act.ts == "" {
+		return
+	}
+	for k, a := range b.actions {
+		if a.channel == act.channel && a.ts == act.ts {
+			a.ts = ""
+			b.actions[k] = a
+		}
+	}
+}
+
+// dropStaleButtons takes the buttons away from the prompts of a thread whose approval was decided somewhere else
+// (the web app, another chat): they would only answer "Already handled".
+func (b *slackBridge) dropStaleButtons(ctx context.Context, login, thread string) {
+	th, err := b.assistantClient(login).GetThread(ctx, thread)
+	if err != nil {
+		return
+	}
+	pending, _ := th.PendingApproval["id"].(string)
+	type target struct{ channel, ts string }
+	var stale []target
+	b.mu.Lock()
+	for k, a := range b.actions {
+		if a.thread != thread || a.ts == "" || a.question || (th.PendingApproval != nil && a.interrupt == pending) {
+			continue
+		}
+		if t := (target{a.channel, a.ts}); !slices.Contains(stale, t) { // one prompt, two buttons
+			stale = append(stale, t)
+		}
+		delete(b.actions, k)
+	}
+	b.mu.Unlock()
+	for _, t := range stale {
+		b.finishButton(ctx, t.channel, t.ts, "Decided elsewhere.")
+	}
 }
 
 // assistantResult relays how an assistant run ended: its approval (with buttons, in a direct message), its question,

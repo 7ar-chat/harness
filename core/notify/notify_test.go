@@ -73,9 +73,9 @@ func TestDefaultsReachLinkedChannelsOfUrgentEventsOnly(t *testing.T) {
 	if s["telegram"].n() != 1 || s["slack"].n() != 1 || s["email"].n() != 1 {
 		t.Fatalf("a blocked task must reach every linked channel by default: tg=%d slack=%d mail=%d", s["telegram"].n(), s["slack"].n(), s["email"].n())
 	}
-	d.Emit(ctx, notify.Event{Kind: notify.TaskDone, ProjectID: "p", Title: "Done", Login: "ann"})
+	d.Emit(ctx, notify.Event{Kind: notify.WorkflowDone, ProjectID: "p", Title: "Done", Login: "ann"})
 	if s["telegram"].n() != 1 {
-		t.Fatal("a noisy event (task done) stays in the app by default")
+		t.Fatal("a noisy event (workflow done) stays in the app by default")
 	}
 	d.Emit(ctx, notify.Event{Kind: notify.TaskBlocked, ProjectID: "p", Title: "Other", Login: "bob"})
 	if s["telegram"].n() != 1 {

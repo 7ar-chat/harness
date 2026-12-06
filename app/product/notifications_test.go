@@ -342,13 +342,13 @@ func TestPersonalPreferencesDefaultsSaveAndNeverReturnTheWebhook(t *testing.T) {
 		t.Fatalf("events = %v", got["events"])
 	}
 
-	// Linked Telegram: the defaults reach it for what needs a person, not for the quiet events.
+	// Linked Telegram: the defaults reach it for what needs a person, not for the quiet events (a workflow run, a digest).
 	e.linkTelegram(t, "bob", 222)
 	eff = e.json("GET", "/api/me/notifications", "bob", "", 200)["effective"].(map[string]any)
 	if v := eff["task.blocked"].([]any); len(v) != 2 || v[1] != "telegram" {
 		t.Fatalf("blocked = %v", v)
 	}
-	if v := eff["task.done"].([]any); len(v) != 1 {
+	if v := eff["task.done"].([]any); len(v) != 2 || v[1] != "telegram" { // a finished task is told, too
 		t.Fatalf("done = %v", v)
 	}
 

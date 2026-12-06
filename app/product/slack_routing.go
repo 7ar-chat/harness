@@ -57,7 +57,8 @@ func (b *slackBridge) resolveChannel(ctx context.Context, in string) (string, er
 // checkChannel makes the app able to post in the channel (joining a public one) and says hello there.
 func (b *slackBridge) checkChannel(ctx context.Context, channel, project string) error {
 	_ = b.sl.call(ctx, "conversations.join", map[string]any{"channel": channel}, nil) // fails for a private channel: ignored
-	return b.post(ctx, slackDest{channel: channel}, fmt.Sprintf("This channel now receives the notifications of the project %q: questions, failures and approvals of its sessions.", project), nil)
+	_, err := b.post(ctx, slackDest{channel: channel}, fmt.Sprintf("This channel now receives the notifications of the project %q: questions, failures and approvals of its sessions.", project), nil)
+	return err
 }
 
 // announce tells the project's people that a session needs them (see the comment at the top of this file).
