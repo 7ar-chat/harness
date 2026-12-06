@@ -263,7 +263,7 @@ type Actor struct {
 type RemoteApprovals string
 
 const (
-	// RemoteNone: from a chat you can read, create work and steer; every approval, gate, merge and budget goes to the web.
+	// RemoteNone: from a chat you can read, create work, steer, answer, deny and cancel; every approval, gate, merge and budget goes to the web.
 	RemoteNone RemoteApprovals = "none"
 	// RemoteSafe (default): from a chat you may approve what the project's policy classifies as safe (reads, workspace
 	// writes, commands inside the workspace), answer questions, pass gates, retry and cancel. Never from a chat: "always"
