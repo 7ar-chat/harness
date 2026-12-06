@@ -56,7 +56,7 @@ describe("ProjectPage", () => {
         columns: [
           { id: "ready", title: "Ready", cards: [card("t1", "Explain the retry logic")] },
           { id: "running", title: "Running", cards: [card("t2", "Add rate limiting", { status: "running" })] },
-          { id: "needs_you", title: "Needs you", cards: [card("t3", "Rename the table", { status: "waiting_input", why: "Which name do you prefer?" })] },
+          { id: "needs_you", title: "Needs you", cards: [card("t3", "Rename the table", { status: "waiting_input", why: "Which name do you prefer?", createdBy: "bob" })] },
           { id: "review", title: "In review", cards: [card("t4", "Fix login", { taskState: "review", prNumber: 12, prUrl: "https://github.com/acme/payments/pull/12" })] },
           { id: "done", title: "Done", cards: [] },
         ],
@@ -66,6 +66,11 @@ describe("ProjectPage", () => {
     const needs = await page().findByRole("region", { name: "Needs you" });
     expect(within(needs).getByRole("link", { name: /Rename the table/ }).getAttribute("href")).toBe("/#/t/t3");
     expect(within(needs).getByText("Which name do you prefer?")).toBeTruthy();
+    // Every card says where it stands in the same words and who started it.
+    const asked = within(within(needs).getByRole("link", { name: /Rename the table/ }));
+    expect(asked.getByText("Needs you")).toBeTruthy();
+    expect(asked.getByText("· bob")).toBeTruthy();
+    expect(within(within(page().getByRole("region", { name: "In review" })).getByRole("link", { name: /Fix login/ })).getByText("In review")).toBeTruthy();
     const review = page().getByRole("region", { name: "In review" });
     expect(within(review).getByText("#12")).toBeTruthy();
     expect(within(page().getByRole("region", { name: "Running" })).getByRole("link", { name: /Add rate limiting/ })).toBeTruthy();

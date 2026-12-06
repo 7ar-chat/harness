@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { FactoryTask } from "@/api/types";
-import { mockFetch, reply } from "@/test/fetch";
+import { mockFetch, reply, type Call } from "@/test/fetch";
+import { conflict } from "@/test/work";
 import { me, overview, project, shellRoutes } from "@/test/fixtures";
 import { renderApp } from "@/test/render";
 
@@ -95,6 +96,34 @@ describe("Tasks tab", () => {
     fireEvent.click(d.getByRole("button", { name: "Create task" }));
     await waitFor(() => expect(m.find("POST", "/api/projects/p1/tasks")).toHaveLength(1));
     expect(m.find("POST", "/api/projects/p1/tasks")[0]?.body).toEqual({ title: "Fix flaky test", spec: "make it stable", budget: { maxUsd: 3 }, dependsOn: ["dep"] });
+  });
+
+  it("shows the related work the server found and creates anyway with its token", async () => {
+    const m = mockFetch({
+      ...routes("member", []),
+      "POST /api/projects/p1/tasks": (c: Call) => ((c.body as { acknowledged?: string }).acknowledged === "tok-1" ? task("n") : conflict()),
+    });
+    await renderApp("/p/p1?tab=tasks");
+    fireEvent.click(await page().findByRole("button", { name: /New task/ }));
+    const d = within(await screen.findByRole("dialog"));
+    fireEvent.change(d.getByLabelText("Title"), { target: { value: "Add dark mode" } });
+    fireEvent.change(d.getByLabelText("Spec"), { target: { value: "a dark theme" } });
+    fireEvent.click(d.getByRole("button", { name: "Create task" }));
+    const rel = within(await screen.findByRole("dialog", { name: "Related work found" }));
+    expect(rel.getByText("Bob's task, running for 2h")).toBeTruthy();
+    expect(screen.queryByText("Someone is already on this.")).toBeNull(); // no error toast: the dialog says it
+    fireEvent.click(rel.getByRole("button", { name: "Create anyway" }));
+    await waitFor(() => expect(m.find("POST", "/api/projects/p1/tasks")).toHaveLength(2));
+    expect(m.find("POST", "/api/projects/p1/tasks")[1]?.body).toEqual({ title: "Add dark mode", spec: "a dark theme", acknowledged: "tok-1" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows the normalised state and who started each task", async () => {
+    mockFetch(routes("owner", [task("a", { state: "blocked", owner: "bob" })]));
+    await renderApp("/p/p1?tab=tasks");
+    const row = (await page().findByText("Task a")).closest("button")!;
+    expect(within(row).getByText("Needs you").getAttribute("title")).toBe("Blocked");
+    expect(within(row).getByText("bob")).toBeTruthy();
   });
 
   it("offers the project's roles on the task dialog and says when one runs on an external executor", async () => {

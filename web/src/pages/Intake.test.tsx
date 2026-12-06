@@ -4,7 +4,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it } from "vitest";
 import { filterIssues, type IntakeIssue, type IntakeList } from "@/api/intake";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { mockFetch, reply } from "@/test/fetch";
+import { mockFetch, reply, type Call } from "@/test/fetch";
+import { conflict } from "@/test/work";
 import { newQueryClient } from "@/test/render";
 import { IntakePanel } from "./Intake";
 
@@ -35,7 +36,8 @@ function renderPanel(routes: Record<string, unknown>) {
   const root = createRootRoute({ component: () => <Outlet /> });
   const home = createRoute({ getParentRoute: () => root, path: "/", component: () => <IntakePanel projectId="p1" /> });
   const thread = createRoute({ getParentRoute: () => root, path: "/t/$threadId", component: function T() { return <p>session {thread.useParams().threadId}</p>; } });
-  const router = createRouter({ routeTree: root.addChildren([home, thread]), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  const proj = createRoute({ getParentRoute: () => root, path: "/p/$projectId", component: () => <p>project page</p> });
+  const router = createRouter({ routeTree: root.addChildren([home, thread, proj]), history: createMemoryHistory({ initialEntries: ["/"] }) });
   render(
     <QueryClientProvider client={newQueryClient()}>
       <TooltipProvider>
@@ -96,6 +98,26 @@ describe("IntakePanel", () => {
     expect(m.find("POST", "/api/projects/p1/intake/investigate")[0]?.body).toEqual({
       kind: "linear_issue", repo: "acme", id: "ENG-7", title: "Slow search", body: "p99 is 4s", url: "https://linear.app/acme/issue/ENG-7", author: "ann", labels: ["perf"],
     });
+  });
+
+  it("investigates through a factory task and opens it in the Tasks tab", async () => {
+    const { router } = renderPanel(base("member", { "POST /api/projects/p1/intake/investigate": reply(201, { requirementId: "r2", taskId: "k9", created: true }) }));
+    fireEvent.click(await screen.findByRole("button", { name: "Investigate ENG-7" }));
+    expect(await screen.findByText("project page")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/p/p1");
+    expect(router.state.location.search).toEqual({ tab: "tasks", task: "k9" });
+  });
+
+  it("shows the related work found before investigating; Create anyway investigates with the token", async () => {
+    const { m } = renderPanel(base("member", {
+      "POST /api/projects/p1/intake/investigate": (c: Call) => ((c.body as { acknowledged?: string }).acknowledged ? reply(201, { requirementId: "r2", sessionId: "t9", created: false }) : conflict()),
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: "Investigate ENG-7" }));
+    const rel = within(await screen.findByRole("dialog", { name: "Related work found" }));
+    expect(rel.getByText("Bob's task, running for 2h")).toBeTruthy();
+    fireEvent.click(rel.getByRole("button", { name: "Create anyway" }));
+    expect(await screen.findByText("session t9")).toBeTruthy();
+    expect((m.find("POST", "/api/projects/p1/intake/investigate")[1]?.body as { acknowledged?: string }).acknowledged).toBe("tok-1");
   });
 
   it("hides Investigate from a viewer", async () => {

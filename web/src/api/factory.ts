@@ -35,6 +35,8 @@ export interface TaskInput {
   maxAttempts?: number;
   autoMerge?: boolean;
   dependsOn?: string[];
+  /** The token of the check's answer the person saw (a 409 related_work): create anyway. */
+  acknowledged?: string;
 }
 
 /** The body of POST /projects/{pid}/triggers. */

@@ -23,6 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { useRelatedWork } from "@/components/app/RelatedWork";
 
 const ago = (iso?: string) => (iso ? `${formatDistanceToNowStrict(new Date(iso))} ago` : "");
 
@@ -201,6 +202,7 @@ export function IntakePanel({ projectId }: { projectId: string }) {
   const role = useProject(projectId).data?.role;
   const q = useIntake(projectId);
   const investigate = useInvestigate(projectId);
+  const related = useRelatedWork(investigate.isPending);
   const [source, setSource] = useState("all");
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<TrackerKind | null>(null);
@@ -211,8 +213,19 @@ export function IntakePanel({ projectId }: { projectId: string }) {
   const canInvestigate = role === "owner" || role === "member";
   const failing = sources.filter((s) => s.error && (source === "all" || s.id === source));
 
-  const run = (i: IntakeIssue) =>
-    investigate.mutate(i, { onSuccess: (r) => void navigate({ to: "/t/$threadId", params: { threadId: r.sessionId } }) });
+  // The work is a factory task when the server has the agent factory (it opens in the Tasks tab), else a session. Related
+  // work found (409): the dialog lists it; "Create anyway" investigates with the check's token.
+  const run = (i: IntakeIssue, acknowledged?: string) =>
+    investigate.mutate(
+      { ...i, acknowledged },
+      {
+        onSuccess: (r) =>
+          void (r.taskId
+            ? navigate({ to: "/p/$projectId", params: { projectId }, search: { tab: "tasks", task: r.taskId } })
+            : r.sessionId && navigate({ to: "/t/$threadId", params: { threadId: r.sessionId } })),
+        onError: (err) => void related.catch(err, (tok) => run(i, tok), [i.title, i.body].filter(Boolean).join("\n\n")),
+      },
+    );
 
   let body: React.ReactNode;
   if (q.isPending) body = <ListSkeleton />;
@@ -238,7 +251,7 @@ export function IntakePanel({ projectId }: { projectId: string }) {
             issue={i}
             source={byId.get(i.source)}
             canInvestigate={canInvestigate}
-            pending={investigate.isPending && investigate.variables === i}
+            pending={investigate.isPending && investigate.variables?.source === i.source && investigate.variables?.ref === i.ref}
             onInvestigate={() => run(i)}
           />
         ))}
@@ -247,6 +260,7 @@ export function IntakePanel({ projectId }: { projectId: string }) {
 
   return (
     <section className="space-y-3 p-4" aria-label="Intake">
+      {related.dialog}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

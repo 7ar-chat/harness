@@ -9,6 +9,7 @@ import { ErrorState, ListSkeleton, StatusDot } from "@/components/app/common";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isUnread } from "@/lib/unread";
+import { sessionWorkState, taskWorkState, WORK_STATE_LABEL } from "@/api/work";
 
 const ago = (iso: string) => formatDistanceToNowStrict(new Date(iso), { addSuffix: true });
 
@@ -19,6 +20,13 @@ const ACCENT: Record<BoardColumn["id"], string> = {
   review: "bg-primary",
   done: "bg-success",
 };
+
+/** The card's state in the words every list uses: a session waiting for a person needs you, else its task's state. */
+function cardState(card: BoardCard): string {
+  const session = sessionWorkState(card.status);
+  if (session === "needs_you" || !card.taskState) return WORK_STATE_LABEL[session];
+  return WORK_STATE_LABEL[taskWorkState(card.taskState)];
+}
 
 function Card({ card }: { card: BoardCard }) {
   const seen = useSeen();
@@ -51,7 +59,9 @@ function Card({ card }: { card: BoardCard }) {
               ) : null}
             </span>
           ) : null}
-          <span className="ml-auto">{ago(card.updatedAt)}</span>
+          <span>{cardState(card)}</span>
+          {card.createdBy ? <span className="truncate" title="Who started it">· {card.createdBy}</span> : null}
+          <span className="ml-auto shrink-0">{ago(card.updatedAt)}</span>
         </div>
       </Link>
     </li>

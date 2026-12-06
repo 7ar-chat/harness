@@ -1,4 +1,6 @@
 // The chat window: assistant-ui renders messages, composer and autoscroll; the transcript comes from useChat.
+import { blocking, checkWork } from "@/api/work";
+import { useRelatedWork } from "@/components/app/RelatedWork";
 import {
   AssistantRuntimeProvider, AttachmentPrimitive, ComposerPrimitive, MessagePrimitive, SimpleImageAttachmentAdapter, ThreadPrimitive, useAui, useAuiState, useExternalStoreRuntime,
   type AppendMessage,
@@ -291,6 +293,8 @@ export function ChatView({ threadId, settings, readOnly, users, self, suggestion
   const chipsRef = useRef(chips);
   chipsRef.current = chips;
   const { messages, running, send, resume, cancel, interrupt, live, busy, thread } = chat;
+  const related = useRelatedWork();
+  const showRelated = related.show;
   const queue = useQueue(threadId);
 
   const onNew = useCallback(
@@ -311,13 +315,25 @@ export function ChatView({ threadId, settings, readOnly, users, self, suggestion
       const picked = chipsRef.current;
       const role = picked.find((c) => c.kind === "role")?.id;
       const skills = picked.filter((c) => c.kind === "skill").map((c) => c.id);
-      let sent = true;
-      await send(text, atts, running ? {} : { role, skills }).catch(() => {
-        sent = false;
-      });
-      if (sent && !running) setChips([]);
+      const deliver = async () => {
+        let sent = true;
+        await send(text, atts, running ? {} : { role, skills }).catch(() => {
+          sent = false;
+        });
+        if (sent && !running) setChips([]);
+      };
+      // The first message of a project session starts new work: it is checked like any other (someone may already be on
+      // it, it may be done, the team may have decided against it) before it is sent. A failed check does not stop it.
+      if (projectId && !running && !readOnly && messages.length === 0 && text) {
+        const res = await checkWork({ projectId, kind: "session", title: "", body: text }).catch(() => undefined);
+        if (res && blocking(res)) {
+          showRelated(res, () => void deliver(), text);
+          return;
+        }
+      }
+      await deliver();
     },
-    [commands, send, running],
+    [commands, send, running, projectId, readOnly, messages.length, showRelated],
   );
 
   const runtime = useExternalStoreRuntime<ChatMessage>({
@@ -351,6 +367,7 @@ export function ChatView({ threadId, settings, readOnly, users, self, suggestion
     <ArtifactContext.Provider value={threadId}>
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root className="flex h-full min-h-0 flex-col">
+        {related.dialog}
         <DraftSync threadId={threadId} />
         <ThreadPrimitive.Viewport className="min-h-0 flex-1 overflow-y-auto scroll-smooth py-2" aria-live="polite">
           <ThreadPrimitive.Empty>

@@ -43,7 +43,10 @@ export interface IntakeList {
 
 export interface IntakeInvestigation {
   requirementId: string;
-  sessionId: string;
+  /** The session it started (a server without the agent factory). */
+  sessionId?: string;
+  /** The factory task it started (the agent factory is on): the work goes through a pull request, review and budgets. */
+  taskId?: string;
   created: boolean;
 }
 
@@ -99,7 +102,7 @@ export const useIntakeTracker = (projectId: string, kind: TrackerKind) =>
   });
 
 /** The body Investigate sends: the issue's identity and text, from the list. */
-export const investigateBody = (i: IntakeIssue) => ({
+export const investigateBody = (i: IntakeIssue, acknowledged?: string) => ({
   kind: i.kind,
   repo: i.repo,
   number: i.number,
@@ -109,12 +112,14 @@ export const investigateBody = (i: IntakeIssue) => ({
   url: i.url ?? "",
   author: i.author ?? "",
   labels: i.labels,
+  ...(acknowledged ? { acknowledged } : {}),
 });
 
 export const useInvestigate = (projectId: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (i: IntakeIssue) => api.post<IntakeInvestigation>(`/projects/${projectId}/intake/investigate`, investigateBody(i)),
+    // acknowledged is the token of the check's answer the person saw (a 409 related_work): investigate anyway.
+    mutationFn: (i: IntakeIssue & { acknowledged?: string }) => api.post<IntakeInvestigation>(`/projects/${projectId}/intake/investigate`, investigateBody(i, i.acknowledged)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: intakeKeys.list(projectId) });
       void qc.invalidateQueries({ queryKey: ["requirements", projectId] });

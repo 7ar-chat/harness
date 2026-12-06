@@ -30,6 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { TapdImport } from "./TapdImport";
+import { useRelatedWork } from "@/components/app/RelatedWork";
 
 export const STATUSES = [
   { id: "backlog", label: "Backlog", dot: "bg-muted-foreground/40" },
@@ -58,6 +59,7 @@ function StatusBadge({ status }: { status: string }) {
 function EditDialog({ projectId, requirement, open, onOpenChange }: { projectId: string; requirement?: Requirement; open: boolean; onOpenChange: (o: boolean) => void }) {
   const create = useCreateRequirement(projectId);
   const patch = usePatchRequirement(projectId);
+  const related = useRelatedWork(create.isPending);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [priority, setPriority] = useState("0");
@@ -75,10 +77,14 @@ function EditDialog({ projectId, requirement, open, onOpenChange }: { projectId:
     e.preventDefault();
     const input = { title: title.trim(), body, priority: Number.parseInt(priority, 10) || 0, labels: labelsOf(labels), status };
     const done = { onSuccess: () => onOpenChange(false) };
-    if (requirement) patch.mutate({ id: requirement.id, patch: input }, done);
-    else create.mutate(input, done);
+    if (requirement) return patch.mutate({ id: requirement.id, patch: input }, done);
+    // Related work found (409): the dialog lists it; "Create anyway" sends it again with the check's token.
+    const go = (acknowledged?: string) => create.mutate({ ...input, acknowledged }, { ...done, onError: (err) => void related.catch(err, go) });
+    go();
   };
   return (
+    <>
+    {related.dialog}
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <form onSubmit={submit} className="space-y-3">
@@ -125,6 +131,7 @@ function EditDialog({ projectId, requirement, open, onOpenChange }: { projectId:
         </form>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 
@@ -133,6 +140,7 @@ function Detail({ projectId, id, role, onEdit, onGone }: { projectId: string; id
   const q = useRequirement(projectId, id);
   const patch = usePatchRequirement(projectId);
   const dispatch = useDispatchRequirement(projectId);
+  const related = useRelatedWork(dispatch.isPending);
   const del = useDeleteRequirement(projectId);
   if (q.isLoading) return <ListSkeleton rows={3} />;
   if (q.error || !q.data) return <ErrorState error={q.error} retry={() => void q.refetch()} />;
@@ -140,8 +148,12 @@ function Detail({ projectId, id, role, onEdit, onGone }: { projectId: string; id
   const canWork = role !== "viewer";
   const active = (r.status === "in_progress" || r.status === "in_review") && !r.flag;
   const closed = r.status === "done" || r.status === "rejected";
+  // Related work found (409): the dialog lists it; "Create anyway" dispatches with the check's token.
+  const handOver = (req: Requirement, acknowledged?: string) =>
+    dispatch.mutate({ id: req.id, acknowledged }, { onError: (err) => void related.catch(err, (tok) => handOver(req, tok), req.body) });
   return (
     <section aria-label="Requirement detail" className="space-y-4 rounded-lg border bg-card p-4">
+      {related.dialog}
       <div className="flex flex-wrap items-start gap-2">
         <h3 className="min-w-0 flex-1 break-words text-base font-semibold">{r.title}</h3>
         <StatusBadge status={r.status} />
@@ -212,7 +224,7 @@ function Detail({ projectId, id, role, onEdit, onGone }: { projectId: string; id
 
       {canWork ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={closed || active || dispatch.isPending} onClick={() => dispatch.mutate(r.id)}>
+          <Button size="sm" disabled={closed || active || dispatch.isPending} onClick={() => handOver(r)}>
             Hand to an agent
           </Button>
           <label className="flex items-center gap-1.5 text-sm">

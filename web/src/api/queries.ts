@@ -197,6 +197,8 @@ export function errMessage(e: unknown): string {
 }
 export const toastError = (e: unknown) => {
   if (e instanceof ApiError && e.status === 401) return;
+  // Related work found (409 related_work): the create flow shows it in the "Related work found" dialog instead.
+  if (e instanceof ApiError && e.status === 409 && e.code === "related_work") return;
   toast.error(errMessage(e));
 };
 
@@ -431,6 +433,8 @@ export interface RequirementInput {
   priority?: number;
   labels?: string[];
   status?: string;
+  /** The token of the check's answer the person saw (a 409 related_work): create anyway. */
+  acknowledged?: string;
 }
 export const useCreateRequirement = (pid: string) =>
   useAction((b: RequirementInput) => api.post<Requirement>(`/projects/${pid}/requirements`, b), () => [reqKey(pid)], "Requirement created");
@@ -438,7 +442,14 @@ export const usePatchRequirement = (pid: string) =>
   useAction((v: { id: string; patch: Partial<RequirementInput> }) => api.patch<Requirement>(`/projects/${pid}/requirements/${v.id}`, v.patch), () => [reqKey(pid), ["board", pid]]);
 export const useDeleteRequirement = (pid: string) => useAction((id: string) => api.del(`/projects/${pid}/requirements/${id}`), () => [reqKey(pid)], "Requirement deleted");
 export const useDispatchRequirement = (pid: string) =>
-  useAction((id: string) => api.post<Requirement>(`/projects/${pid}/requirements/${id}/dispatch`, {}), () => [reqKey(pid), ["board", pid]], "Dispatched");
+  useAction(
+    (v: string | { id: string; acknowledged?: string }) => {
+      const { id, acknowledged } = typeof v === "string" ? { id: v, acknowledged: undefined } : v;
+      return api.post<Requirement>(`/projects/${pid}/requirements/${id}/dispatch`, acknowledged ? { acknowledged } : {});
+    },
+    () => [reqKey(pid), ["board", pid]],
+    "Dispatched",
+  );
 export const useImportRequirements = (pid: string) =>
   useAction((label: string) => api.post<RequirementImport>(`/projects/${pid}/requirements/import/github`, label ? { label } : {}), () => [reqKey(pid)]);
 export const useRequirementSettings = (pid: string, enabled = true) =>

@@ -7,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     /** Problems the server listed with the error (a rejected workflow graph). */
     public issues?: { nodeId?: string; field?: string; message: string }[],
+    /** The whole JSON body of the error answer (a 409 related_work carries the check's result in it). */
+    public body?: unknown,
   ) {
     super(message);
   }
@@ -76,7 +78,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   }
   if (!r.ok) {
     const e = (json as { error?: { code?: string; message?: string; issues?: { nodeId?: string; field?: string; message: string }[] } } | undefined)?.error;
-    throw new ApiError(r.status, e?.code ?? "error", e?.message ?? (r.statusText || `HTTP ${r.status}`), Array.isArray(e?.issues) ? e.issues : undefined);
+    throw new ApiError(r.status, e?.code ?? "error", e?.message ?? (r.statusText || `HTTP ${r.status}`), Array.isArray(e?.issues) ? e.issues : undefined, json);
   }
   return json as T;
 }

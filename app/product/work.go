@@ -16,7 +16,6 @@ import (
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/core/workflows"
-	"github.com/7ar-chat/harness/features/factory/forge"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
 )
@@ -84,12 +83,16 @@ func (s *server) workURL(kind work.Kind, projectID, id string) string {
 
 // ---- state mapping ----
 
+// readyToMerge is the block reason of a task whose pull request is green and approved and waits for a human to merge
+// it (features/factory/forge.ReadyReason; product does not import the features, a test keeps the two equal).
+const readyToMerge = "ready to merge: awaiting a human"
+
 // taskNeed maps a blocked task's reason onto what it waits for.
 func taskNeed(t factory.Task) *work.Need {
 	r := t.BlockedReason
 	low := strings.ToLower(r)
 	switch {
-	case r == forge.ReadyReason:
+	case r == readyToMerge:
 		return &work.Need{Kind: work.NeedMerge, Reason: r}
 	case strings.Contains(low, "budget exhausted"):
 		return &work.Need{Kind: work.NeedBudget, Reason: r}
@@ -1207,7 +1210,7 @@ func (w *workService) merge(ctx context.Context, actor work.Actor, e *workEntry,
 	if fg == nil || f.Loop == nil {
 		return fmt.Errorf("%w: this server has no code host to merge with", work.ErrInvalid)
 	}
-	if t.BlockedReason != forge.ReadyReason || t.PR.Number == 0 || t.Repo == "" {
+	if t.BlockedReason != readyToMerge || t.PR.Number == 0 || t.Repo == "" {
 		return fmt.Errorf("%w: the pull request is not ready to merge", work.ErrInvalid)
 	}
 	method := f.Loop.MergeMethod

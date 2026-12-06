@@ -5,6 +5,7 @@ import { mockFetch, reply, type Call } from "@/test/fetch";
 import { me, overview, project, shellRoutes, thread as summary } from "@/test/fixtures";
 import { memoryList, memoryStats } from "@/test/memory";
 import { renderApp } from "@/test/render";
+import { related } from "@/test/work";
 
 const T = "2026-01-01T00:00:00Z";
 const msg = (id: string, role: Message["role"], content: string, extra: Partial<Message> = {}): Message => ({ id, role, content, createdAt: T, ...extra });
@@ -119,6 +120,29 @@ describe("SessionPage", () => {
     await waitFor(() => expect(f.find("POST", "/api/threads/t1/runs")).toHaveLength(1));
     expect(f.find("POST", "/api/threads/t1/runs")[0]?.body).toEqual({ message: "run the tests", model: "gpt-test", interactive: true, mode: "build" });
     expect(await page().findByText("All green.")).toBeTruthy();
+  });
+
+  it("checks the first message of a project session: related work is shown, Create anyway sends it", async () => {
+    const p = project("p1", { name: "payments", role: "owner" });
+    const f = mockFetch({
+      ...routes(full({ projectId: "p1" })),
+      ...shellRoutes(overview({ projects: [{ ...p, threads: [summary("t1", { projectId: "p1" })] }] }), me({ projects: [p] })),
+      "GET /api/projects/p1/members": [],
+      "GET /api/projects/p1/board": { columns: [] },
+      "POST /api/work/check": related,
+      "POST /api/threads/t1/runs": { id: "r1", threadId: "t1", status: "running" },
+      "GET /api/runs/r1/events": (_c: Call) => reply(200, 'id: 1\ndata: {"type":"RUN_FINISHED","runId":"r1"}\n\n', { headers: { "Content-Type": "text/event-stream" } }),
+    });
+    await renderApp("/t/t1");
+    const box = await page().findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Add dark mode" } });
+    fireEvent.click(page().getByRole("button", { name: /Send/ }));
+    const rel = within(await screen.findByRole("dialog", { name: "Related work found" }));
+    expect(f.find("POST", "/api/work/check")[0]?.body).toEqual({ projectId: "p1", kind: "session", title: "", body: "Add dark mode" });
+    expect(f.find("POST", "/api/threads/t1/runs")).toHaveLength(0);
+    fireEvent.click(rel.getByRole("button", { name: "Create anyway" }));
+    await waitFor(() => expect(f.find("POST", "/api/threads/t1/runs")).toHaveLength(1));
+    expect((f.find("POST", "/api/threads/t1/runs")[0]?.body as { message: string }).message).toBe("Add dark mode");
   });
 
   it("sums up the outcome: status, files changed with +/-, the last command's exit code, the PR, and the run's duration", async () => {

@@ -26,6 +26,9 @@ import (
 // ---- state mapping ----
 
 func TestWorkTaskStateMapping(t *testing.T) {
+	if readyToMerge != forge.ReadyReason {
+		t.Fatalf("readyToMerge drifted from forge.ReadyReason %q", forge.ReadyReason)
+	}
 	waiting := &store.Thread{PendingApproval: &store.Approval{ID: "a1", ToolName: "bash", ToolInputPreview: "rm -rf build"}}
 	asking := &store.Thread{PendingQuestion: &store.PendingQuestion{InterruptID: "q1", Question: "Which branch?"}}
 	cases := []struct {
@@ -522,4 +525,35 @@ func (e *workEnv) server() *server {
 		e.t.Fatal("the hooks are not bound")
 	}
 	return s
+}
+
+func TestWorkCreateASessionAndSteerIt(t *testing.T) {
+	e := newWorkEnv(t, nil, nil)
+	d := fmt.Sprintf(`{"projectId":%q,"kind":"session","title":"Explore the caching layer","body":"Map where we cache and why."}`, e.project)
+	it := e.json("POST", "/api/work", "bob", d, 201)
+	id := it["id"].(string)
+	if it["kind"] != "session" || it["owner"] != "bob" || it["url"] != "/t/"+id {
+		t.Fatalf("created: %v", it)
+	}
+	// The first message reached the agent; once it is idle, a member adds to it (a new message as alice).
+	deadline := time.Now().Add(10 * time.Second)
+	for e.json("GET", "/api/work/session/"+id, "alice", "", 200)["state"] != "idle" {
+		if time.Now().After(deadline) {
+			t.Fatal("the session never went idle")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	e.json("POST", "/api/work/session/"+id+"/act", "alice", `{"kind":"steer","text":"Also look at the CDN."}`, 200)
+	e.json("POST", "/api/work/session/"+id+"/act", "alice", `{"kind":"approve"}`, 400) // nothing waits for an approval
+	deadline = time.Now().Add(10 * time.Second)
+	for {
+		d := e.json("GET", "/api/work/session/"+id, "carol", "", 200)
+		if strings.Contains(fmt.Sprint(d["recent"]), "Also look at the CDN.") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the message was not delivered: %v", d["recent"])
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }

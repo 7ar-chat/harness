@@ -92,13 +92,12 @@ var checkStop = func() map[string]bool {
 	return m
 }()
 
-// checkGeneric are the words of almost every piece of work: they count for little.
+// checkGeneric are the words of almost every piece of work (stemmed like the text): they count for little.
 var checkGeneric = func() map[string]bool {
 	m := map[string]bool{}
-	for _, w := range strings.Fields(`fix add bug issue updat implement support make chang improv error featur task new remov use set get
-		creat handl allow need want work refactor clean test write run check ensur investigat look into investig requirement please
-		page app code file`) {
-		m[w] = true
+	for _, w := range strings.Fields(`fix add bug issue update implement support make change improve error feature task new remove use set get
+		create handle allow need want work refactor clean test write run check ensure investigate look please requirement page app code file`) {
+		m[checkStem(w)] = true
 	}
 	return m
 }()

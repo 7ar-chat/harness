@@ -9,7 +9,7 @@ import { useState } from "react";
 import { isUnsupported } from "@/api/client";
 import {
   TASK_STATE_LABEL, isTerminalState, useCancelTask, useCreateTask, useCreateTrigger, useDeleteTrigger, useFactoryReport, useFactoryStatus, useLearning, useResumeTask, useTask, useTasks, useTriggers,
-  type FactoryState, type FactoryTask, type FactoryTaskEvent, type LearningCluster, type LearningExperiment, type TaskDetail, type TriggerInput,
+  type FactoryState, type FactoryTask, type FactoryTaskEvent, type LearningCluster, type LearningExperiment, type TaskDetail, type TaskInput, type TriggerInput,
 } from "@/api/factory";
 import { useRoles } from "@/api/roles";
 import type { Role } from "@/api/types";
@@ -28,6 +28,8 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AddFromRecipe, ShareRecipeDialog } from "@/lib/lazyPages";
+import { useRelatedWork } from "@/components/app/RelatedWork";
+import { taskWorkState, WORK_STATE_LABEL } from "@/api/work";
 import type { ShareSource } from "./Recipes";
 import { formatUsd } from "@/lib/money";
 
@@ -49,8 +51,13 @@ const STATE_TONE: Record<FactoryState, string> = {
   cancelled: "bg-muted text-muted-foreground",
 };
 
+/** A task's state in the words every list uses (the work layer's normalised state); the factory's own state is the tooltip. */
 export function TaskStateBadge({ state }: { state: FactoryState }) {
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ${STATE_TONE[state]}`}>{TASK_STATE_LABEL[state]}</span>;
+  return (
+    <span title={TASK_STATE_LABEL[state]} className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ${STATE_TONE[state]}`}>
+      {WORK_STATE_LABEL[taskWorkState(state)]}
+    </span>
+  );
 }
 
 const FILTERS: { id: string; label: string; match: (s: FactoryState) => boolean }[] = [
@@ -299,6 +306,7 @@ const POLICY_HINT: Record<string, string> = {
 
 function CreateTaskDialog({ projectId, owner, open, onOpenChange, existing }: { projectId: string; owner: boolean; open: boolean; onOpenChange: (o: boolean) => void; existing: FactoryTask[] }) {
   const create = useCreateTask(projectId);
+  const related = useRelatedWork(create.isPending);
   // The project's own roles are offered too; one that names an external executor says so (the task then runs on that CLI).
   const projectRoles = (useRoles(projectId).data ?? []).filter((r) => r.enabled && !ROLES.includes(r.name));
   const [f, setF] = useState({ title: "", spec: "", role: "coder", model: "", policy: "default", maxUsd: "", maxAttempts: "", autoMerge: false });
@@ -312,8 +320,7 @@ function CreateTaskDialog({ projectId, owner, open, onOpenChange, existing }: { 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const maxUsd = num(f.maxUsd);
-    create.mutate(
-      {
+    const body: TaskInput = {
         title: f.title.trim(),
         spec: f.spec.trim(),
         role: f.role === "coder" ? undefined : f.role,
@@ -323,17 +330,25 @@ function CreateTaskDialog({ projectId, owner, open, onOpenChange, existing }: { 
         maxAttempts: num(f.maxAttempts),
         autoMerge: owner && f.autoMerge ? true : undefined,
         dependsOn: deps.length ? deps : undefined,
-      },
-      {
-        onSuccess: () => {
-          setF({ title: "", spec: "", role: "coder", model: "", policy: "default", maxUsd: "", maxAttempts: "", autoMerge: false });
-          setDeps([]);
-          onOpenChange(false);
+    };
+    // Related work found (409): the dialog lists it; "Create anyway" sends the same task with the check's token.
+    const go = (acknowledged?: string) =>
+      create.mutate(
+        { ...body, acknowledged },
+        {
+          onSuccess: () => {
+            setF({ title: "", spec: "", role: "coder", model: "", policy: "default", maxUsd: "", maxAttempts: "", autoMerge: false });
+            setDeps([]);
+            onOpenChange(false);
+          },
+          onError: (err) => void related.catch(err, go, body.spec),
         },
-      },
-    );
+      );
+    go();
   };
   return (
+    <>
+    {related.dialog}
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <form onSubmit={submit} className="space-y-3">
@@ -465,6 +480,7 @@ function CreateTaskDialog({ projectId, owner, open, onOpenChange, existing }: { 
         </form>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 
@@ -517,6 +533,7 @@ function TaskList({ projectId, role }: { projectId: string; role: Role }) {
               <button type="button" onClick={() => setOpenId(t.id)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-accent">
                 <TaskStateBadge state={t.state} />
                 <span className="min-w-0 flex-1 truncate text-sm">{t.title}</span>
+                {t.owner ? <span className="hidden text-xs text-muted-foreground sm:inline" title="Who started it">{t.owner}</span> : null}
                 {t.pr?.number ? <span className="text-xs text-muted-foreground">PR #{t.pr.number}</span> : null}
                 <span className="hidden text-xs text-muted-foreground sm:inline">{spendLine(t)}</span>
                 <span className="text-xs text-muted-foreground">{ago(t.updatedAt)}</span>

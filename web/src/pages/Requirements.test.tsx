@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { mockFetch, reply } from "@/test/fetch";
+import { mockFetch, reply, type Call } from "@/test/fetch";
+import { conflict } from "@/test/work";
 import { me, overview, project, shellRoutes } from "@/test/fixtures";
 import { renderApp } from "@/test/render";
 
@@ -86,6 +87,36 @@ describe("Requirements tab", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
     await waitFor(() => expect(m.find("POST", "/api/projects/p1/requirements")).toHaveLength(1));
     expect(m.find("POST", "/api/projects/p1/requirements")[0]?.body).toEqual({ title: "Export CSV", body: "As a user", priority: 3, labels: ["api", "export"], status: "backlog" });
+  });
+
+  it("a new requirement that duplicates work shows what was found; Create anyway sends the token", async () => {
+    const m = mockFetch(routes("member", [], {
+      "POST /api/projects/p1/requirements": (c: Call) => ((c.body as { acknowledged?: string }).acknowledged ? req("n", { title: "Dark mode" }) : conflict()),
+    }));
+    await renderApp("/p/p1?tab=requirements");
+    fireEvent.click(await page().findByRole("button", { name: /New requirement/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Title"), { target: { value: "Dark mode" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    const rel = within(await screen.findByRole("dialog", { name: "Related work found" }));
+    expect(rel.getByText("Already running")).toBeTruthy();
+    fireEvent.click(rel.getByRole("button", { name: "Create anyway" }));
+    await waitFor(() => expect(m.find("POST", "/api/projects/p1/requirements")).toHaveLength(2));
+    expect((m.find("POST", "/api/projects/p1/requirements")[1]?.body as { acknowledged?: string }).acknowledged).toBe("tok-1");
+  });
+
+  it("dispatching a requirement that someone already works on asks first", async () => {
+    const detail = { requirement: items[0], tasks: [], threads: [] };
+    const m = mockFetch(routes("member", items, {
+      "GET /api/projects/p1/requirements/a": detail,
+      "POST /api/projects/p1/requirements/a/dispatch": (c: Call) => ((c.body as { acknowledged?: string }).acknowledged ? { ...items[0], status: "in_progress" } : conflict()),
+    }));
+    await renderApp("/p/p1?tab=requirements&req=a");
+    fireEvent.click(await page().findByRole("button", { name: "Hand to an agent" }));
+    const rel = within(await screen.findByRole("dialog", { name: "Related work found" }));
+    fireEvent.click(rel.getByRole("button", { name: "Create anyway" }));
+    await waitFor(() => expect(m.find("POST", "/api/projects/p1/requirements/a/dispatch")).toHaveLength(2));
+    expect(m.find("POST", "/api/projects/p1/requirements/a/dispatch")[1]?.body).toEqual({ acknowledged: "tok-1" });
   });
 
   it("imports the open issues of the connected repository, with a label", async () => {
