@@ -277,7 +277,7 @@ function NewSessionButton({ project }: { project?: { id: string; name: string; r
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label="New session" title="New session" className={iconBtnCls}>
+        <button type="button" aria-label={`New session in ${project.name} or personal`} title="New session" className={iconBtnCls}>
           <Plus className="size-3.5" />
         </button>
       </DropdownMenuTrigger>

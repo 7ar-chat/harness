@@ -173,7 +173,7 @@ describe("app shell", () => {
     const o = overview({ projects: [{ ...project("pr", { name: "ro", role: "viewer" }), threads: [] }, { ...project("pw", { name: "rw", role: "member" }), threads: [] }] });
     mockFetch(shellRoutes(o));
     const a = await renderApp("/p/pw");
-    const add = await screen.findByRole("button", { name: "New session" });
+    const add = await screen.findByRole("button", { name: "New session in rw or personal" });
     fireEvent.keyDown(add, { key: "Enter" });
     const menu = within(await screen.findByRole("menu"));
     expect(menu.getByRole("menuitem", { name: "New session in rw" })).toBeTruthy();
@@ -184,7 +184,7 @@ describe("app shell", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /^Switch project/ }).textContent).toContain("ro"));
     // a viewer's "+" only starts a personal session
     expect(screen.getByRole("button", { name: "New personal session" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "New session" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^New session in / })).toBeNull();
   });
 
   it("opens each place it is sent to as a tab, focuses a known one, and closes tabs", async () => {

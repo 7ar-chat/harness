@@ -191,7 +191,8 @@ function EditRow({ toolName, argsText, result, isError }: ToolRowProps) {
         ) : argsText && argsText !== "{}" ? (
           <Pre>{clip(argsText, 2000)}</Pre>
         ) : null}
-        {isError && res ? <Pre className="text-destructive">{clip(res)}</Pre> : null}
+        {/* what the tool answered (bytes written, a warning, the error): the diff alone does not say whether or how it landed */}
+        {res ? <Pre className={isError ? "text-destructive" : "text-muted-foreground"}>{clip(res)}</Pre> : null}
       </CollapsibleContent>
     </Collapsible>
   );
