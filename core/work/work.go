@@ -96,6 +96,8 @@ type Item struct {
 	ParentID string `json:"parentId,omitempty"`
 	// Summary is one line on where it stands: the last report, the blocked reason, the error.
 	Summary string `json:"summary,omitempty"`
+	// Progress is where a task is in its attempts, for a person deciding whether to stop it: "attempt 2 of 3".
+	Progress string `json:"progress,omitempty"`
 	// URL is the item's page in the web app (absolute when the server knows its public address).
 	URL       string    `json:"url"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -141,6 +143,10 @@ type Draft struct {
 	Body      string `json:"body"` // the spec: what to do, in the words the agent will read
 	Role      string `json:"role,omitempty"`
 	ParentID  string `json:"parentId,omitempty"` // a requirement
+	// Policy is a task's autonomy policy: "supervised" (every command, write and network call asks a person, who
+	// approves it in the web app or from a chat the project allows) or "sandboxed" (free inside the sandbox). Empty is
+	// the server's default (sandboxed, in which nothing inside the workspace asks).
+	Policy string `json:"policy,omitempty"`
 	// Acknowledged carries the CheckResult.Token the person saw: creating goes ahead despite the related work it listed.
 	Acknowledged string `json:"acknowledged,omitempty"`
 }

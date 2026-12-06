@@ -153,6 +153,9 @@ func draftProps() map[string]*jsonschema.Schema {
 		"body":       nonEmpty("The spec: what to do, self-contained, in the words the agent will read. The agent does not see this conversation.", 20000),
 		"role":       str("Optional agent role of the project to run it with.", 100),
 		"parent_id":  str("Optional requirement id this work belongs to.", 200),
+		"policy": enum("Tasks only. sandboxed (default): the agent runs unattended and runs commands inside its sandbox WITHOUT asking anyone. "+
+			"supervised: every command, file write and network call of the task waits for a person's approval (it shows up as work that needs the person). "+
+			"Use supervised only when the person asks to approve what the agent does.", "sandboxed", "supervised"),
 	}
 }
 
@@ -205,7 +208,8 @@ func definitions() []*Tool {
 				"in progress, work already done and decisions against it. When that check blocks, NOTHING is created: the result lists the " +
 				"related work and an acknowledgement token. Then you MUST show the related work to the person and ask whether to go ahead; " +
 				"only after the person explicitly confirms, call create_work again with the same fields and acknowledged set to that token. " +
-				"Never acknowledge on your own.",
+				"Never acknowledge on your own. A task is unattended: by default (policy sandboxed) its agent runs commands inside its sandbox " +
+				"without asking anyone; set policy supervised when the person wants to approve what it does.",
 			Input: func() *jsonschema.Schema {
 				p := draftProps()
 				p["acknowledged"] = str("The token from a blocked create_work, only after the person confirmed they want this despite the related work.", 1000)
@@ -567,6 +571,7 @@ type draftArgs struct {
 	Body         string    `json:"body"`
 	Role         string    `json:"role"`
 	ParentID     string    `json:"parent_id"`
+	Policy       string    `json:"policy"`
 	Acknowledged string    `json:"acknowledged"`
 }
 
@@ -576,7 +581,7 @@ func (in draftArgs) draft() work.Draft {
 		k = work.KindTask
 	}
 	return work.Draft{ProjectID: in.ProjectID, Kind: k, Title: strings.TrimSpace(in.Title), Body: in.Body, Role: in.Role,
-		ParentID: in.ParentID, Acknowledged: in.Acknowledged}
+		ParentID: in.ParentID, Policy: in.Policy, Acknowledged: in.Acknowledged}
 }
 
 func checkWork(ctx context.Context, d Deps, a work.Actor, args json.RawMessage) (Result, error) {
@@ -678,6 +683,15 @@ func actOnWork(ctx context.Context, d Deps, a work.Actor, args json.RawMessage) 
 		if link == "" {
 			if det, gerr := d.Work.Get(ctx, a, ref); gerr == nil {
 				link = det.URL
+				if link == "" && d.Projects != nil && det.ProjectID != "" {
+					if ps, perr := d.Projects.ListProjects(ctx, a.Login); perr == nil {
+						for _, pr := range ps {
+							if pr.ID == det.ProjectID {
+								link = pr.URL
+							}
+						}
+					}
+				}
 			}
 		}
 		why := strings.TrimSuffix(strings.TrimPrefix(err.Error(), work.ErrWebOnly.Error()), work.ErrWebOnly.Error())

@@ -499,3 +499,81 @@ func TestWatcherSettingsRoutesTakeTheDigest(t *testing.T) {
 		t.Fatalf("settings = %+v", s)
 	}
 }
+
+// What the watcher does about a task that waits for an approval, with a fake clock: it is announced once, as soon as the
+// next batch goes out (there is no delay on top of the user's digest: immediate means at once, at most every Cooldown),
+// it is not repeated while the need is the same, a reminder comes only after Remind (24 h), and an item that was
+// answered is not announced.
+func TestWatcherAnnouncesAnApprovalOnceAndRemindsOnlyAfterTheReminderInterval(t *testing.T) {
+	// Arrange
+	r, fw, c := watchRig(t)
+	r.watch("alice")
+	approval := func() []work.Item {
+		return []work.Item{task("t1", r.project, "Echo a greeting", "alice", work.StateNeedsYou,
+			&work.Need{Kind: work.NeedApproval, Reason: "waits for an approval", Tool: "execute_command", Input: "echo hi"}, c.now())}
+	}
+	fw.set("alice", approval()...)
+
+	// Act: one scan queues it; the very next flush sends it, with no extra delay
+	r.sv.scanWork(r.ctx)
+	if got := r.pending("alice"); len(got) != 1 {
+		t.Fatalf("queued = %q", got)
+	}
+	r.sv.flushUser(r.ctx, "alice")
+	r.waitIdle(supervisorThread(r.rig, "alice"), "alice")
+	if got := r.pending("alice"); len(got) != 0 {
+		t.Fatalf("not sent at the first flush: %q", got)
+	}
+
+	// Assert: a scan every minute for just under a day queues nothing and sends nothing
+	for range 23 * 60 {
+		c.add(time.Minute)
+		r.sv.scanWork(r.ctx)
+		if got := r.pending("alice"); len(got) != 0 {
+			t.Fatalf("announced again after %s: %q", c.now().Sub(time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)), got)
+		}
+		r.sv.flushUser(r.ctx, "alice")
+	}
+	// the reminder, once, a day after the announcement
+	c.add(61 * time.Minute)
+	r.sv.scanWork(r.ctx)
+	got := r.pending("alice")
+	if len(got) != 1 || !strings.HasPrefix(got[0], "Reminder: ") {
+		t.Fatalf("reminder = %q", got)
+	}
+	r.sv.flushUser(r.ctx, "alice")
+	for range 30 {
+		c.add(time.Minute)
+		r.sv.scanWork(r.ctx)
+		if got := r.pending("alice"); len(got) != 0 {
+			t.Fatalf("reminded twice: %q", got)
+		}
+		r.sv.flushUser(r.ctx, "alice")
+	}
+}
+
+func TestWatcherDoesNotAnnounceAnItemAnsweredBeforeTheBatchWentOut(t *testing.T) {
+	// Arrange: a first batch has just gone out, so the next waits for the cooldown
+	r, fw, c := watchRig(t)
+	r.watch("alice")
+	need := &work.Need{Kind: work.NeedApproval, Reason: "waits for an approval", Tool: "execute_command", Input: "echo hi"}
+	fw.set("alice", task("t1", r.project, "First", "alice", work.StateNeedsYou, need, c.now()))
+	r.sv.scanWork(r.ctx)
+	r.sv.flushUser(r.ctx, "alice")
+	c.add(time.Minute)
+	fw.set("alice", task("t2", r.project, "Second", "alice", work.StateNeedsYou, need, c.now()))
+	r.sv.scanWork(r.ctx)
+	if got := r.pending("alice"); len(got) != 1 {
+		t.Fatalf("queued = %q", got)
+	}
+
+	// Act: the person answers it in the web before the cooldown ends
+	fw.set("alice")
+	c.add(30 * time.Second)
+	r.sv.scanWork(r.ctx)
+
+	// Assert: there is nothing left to send
+	if got := r.pending("alice"); len(got) != 0 {
+		t.Fatalf("an answered item is still queued: %q", got)
+	}
+}

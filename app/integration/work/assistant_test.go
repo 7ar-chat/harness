@@ -256,12 +256,13 @@ func TestAssistantCreatesWorkOnlyThroughTheCheck(t *testing.T) {
 	if res := e.lastTool(th, "alice"); !strings.HasPrefix(res, "Created session ") {
 		t.Fatalf("acknowledged: %s", res)
 	}
-	// Clear work is created without a second confirmation.
+	// Clear work is started on the person's button (not a typed "yes"), and only after it.
 	e.on("start certs", tool("create_work", map[string]any{"project_id": e.project, "kind": "session", "title": "Rotate the TLS certificates of the gateway", "body": "They expire in May."}))
 	e.ask("alice", "start certs")
-	if e.pending(th, "alice") != nil {
-		t.Fatal("clear work asked for a confirmation")
+	if e.pending(th, "alice") == nil {
+		t.Fatal("clear work was started without the person's confirmation")
 	}
+	e.resume(th, "alice", "approve", false)
 	if res := e.lastTool(th, "alice"); !strings.HasPrefix(res, "Created session ") {
 		t.Fatalf("clear create: %s", res)
 	}
