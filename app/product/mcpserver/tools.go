@@ -309,17 +309,39 @@ func listWork(ctx context.Context, d Deps, a work.Actor, args json.RawMessage) (
 	}
 	var b strings.Builder
 	n := 0
+	counts := map[work.State]int{}
 	for _, it := range items {
+		counts[it.State]++
 		if it.State == work.StateNeedsYou {
 			n++
 		}
 	}
-	fmt.Fprintf(&b, "%d item(s), %d waiting for a person:\n", len(items), n)
+	fmt.Fprintf(&b, "%d item(s), %d waiting for a person (%s):\n", len(items), n, stateCounts(counts))
 	for _, it := range items {
 		b.WriteString(line(it, true))
 		b.WriteByte('\n')
 	}
 	return Result{Text: strings.TrimRight(b.String(), "\n")}, nil
+}
+
+// stateCounts is "2 running, 1 queued, 3 idle": how many items are in each state, the busiest first, so a reader (the
+// assistant) never has to count the lines, nor call an idle session running.
+func stateCounts(c map[work.State]int) string {
+	states := make([]work.State, 0, len(c))
+	for st := range c {
+		states = append(states, st)
+	}
+	sort.Slice(states, func(i, j int) bool {
+		if c[states[i]] != c[states[j]] {
+			return c[states[i]] > c[states[j]]
+		}
+		return states[i] < states[j]
+	})
+	parts := make([]string, 0, len(states))
+	for _, st := range states {
+		parts = append(parts, fmt.Sprintf("%d %s", c[st], st))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // needsYouFirst moves the items waiting for a person to the front, keeping the service's order otherwise.

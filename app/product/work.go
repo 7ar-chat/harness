@@ -151,10 +151,10 @@ func sessionState(th *store.Thread) (work.State, *work.Need) {
 		return work.StateNeedsYou, &work.Need{Kind: work.NeedBlocked, Reason: "the last run failed"}
 	case store.StatusQueued:
 		return work.StateQueued, nil
-	case "idle":
-		return work.StateIdle, nil
-	default:
+	case store.StatusRunning:
 		return work.StateRunning, nil
+	default:
+		return work.StateIdle, nil // anything else is not a live run: never "running"
 	}
 }
 
