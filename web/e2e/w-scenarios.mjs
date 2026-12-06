@@ -440,8 +440,11 @@ export async function runW(h) {
       await visible(pg.getByText("Listed your work."), "the answer");
       await a11y(pg, "w8 assistant work cards");
 
-      // a clear task is started without asking
+      // a clear task is started after one confirmation in the chat (nothing exists before it)
       await send(`assistant start work pid=${P.id} title=Reticulate`);
+      await visible(pg.getByRole("button", { name: "Confirm" }).last(), "Confirm to start the work");
+      eq((await tasks()).length, 0, "nothing is created before the confirmation");
+      await pg.getByRole("button", { name: "Confirm" }).last().click();
       await poll(async () => (await tasks()).length === 1, "the task is created", 60_000);
       await visible(pg.getByText("Started the work."), "the assistant says it started");
       await poll(async () => ["done", "blocked", "failed", "review"].includes((await tasks())[0].state), "that task ends", 60_000);
