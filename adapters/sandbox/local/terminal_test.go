@@ -57,7 +57,15 @@ func open(t *testing.T, sb sandbox.Sandbox, req sandbox.TerminalRequest) (sandbo
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = term.Close() })
+	t.Cleanup(func() {
+		_ = term.Close()
+		// The shell may still write into its state directory (history) as it exits: let it finish before the
+		// temporary directory is removed.
+		select {
+		case <-term.Done():
+		case <-time.After(5 * time.Second):
+		}
+	})
 	sc := &screen{}
 	go sc.pump(term)
 	return term, sc
