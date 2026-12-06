@@ -93,11 +93,11 @@ function Preview({ threadId, node, onClose }: { threadId: string; node: TreeNode
 export function ChangesList({ changes, onOpen, onPreview }: { changes: Changes; onOpen?: (path: string) => void; onPreview?: (path: string) => void }) {
   return (
     <section aria-label="Changes" className="p-2">
-      <h3 className="flex items-center gap-2 px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <h2 className="flex items-center gap-2 px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         Changes
         <span className="font-normal normal-case tracking-normal">{plural(changes.files.length, "file")}</span>
         <DiffStat added={changes.added} removed={changes.removed} className="ml-auto font-normal normal-case tracking-normal" />
-      </h3>
+      </h2>
       <ul className="space-y-px">
         {changes.files.map((f) => (
           <li key={f.path} className="flex min-w-0 items-center gap-0.5">
@@ -109,9 +109,10 @@ export function ChangesList({ changes, onOpen, onPreview }: { changes: Changes; 
             >
               <FileDiff className="size-3.5 shrink-0 text-muted-foreground" />
               <PathLabel path={f.path} />
-              {f.edits > 1 ? <span className="shrink-0 text-[11px] text-muted-foreground">{plural(f.edits, "edit")}</span> : null}
-              <DiffStat added={f.added} removed={f.removed} className="ml-auto pl-2 text-[11px]" />
             </button>
+            {/* beside the button, not in it: the button's name is its path, and the numbers are not part of that name */}
+            {f.edits > 1 ? <span className="shrink-0 text-[11px] text-muted-foreground">{plural(f.edits, "edit")}</span> : null}
+            <DiffStat added={f.added} removed={f.removed} className="pl-2 pr-1 text-[11px]" />
             {onPreview ? (
               <button
                 type="button"

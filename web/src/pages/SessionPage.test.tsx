@@ -172,8 +172,11 @@ describe("SessionPage", () => {
     const strip = within(await page().findByRole("group", { name: "Session outcome" }));
     expect(strip.getByText("Failed")).toBeTruthy();
     const files = strip.getByRole("button", { name: /2 files changed/ });
-    expect(files.textContent).toContain("+5");
-    expect(files.textContent).toContain("−1");
+    expect(files).toBeTruthy();
+    // the numbers sit beside the button (its name is what it does), in the same segment
+    const seg = files.parentElement!;
+    expect(seg.textContent).toContain("+5");
+    expect(seg.textContent).toContain("−1");
     expect((await strip.findByRole("link", { name: "PR #42" })).getAttribute("href")).toBe("https://github.com/o/r/pull/42");
     expect(strip.getByText("exit 1")).toBeTruthy();
     expect(strip.getByText("3m 12s")).toBeTruthy();

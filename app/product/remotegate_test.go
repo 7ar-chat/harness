@@ -282,3 +282,15 @@ func TestRemoteApprovalsSettingIsOwnersOnly(t *testing.T) {
 		t.Fatalf("gate under none = %v", err)
 	}
 }
+
+// The settings form always sends the Slack channel (empty when unused): on a server without Slack, saving the other
+// settings must not fail because of it, while setting a channel still says Slack is not configured.
+func TestProjectSettingsSaveWithoutSlackWhenTheChannelIsUnchanged(t *testing.T) {
+	r := newRig(t, rigOpts{team: true})
+	id := r.json("POST", "/api/projects", "alice", `{"name":"p"}`, 201)["id"].(string)
+	got := r.json("PATCH", "/api/projects/"+id, "alice", `{"name":"p","slackChannel":"","remoteApprovals":"none"}`, 200)
+	if got["remoteApprovals"] != "none" {
+		t.Fatalf("remoteApprovals = %v, want none", got["remoteApprovals"])
+	}
+	r.json("PATCH", "/api/projects/"+id, "alice", `{"slackChannel":"#ops"}`, 501)
+}

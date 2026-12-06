@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startFakeLlm } from "./fakellm.mjs";
 import { runP } from "./p-scenarios.mjs";
+import { runW } from "./w-scenarios.mjs";
 import { runShots } from "./shots.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -1975,6 +1976,7 @@ async function main() {
     eq((await api(`/projects/${pid}/digest`)).digests.length, 1, "one digest after Send anyway");
     expectStatus(since, 409);
   });
+  await runW({ problems, expectStatus, step, browser, base, post, api, visible, gone, poll, eq, watch, onboarded, T, fake });
   await runP({ step, browser, base, post, api, visible, gone, poll, eq, watch, onboarded, T, proj, tmp, fake });
 
   // Opt-in: E2E_SHOTS=<dir> saves a screenshot of every screen (shots.mjs); nothing is asserted.

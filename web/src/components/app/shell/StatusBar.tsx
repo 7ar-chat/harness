@@ -47,13 +47,14 @@ export function StatusBar() {
         <CircleHelp className="size-3.5" />
         <span className="hidden sm:inline">Help</span>
       </Btn>
-      <Btn pressed={panel} onClick={() => setPanel((v) => !v)} aria-label={needsCount ? `Panel ${needsCount} waiting for you` : "Panel"} title="Toggle panel (Ctrl/Cmd+J)" className="md:ml-0">
+      <Btn pressed={panel} onClick={() => setPanel((v) => !v)} title="Toggle panel (Ctrl/Cmd+J)" className="md:ml-0">
         <PanelBottom className="size-3.5" />
-        <span className="hidden sm:inline">Panel</span>
+        <span className="max-sm:sr-only">Panel</span>
         {needsCount ? (
-          <span className="rounded-full bg-statusbar-foreground px-1.5 text-[10px] font-semibold text-statusbar" aria-label={`${needsCount} waiting for you`}>
-            {needsCount}
-          </span>
+          <>
+            <span className="rounded-full bg-statusbar-foreground px-1.5 text-[10px] font-semibold text-statusbar">{needsCount}</span>
+            <span className="sr-only">waiting for you</span>
+          </>
         ) : null}
       </Btn>
     </footer>
