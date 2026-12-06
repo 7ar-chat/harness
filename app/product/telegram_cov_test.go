@@ -894,9 +894,25 @@ func TestTelegramApprovalButtons(t *testing.T) {
 	kb := m["reply_markup"].(map[string]any)["inline_keyboard"].([]any)[0].([]any)
 	approve, deny := kb[0].(map[string]any)["callback_data"].(string), kb[1].(map[string]any)["callback_data"].(string)
 
-	// A message while the decision is pending is not sent on to the assistant.
+	// A message while the decision is pending is not sent on to the assistant: the request is put again, with fresh
+	// buttons (the first ones may be far up the chat, or stale).
 	e.tg.say(111, "hurry up")
-	e.tg.waitSent(t, 111, "waiting for your decision")
+	prompts := func() (n int) {
+		e.tg.mu.Lock()
+		defer e.tg.mu.Unlock()
+		for _, m := range e.tg.sent {
+			if strings.Contains(m["text"].(string), "Tell bob's session “Target”") {
+				n++
+			}
+		}
+		return n
+	}
+	for i := 0; i < 500 && prompts() < 2; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if prompts() < 2 {
+		t.Fatalf("the pending request was not put again")
+	}
 	// Another linked account cannot decide for alice.
 	e.tg.press(222, deny)
 	e.tg.waitAnswer(t, "Not allowed")

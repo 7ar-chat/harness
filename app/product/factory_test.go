@@ -779,9 +779,9 @@ func TestFactoryEscalationReachesTheOwnersLinkedTelegramChat(t *testing.T) {
 	// Act
 	e.block(id, "ready to merge: awaiting a human")
 
-	// Assert: the owner's chat gets the title, the reason and a link to the project.
+	// Assert: the owner's chat gets the title, the reason and a link to the task.
 	msg := tg.waitSent(t, 222, "Ship it")["text"].(string)
-	for _, want := range []string{"ready to merge: awaiting a human", "https://harness.test/#/projects/" + e.project} {
+	for _, want := range []string{"ready to merge: awaiting a human", "https://harness.test/#/p/" + e.project + "?tab=tasks&task=" + id} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message %q lacks %q", msg, want)
 		}

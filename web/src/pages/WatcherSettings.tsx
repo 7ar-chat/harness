@@ -1,6 +1,7 @@
 // The assistant's watcher settings (beside the assistant's chat): whether it watches your work, when a session counts as
 // stuck, when its batches are sent (as things happen, hourly, or once a day at your hour, in your time zone), quiet hours,
 // and the chats they reach (your linked Telegram and Slack).
+import { useEffect, useRef, useState } from "react";
 import { useConnectors, useSaveSupervisorSettings, useSupervisorSettings } from "@/api/queries";
 import { localZone } from "@/api/insights";
 import type { SupervisorSettings } from "@/api/types";
@@ -51,11 +52,30 @@ function LinkedChats() {
 }
 
 export function SupervisorSettingsBar() {
-  const s = useSupervisorSettings().data;
+  const server = useSupervisorSettings().data;
   const save = useSaveSupervisorSettings();
-  if (!s) return null;
+  // Edits not yet reflected by the server copy: every save carries all of them, so two quick changes (say the quiet-hours
+  // "from" and "until") never overwrite each other with a stale copy. The draft goes once the server shows it, or when a
+  // save fails.
+  const [draft, setDraft] = useState<Partial<SupervisorSettings>>({});
+  const latest = useRef<Partial<SupervisorSettings>>({});
+  const drop = () => {
+    latest.current = {};
+    setDraft({});
+  };
+  useEffect(() => {
+    if (!server || !Object.keys(latest.current).length) return;
+    const shown = Object.entries(latest.current).every(([k, v]) => server[k as keyof SupervisorSettings] === v);
+    if (shown) drop();
+  }, [server]);
+  if (!server) return null;
+  const s: SupervisorSettings = { ...server, ...draft };
   const tz = s.timezone || localZone();
-  const put = (patch: Partial<SupervisorSettings>) => save.mutate({ ...s, timezone: tz, ...patch });
+  const put = (patch: Partial<SupervisorSettings>) => {
+    latest.current = { ...latest.current, ...patch };
+    setDraft(latest.current);
+    save.mutateAsync({ ...server, timezone: tz, ...latest.current }).catch(drop);
+  };
   const digest = s.digest || "immediate";
   const quiet = s.quietFrom !== s.quietTo;
   return (

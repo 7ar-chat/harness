@@ -438,7 +438,7 @@ func TestTheDefaultsStillReachTheOwnersTelegramWhenAProjectSetNoRules(t *testing
 	id := e.newTask("Ship it")
 	e.block(id, "needs a human")
 	msg := tg.waitSent(t, 222, "Ship it")["text"].(string)
-	if !strings.Contains(msg, "needs a human") || !strings.Contains(msg, "https://harness.test/#/projects/"+e.project) {
+	if !strings.Contains(msg, "needs a human") || !strings.Contains(msg, "https://harness.test/#/p/"+e.project+"?tab=tasks&task="+id) {
 		t.Fatalf("message = %q", msg)
 	}
 	// And the person can switch it off for themselves.

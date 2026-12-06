@@ -468,6 +468,12 @@ func (b *telegramBridge) toAssistant(ctx context.Context, login, text string) (s
 	var run *client.Run
 	switch {
 	case th.PendingApproval != nil:
+		// The buttons of the earlier prompt may be stale or far up the chat: ask again, with fresh ones.
+		if cn, cerr := b.s.team.GetConnector(ctx, login, store.ConnectorTelegram); cerr == nil {
+			aid, _ := th.PendingApproval["id"].(string)
+			b.sendApproval(ctx, login, aid, cn.Account, th)
+			return "", nil
+		}
 		return "I am waiting for your decision on a request; use its buttons.", nil
 	case th.PendingQuestion != nil:
 		run, err = cl.Resume(ctx, id, client.ResumeRequest{InterruptID: th.PendingQuestion.InterruptID, Reason: "ask_user", Text: text, Interactive: true})
@@ -532,6 +538,8 @@ func (b *telegramBridge) handleCallback(ctx context.Context, u tgUpdate) {
 	th, err := cl.GetThread(ctx, act.thread)
 	if err != nil || th.PendingApproval == nil || th.PendingApproval["id"] != act.interrupt {
 		answer("Already handled.")
+		// Resolved elsewhere (the web app, another chat): take the dead buttons away.
+		_ = b.t.call(ctx, "editMessageReplyMarkup", map[string]any{"chat_id": cb.Message.Chat.ID, "message_id": cb.Message.MessageID, "reply_markup": map[string]any{"inline_keyboard": [][]any{}}}, nil)
 		return
 	}
 	decision := client.DecisionDeny
@@ -614,18 +622,10 @@ func (b *telegramBridge) assistantResult(ctx context.Context, ev FeedEvent, cn s
 	switch {
 	case th.PendingApproval != nil:
 		id, _ := th.PendingApproval["id"].(string)
-		tool, _ := th.PendingApproval["toolName"].(string)
-		preview, _ := th.PendingApproval["toolInputPreview"].(string)
 		if b.markTold(id) {
 			return
 		}
-		yes := b.addAction(tgAction{login: login, thread: ev.ThreadID, interrupt: id, approve: true})
-		no := b.addAction(tgAction{login: login, thread: ev.ThreadID, interrupt: id})
-		yesLabel, noLabel := "Approve", "Deny"
-		if _, ok := b.s.confirmText(ctx, login, tool, preview); ok {
-			yesLabel, noLabel = "Confirm", "Cancel"
-		}
-		_ = b.send(ctx, cn.Account, b.s.approvalText(ctx, login, tool, preview), [][]map[string]string{{{"text": yesLabel, "callback_data": "ap:" + yes}, {"text": noLabel, "callback_data": "ap:" + no}}})
+		b.sendApproval(ctx, login, id, cn.Account, th)
 	case th.PendingQuestion != nil:
 		_ = b.send(ctx, cn.Account, th.PendingQuestion.Question, nil)
 	case quiet:
@@ -643,6 +643,19 @@ func (b *telegramBridge) assistantResult(ctx context.Context, ev FeedEvent, cn s
 			_ = b.send(ctx, cn.Account, "That run failed.", nil)
 		}
 	}
+}
+
+// sendApproval puts the thread's pending approval to the chat, with buttons that decide it.
+func (b *telegramBridge) sendApproval(ctx context.Context, login, id, chat string, th *client.Thread) {
+	tool, _ := th.PendingApproval["toolName"].(string)
+	preview, _ := th.PendingApproval["toolInputPreview"].(string)
+	yes := b.addAction(tgAction{login: login, thread: th.ID, interrupt: id, approve: true})
+	no := b.addAction(tgAction{login: login, thread: th.ID, interrupt: id})
+	yesLabel, noLabel := "Approve", "Deny"
+	if _, ok := b.s.confirmText(ctx, login, tool, preview); ok {
+		yesLabel, noLabel = "Confirm", "Cancel"
+	}
+	_ = b.send(ctx, chat, b.s.approvalText(ctx, login, tool, preview), [][]map[string]string{{{"text": yesLabel, "callback_data": "ap:" + yes}, {"text": noLabel, "callback_data": "ap:" + no}}})
 }
 
 // markTold reports whether an approval was already announced (and remembers it otherwise).

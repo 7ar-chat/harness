@@ -572,6 +572,11 @@ func (b *slackBridge) toAssistant(ctx context.Context, login, text string, dest 
 	var run *client.Run
 	switch {
 	case th.PendingApproval != nil:
+		// The buttons of the earlier prompt may be stale or far up the chat: ask again, with fresh ones.
+		if cn, cerr := b.s.team.GetConnector(ctx, login, connectorSlack); cerr == nil {
+			b.sendApproval(ctx, *cn, th, dest)
+			return "", nil
+		}
 		return "I am waiting for your decision on a request; use its buttons in our direct messages.", nil
 	case th.PendingQuestion != nil:
 		run, err = cl.Resume(ctx, id, client.ResumeRequest{InterruptID: th.PendingQuestion.InterruptID, Reason: "ask_user", Text: text, Interactive: true})
@@ -821,6 +826,32 @@ func (b *slackBridge) onFinished(ctx context.Context, ev FeedEvent) {
 	b.announce(ctx, ev, what)
 }
 
+// sendApproval puts the thread's pending approval to the user with buttons that decide it.
+func (b *slackBridge) sendApproval(ctx context.Context, cn store.Connector, th *client.Thread, dest slackDest) {
+	login := cn.Login
+	id, _ := th.PendingApproval["id"].(string)
+	tool, _ := th.PendingApproval["toolName"].(string)
+	preview, _ := th.PendingApproval["toolInputPreview"].(string)
+	yes := b.addAction(slackAction{login: login, thread: th.ID, interrupt: id, approve: true})
+	no := b.addAction(slackAction{login: login, thread: th.ID, interrupt: id})
+	text := fmt.Sprintf("I want to run %s:\n```%s```", tool, clip(strings.ReplaceAll(preview, "```", "'''"), 1500))
+	yesLabel, noLabel := "Approve", "Deny"
+	if t, ok := b.s.confirmText(ctx, login, tool, preview); ok {
+		text, yesLabel, noLabel = t, "Confirm", "Cancel"
+	}
+	blocks := []any{
+		map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": clip(text, 2900)}},
+		map[string]any{"type": "actions", "elements": []any{
+			map[string]any{"type": "button", "action_id": "approve", "style": "primary", "text": map[string]any{"type": "plain_text", "text": yesLabel}, "value": "ap:" + yes},
+			map[string]any{"type": "button", "action_id": "deny", "style": "danger", "text": map[string]any{"type": "plain_text", "text": noLabel}, "value": "ap:" + no},
+		}},
+	}
+	if dest.threadTS != "" { // a mention in a channel: the request itself goes to the direct messages
+		_ = b.send(ctx, dest, "I need your approval for this; I sent it to you in a direct message.", nil)
+	}
+	_ = b.send(ctx, slackDest{channel: cn.Account}, text, blocks)
+}
+
 // assistantResult relays how an assistant run ended: its approval (with buttons, in a direct message), its question,
 // or its answer (not when quiet: the watcher's batch was already sent).
 func (b *slackBridge) assistantResult(ctx context.Context, ev FeedEvent, cn store.Connector, dest slackDest, quiet bool) {
@@ -832,29 +863,10 @@ func (b *slackBridge) assistantResult(ctx context.Context, ev FeedEvent, cn stor
 	switch {
 	case th.PendingApproval != nil:
 		id, _ := th.PendingApproval["id"].(string)
-		tool, _ := th.PendingApproval["toolName"].(string)
-		preview, _ := th.PendingApproval["toolInputPreview"].(string)
 		if b.markTold(id) {
 			return
 		}
-		yes := b.addAction(slackAction{login: login, thread: ev.ThreadID, interrupt: id, approve: true})
-		no := b.addAction(slackAction{login: login, thread: ev.ThreadID, interrupt: id})
-		text := fmt.Sprintf("I want to run %s:\n```%s```", tool, clip(strings.ReplaceAll(preview, "```", "'''"), 1500))
-		yesLabel, noLabel := "Approve", "Deny"
-		if t, ok := b.s.confirmText(ctx, login, tool, preview); ok {
-			text, yesLabel, noLabel = t, "Confirm", "Cancel"
-		}
-		blocks := []any{
-			map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": clip(text, 2900)}},
-			map[string]any{"type": "actions", "elements": []any{
-				map[string]any{"type": "button", "action_id": "approve", "style": "primary", "text": map[string]any{"type": "plain_text", "text": yesLabel}, "value": "ap:" + yes},
-				map[string]any{"type": "button", "action_id": "deny", "style": "danger", "text": map[string]any{"type": "plain_text", "text": noLabel}, "value": "ap:" + no},
-			}},
-		}
-		if dest.threadTS != "" { // a mention in a channel: the request itself goes to the direct messages
-			_ = b.send(ctx, dest, "I need your approval for this; I sent it to you in a direct message.", nil)
-		}
-		_ = b.send(ctx, slackDest{channel: cn.Account}, text, blocks)
+		b.sendApproval(ctx, cn, th, dest)
 	case th.PendingQuestion != nil:
 		text, blocks := b.questionMessage(slackAction{login: login, thread: ev.ThreadID}, th.PendingQuestion, "", "Or just reply to me with your own answer.")
 		_ = b.send(ctx, dest, text, blocks)

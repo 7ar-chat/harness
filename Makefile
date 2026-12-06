@@ -17,9 +17,11 @@ test:
 	go test ./...
 	$(MAKE) test-modules   # includes app/ (the product, the commands), run alone
 
-# Every module on its own, workspace off: proves it builds with only the modules it declares.
+# Every module on its own, workspace off: proves it builds with only the modules it declares (sibling modules of this
+# repository are replaced by the checkout, see scripts/test-modules.sh; the published tags are checked by `verify` in
+# scripts/release-modules.sh at release time).
 test-modules:
-	for m in $(MODULES); do (cd $$m && GOWORK=off go vet ./... && GOWORK=off go test ./...) || exit 1; done
+	scripts/test-modules.sh $(MODULES)
 
 # What .github/workflows/ci.yml runs; pgstore tests run when HARNESS_TEST_DATABASE_URL points at a Postgres.
 ci: vet test

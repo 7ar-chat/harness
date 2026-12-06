@@ -61,6 +61,17 @@ describe("SupervisorSettingsBar", () => {
     await waitFor(() => expect(puts().at(-1)).toEqual({ ...base, digest: "daily", digestHour: 18 }));
   });
 
+  it("keeps both quiet hours when they are changed back to back, before the first save comes back", async () => {
+    const { puts } = setup({ quietFrom: 22, quietTo: 7 });
+    const from = (await screen.findByLabelText("Quiet from")) as HTMLSelectElement;
+    const until = screen.getByLabelText("Quiet until") as HTMLSelectElement;
+    fireEvent.change(from, { target: { value: "23" } });
+    fireEvent.change(until, { target: { value: "6" } });
+    await waitFor(() => expect(puts().at(-1)).toMatchObject({ quietFrom: 23, quietTo: 6 }));
+    await waitFor(() => expect((screen.getByLabelText("Quiet from") as HTMLSelectElement).value).toBe("23"));
+    expect((screen.getByLabelText("Quiet until") as HTMLSelectElement).value).toBe("6");
+  });
+
   it("fills in the browser's time zone when none is stored", async () => {
     const { puts } = setup({ timezone: "" });
     fireEvent.change(await screen.findByLabelText("Digest"), { target: { value: "hourly" } });

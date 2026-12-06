@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -93,7 +94,16 @@ func (s *server) needsReview(w http.ResponseWriter, r *http.Request, c Caller) {
 			}
 		}
 		if s.factory() != nil {
-			doc.Tasks = append(doc.Tasks, s.inboxTasks(r.Context(), p)...)
+			ts := s.inboxTasks(r.Context(), p)
+			doc.Tasks = append(doc.Tasks, ts...)
+			// A blocked task waiting for an approval is one need, listed as the task: not again as its session.
+			covered := map[string]bool{}
+			for _, t := range ts {
+				if t.Kind == "blocked" && t.Task.ThreadID != "" {
+					covered[t.Task.ThreadID] = true
+				}
+			}
+			doc.Threads = slices.DeleteFunc(doc.Threads, func(t inboxThread) bool { return t.ProjectID == p.ID && covered[t.Thread.ID] })
 		}
 		if s.opt.Workflows != nil {
 			doc.Gates = append(doc.Gates, s.inboxGates(r.Context(), p, c.Actor)...)

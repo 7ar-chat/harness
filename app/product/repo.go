@@ -167,7 +167,7 @@ const changeRequestGuidance = `# Pull requests
 
 Decide from what the user asked:
 - A question, an explanation, a review, an investigation or a plan: answer it. Do not edit files, commit or open a pull request.
-- A request to change something (a fix, a feature, a refactor, a rename, "make X do Y"): make the change on your branch, run the checks the repository has, commit, then call open_pr with a one-line title and a short description of what changed and how you verified it. Do this without being asked to open the pull request.
+- A request to change something (a fix, a feature, a refactor, a rename, "make X do Y"): make the change on your branch, run the checks the repository has, commit, then call open_pr with a one-line title and a short description of what changed and how you verified it. Do this without being asked to open the pull request. When the work turns out to need no change to the repository (nothing to commit), do not create an empty commit: say so and finish.
 - Unsure whether the user wants a change or an answer: ask one short question before touching anything.
 After open_pr, CI and a reviewer judge it; their findings come back to you in this conversation. Fix them on the same branch and call open_pr again.`
 

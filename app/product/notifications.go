@@ -17,6 +17,7 @@ import (
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/notify"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/core/workflows"
 )
 
@@ -339,6 +340,9 @@ func (s *server) feedNotify(ev FeedEvent) {
 		if ev.Status == "waiting_input" {
 			kind, title = notify.QuestionWaiting, "An agent has a question for you"
 		}
+		if s.sup != nil && s.sup.isSupervisorThread(context.Background(), ev.ThreadID) {
+			break // the assistant's own confirmations come to the chat they were asked in, with their buttons
+		}
 		login := ev.owner
 		if login == "" {
 			login = ev.Actor
@@ -411,8 +415,8 @@ func (s *server) taskNotify(t factory.Task, to factory.State) {
 func (s *server) escalate(ctx context.Context, t factory.Task, reason string) {
 	e := notify.Event{Key: "task:" + t.ID + ":blocked:" + reason, Kind: notify.TaskBlocked, ProjectID: t.ProjectID, Title: "Task needs you: " + t.Title,
 		Body: reason, Login: t.Owner, Data: map[string]any{"taskId": t.ID}}
-	if base := s.configuredBase(); base != "" && t.ProjectID != "" {
-		e.URL = base + "/#/projects/" + t.ProjectID
+	if t.ProjectID != "" {
+		e.URL = s.workURL(work.KindTask, t.ProjectID, t.ID) // the task itself, not the project's front page
 	}
 	if s.sk != nil && s.team != nil && t.ProjectID != "" {
 		if p, err := s.team.GetProject(ctx, t.ProjectID); err == nil && p.SlackChannel != "" {
