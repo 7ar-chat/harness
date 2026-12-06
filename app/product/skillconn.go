@@ -26,8 +26,6 @@ import (
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/approvals"
 	"github.com/7ar-chat/harness/engine/tools"
-	mcptools "github.com/7ar-chat/harness/features/mcp"
-	"github.com/7ar-chat/harness/features/skills"
 )
 
 // Skill connections: a skill that needs an account (a Dokploy server, a Cloudflare zone...) declares what it needs
@@ -337,7 +335,7 @@ func NewSkillAPI(team store.TeamStore, caps capabilities.Store, secretKey []byte
 	// The guarded transport refuses loopback, private and metadata addresses, also for what a name resolves to.
 	// No redirect is followed: the credentials are headers, and a redirect could carry them to another host.
 	a.client = &http.Client{
-		Transport:     mcptools.SafeTransport(),
+		Transport:     harness.SafeTransport(),
 		Timeout:       skillCallTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
@@ -360,7 +358,7 @@ func (a *SkillAPI) Feature() harness.Feature {
 
 // load reads the declarations of the trusted skills of reg. A skill whose declaration is wrong is logged and left
 // out; a project's skill (the repository's own text) is never read.
-func (a *SkillAPI) load(reg *skills.Registry) {
+func (a *SkillAPI) load(reg *harness.SkillRegistry) {
 	ctx := context.Background()
 	for _, sk := range reg.List(ctx) {
 		if sk.Untrusted() || !capabilities.ValidName(skillInstallPrefix+sk.Name) {
@@ -370,7 +368,7 @@ func (a *SkillAPI) load(reg *skills.Registry) {
 		if err != nil {
 			continue
 		}
-		i := slices.IndexFunc(pkg.Files, func(f skills.File) bool { return f.Path == "SKILL.md" })
+		i := slices.IndexFunc(pkg.Files, func(f harness.SkillFile) bool { return f.Path == "SKILL.md" })
 		if i < 0 {
 			continue
 		}

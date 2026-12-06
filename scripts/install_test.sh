@@ -36,7 +36,7 @@ export HARNESS_ADMIN_LOGIN=ann HARNESS_ADMIN_PASSWORD=correct-horse LLM_API_KEY=
 cd "$T/repo"
 ./start.sh </dev/null | tee "$T/out1.txt"
 test -f .env && test -f quickstart/dex.yaml
-[ "$(stat -f %Lp .env 2>/dev/null || stat -c %a .env)" = 600 ] || { echo "env mode"; exit 1; }
+[ "$(stat -c %a .env 2>/dev/null || stat -f %Lp .env)" = 600 ] || { echo "env mode"; exit 1; }
 grep -q '^HARNESS_ADMINS=ann$' .env
 grep -q '^COMPOSE_PROFILES=s3$' .env
 grep -q '^LLM_API_KEY=sk-test-123456$' .env
