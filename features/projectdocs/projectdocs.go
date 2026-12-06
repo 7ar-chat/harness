@@ -25,6 +25,7 @@ package projectdocs
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 
@@ -98,6 +99,9 @@ func (d *Docs) Section(ctx context.Context, in agent.Input) string {
 		// step finds it here and the instructions join the prompt from then on.
 		sb, err := mgr.Get(ctx, in.Run.ThreadID)
 		if err != nil {
+			if errors.Is(err, sandbox.ErrNoSandbox) {
+				agent.ReportPending(ctx) // the first tool call creates it: the run renders this section again
+			}
 			return ""
 		}
 		st.text, st.untrusted = d.render(ctx, sb, st)

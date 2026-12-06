@@ -136,6 +136,10 @@ type harnessState struct {
 	// prompt is the run's system prompt without the summary; systemBase its text.
 	prompt     prompts.Prompt
 	systemBase string
+	// promptPending: a section reported ReportPending, so the prompt is rendered again before the next call;
+	// toolInfos are the tool definitions the reserved window counts.
+	promptPending bool
+	toolInfos     []*ai.ToolInfo
 	// tail is the run's rendered Tail sections ("" when none).
 	tail     string
 	summary  string

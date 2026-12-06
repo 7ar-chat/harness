@@ -208,6 +208,7 @@ func (a *Agent) Run(ctx context.Context, in Input, w eventlog.Writer) (Result, e
 	st.in.Sandbox = hasExec // a plan run keeps the sandbox prompt: it still reads the workspace
 	st.buildPrompt(ctx, now())
 	st.h.window = a.window(in.Run.Model)
+	st.h.toolInfos = infos
 	st.h.reserved = compaction.EstimateText(st.h.systemBase) + compaction.EstimateTools(infos)
 	if in.Run.Kind == store.KindCompact {
 		return st.compactRun(ctx, base)

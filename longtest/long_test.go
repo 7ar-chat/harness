@@ -112,6 +112,7 @@ func checkLongSession(t *testing.T, o *longtest.Outcome, window, minCompactions 
 	}
 	stubOf := map[string]string{}
 	var kept, total float64
+	introduced := false
 	for i := 1; i < len(o.Calls); i++ {
 		prev, next := o.Calls[i-1].Messages, o.Calls[i].Messages
 		if isCompaction[i] {
@@ -128,6 +129,15 @@ func checkLongSession(t *testing.T, o *longtest.Outcome, window, minCompactions 
 		if isCompaction[i] {
 			continue
 		}
+		// The one allowed rewrite of the system prompt: the project instructions join it when the first tool call has
+		// created the sandbox (the run renders its sections again, once).
+		if len(prev) > 0 && len(next) > 0 && prev[0].Role == ai.RoleSystem && !strings.Contains(prev[0].Content, longtest.AgentsMarker) && strings.Contains(next[0].Content, longtest.AgentsMarker) {
+			if introduced {
+				t.Errorf("step %d: the project instructions joined the system prompt a second time", i+1)
+			}
+			introduced = true
+			prev, next = prev[1:], next[1:]
+		}
 		first, masked, err := longtest.AppendOnlyExceptMasks(prev, next)
 		if err != nil {
 			t.Errorf("step %d: %v", i+1, err)
@@ -140,6 +150,21 @@ func checkLongSession(t *testing.T, o *longtest.Outcome, window, minCompactions 
 		}
 	}
 	t.Logf("shared prefix between consecutive steps: %.1f%% of the previous request on average", 100*kept/total)
+
+	// The project instructions are in the system prompt from the step after the sandbox exists, and stay there.
+	firstWith := -1
+	for i, c := range o.Calls {
+		has := len(c.Messages) > 0 && c.Messages[0].Role == ai.RoleSystem && strings.Contains(c.Messages[0].Content, longtest.AgentsMarker)
+		if has && firstWith < 0 {
+			firstWith = i
+		}
+		if firstWith >= 0 && !has {
+			t.Errorf("step %d: the project instructions left the system prompt", i+1)
+		}
+	}
+	if firstWith < 1 || firstWith > 3 {
+		t.Errorf("the project instructions first joined the system prompt at step %d, want 2 to 4 (right after the first tool call)", firstWith+1)
+	}
 
 	// Steering: each steer is delivered exactly once.
 	got := steerTexts(o)
