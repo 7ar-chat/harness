@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"sort"
 	"strings"
@@ -1058,7 +1059,7 @@ func (w *workService) act(ctx context.Context, actor work.Actor, e *workEntry, a
 		}
 		run, err := cl.Resume(ctx, th.ID, req)
 		if err != nil {
-			return err
+			return threadErr(err)
 		}
 		tc := Caller{Login: owner, Actor: actor.Login, ProjectID: e.item.ProjectID}
 		s.AfterRun(tc, run, "work."+string(a.Kind), detail)
@@ -1077,7 +1078,7 @@ func (w *workService) act(ctx context.Context, actor work.Actor, e *workEntry, a
 		cl := s.threadClient(owner, actor)
 		if th.ActiveRun != nil {
 			if err := cl.Steer(ctx, th.ActiveRun.ID, text); err != nil {
-				return err
+				return threadErr(err)
 			}
 			audit("steer")
 			return nil
@@ -1090,7 +1091,7 @@ func (w *workService) act(ctx context.Context, actor work.Actor, e *workEntry, a
 		}
 		run, err := cl.Send(ctx, th.ID, text, client.SendOptions{})
 		if err != nil {
-			return err
+			return threadErr(err)
 		}
 		s.AfterRun(Caller{Login: owner, Actor: actor.Login, ProjectID: e.item.ProjectID}, run, "work.steer", detail)
 		return nil
@@ -1175,7 +1176,7 @@ func (w *workService) act(ctx context.Context, actor work.Actor, e *workEntry, a
 				return fmt.Errorf("%w: nothing is running", work.ErrInvalid)
 			}
 			if err := s.threadClient(e.meta.Owner, actor).Cancel(ctx, e.thread.ActiveRun.ID); err != nil {
-				return err
+				return threadErr(err)
 			}
 		case e.task != nil:
 			if err := s.factory().Tasks.Cancel(ctx, e.task.ID); err != nil {
@@ -1270,6 +1271,24 @@ func humanFeedback(text string) string {
 		return "A human unblocked this task. Continue."
 	}
 	return "A human says: " + text
+}
+
+// threadErr maps what the session client answers onto the work errors: a decision, a steer or a cancel that lost the
+// race against another one (a conflict, a run that already ended) is a refusal the caller can read, not an internal error.
+func threadErr(err error) error {
+	var ce *client.Error
+	if !errors.As(err, &ce) {
+		return err
+	}
+	switch ce.Status {
+	case http.StatusConflict:
+		return fmt.Errorf("%w: the session moved on meanwhile (someone else already acted on it)", work.ErrInvalid)
+	case http.StatusNotFound:
+		return work.ErrNotFound
+	case http.StatusBadRequest, http.StatusPaymentRequired, http.StatusTooManyRequests:
+		return fmt.Errorf("%w: %s", work.ErrInvalid, ce.Message)
+	}
+	return err
 }
 
 func taskErr(err error) error {

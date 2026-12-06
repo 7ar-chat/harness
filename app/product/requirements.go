@@ -180,9 +180,11 @@ func (s *server) createRequirement(w http.ResponseWriter, r *http.Request, c Cal
 	if b.Status != nil {
 		req.Status = requirements.Status(*b.Status)
 	}
-	if !s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindRequirement, Title: req.Title, Body: req.Body}, b.Acknowledged, checkOpts{}) {
+	release, ok := s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindRequirement, Title: req.Title, Body: req.Body}, b.Acknowledged, checkOpts{})
+	if !ok {
 		return
 	}
+	defer release()
 	created, _, err := s.opt.Requirements.Create(r.Context(), req)
 	if err != nil {
 		requirementError(w, err)
@@ -457,9 +459,13 @@ func (s *server) dispatchRequirementRoute(w http.ResponseWriter, r *http.Request
 		return
 	}
 	// The requirement itself and what already worked on it are not "someone else on it".
-	if !req.Status.Closed() && !s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: req.Title, Body: req.Body},
-		b.Acknowledged, checkOpts{exclude: excludeRequirement(req)}) {
-		return
+	if !req.Status.Closed() {
+		release, ok := s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: req.Title, Body: req.Body},
+			b.Acknowledged, checkOpts{exclude: excludeRequirement(req)})
+		if !ok {
+			return
+		}
+		defer release()
 	}
 	up, err := s.dispatch(r.Context(), c, p, req, policy, budget)
 	var de *dispatchError

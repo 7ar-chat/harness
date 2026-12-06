@@ -680,9 +680,11 @@ func (s *server) investigateIssue(w http.ResponseWriter, r *http.Request, c Call
 	// The issue's own requirement is not "someone on it"; the sessions and tasks already linked to it are.
 	own := origin.Key()
 	ownReq := func(e *workEntry) bool { return e.req != nil && e.req.Source.Key() == own }
-	if !s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: b.Title, Body: body}, b.Acknowledged, checkOpts{exclude: ownReq}) {
+	release, ok := s.guardCreate(r.Context(), w, c.Actor, work.Draft{ProjectID: p.ID, Kind: work.KindTask, Title: b.Title, Body: body}, b.Acknowledged, checkOpts{exclude: ownReq})
+	if !ok {
 		return
 	}
+	defer release()
 	req, created, err := s.opt.Requirements.Create(r.Context(), requirements.Requirement{
 		ProjectID: p.ID, Title: b.Title, Body: body, Labels: b.Labels, Author: c.Actor, Source: origin,
 	})
