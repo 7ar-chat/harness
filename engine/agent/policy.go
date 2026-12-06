@@ -64,8 +64,9 @@ func (p *runPolicy) BeginStep(ctx context.Context, s *aiagent.Step) error {
 
 // Request builds the model input; on the last step, or when forced, it keeps the tool definitions (the history has
 // tool messages) but forbids new calls.
-func (p *runPolicy) Request(_ context.Context, s *aiagent.Step) ([]*ai.Message, []ai.Option) {
+func (p *runPolicy) Request(ctx context.Context, s *aiagent.Step) ([]*ai.Message, []ai.Option) {
 	st := p.st
+	st.refreshPrompt(ctx)
 	msgs := st.requestMessages()
 	opts := st.callOptions()
 	if s.Last || p.forced {

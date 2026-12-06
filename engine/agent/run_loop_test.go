@@ -377,3 +377,36 @@ func TestRunOnlyTheFirstAskUserOfAStepInterruptsTheRun(t *testing.T) {
 		t.Fatal("the run went on after asking the user")
 	}
 }
+
+func TestASectionThatIsPendingIsRenderedAgainOnceItHasSomethingToSay(t *testing.T) {
+	// Arrange: a section like the project instructions: it needs what the first tool call creates (the sandbox).
+	r := newRunRig(t, llmtest.Turn{Chunks: []*ai.Message{llmtest.ToolCall(0, "c1", "mk", `{}`)}}, textTurn("ok"))
+	var ready bool
+	var asked int
+	r.a.Harness.Sections = []PromptSection{func(ctx context.Context, _ Input) string {
+		asked++
+		if !ready {
+			ReportPending(ctx)
+			return ""
+		}
+		return "LATE-SECTION-TEXT"
+	}}
+	r.withTools(&funcTool{name: "mk", run: func(context.Context, string) (string, error) { ready = true; return "made", nil }})
+
+	// Act
+	if _, err := r.do("go"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert: the first request lacks it, the second has it in the system prompt, and the section is not asked again.
+	calls := r.model.Calls()
+	if len(calls) != 2 {
+		t.Fatalf("%d model calls", len(calls))
+	}
+	if strings.Contains(calls[0].Messages[0].Content, "LATE-SECTION-TEXT") || !strings.Contains(calls[1].Messages[0].Content, "LATE-SECTION-TEXT") {
+		t.Fatalf("system prompts: first %q, second %q", calls[0].Messages[0].Content, calls[1].Messages[0].Content)
+	}
+	if asked != 3 { // run start, before step 1 (pending), before step 2 (ready)
+		t.Fatalf("section rendered %d times", asked)
+	}
+}
