@@ -53,6 +53,9 @@ type Supervisor struct {
 	// Remind is how long the watcher keeps quiet about an item it announced that still waits for the same thing,
 	// before it reminds the user (default 24 hours).
 	Remind time.Duration
+	// FlushEvery is how often the watcher looks for a batch to send (default 15 seconds), and ScanEvery how often it
+	// scans stuck sessions and factory work (default a minute). Tests shorten them.
+	FlushEvery, ScanEvery time.Duration
 	// Work is where the watcher reads factory work (tasks, workflow runs, requirements) from; nil: sessions only.
 	// The server sets it at bind (see watcherWork).
 	Work work.Service

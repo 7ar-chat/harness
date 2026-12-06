@@ -34,18 +34,21 @@ export async function runP(h) {
   };
   const DESK = { width: 1440, height: 900 };
   const PHONE = { width: 390, height: 844 };
-  const configs = [
+  const allConfigs = [
     ["dark", DESK, "desktop dark"],
     ["light", DESK, "desktop light"],
     ["dark", PHONE, "phone dark"],
     ["light", PHONE, "phone light"],
   ];
+  // The axe sweep of p1 takes two minutes for all four: a run covers each theme and each size once (desktop dark, phone
+  // light). E2E_A11Y_ALL=1 runs the full matrix (before a release, or after a theme change).
+  const configs = process.env.E2E_A11Y_ALL ? allConfigs : [allConfigs[0], allConfigs[3]];
   const found = []; // every violation of the run (also the ones of pages that pass), for the counts
   const tally = (label, vs) => {
     for (const v of vs) found.push({ label, id: v.id, nodes: v.nodes.length });
   };
 
-  await step("p1. Accessibility: axe finds no serious or critical violation on any route, project tab or key dialog, in both themes and on a phone", async () => {
+  await step("p1. Accessibility: axe finds no serious or critical violation on any route, project tab or key dialog, in both themes and on a phone (desktop dark and phone light; E2E_A11Y_ALL=1 for every combination)", async () => {
     const pid = proj?.id ?? (await post("/projects", { name: "E2E axe" })).id;
     const failures = [];
     const scan = async (pg, label) => {
@@ -366,7 +369,7 @@ export async function runP(h) {
     if (!dir) return;
     fs.mkdirSync(dir, { recursive: true });
     const pid = proj?.id ?? (await post("/projects", { name: "E2E nav" })).id;
-    for (const [theme, size, name] of configs) {
+    for (const [theme, size, name] of allConfigs) {
       const phone = size.width < 500;
       const c = await mk(theme, size);
       const pg = await c.newPage();

@@ -122,6 +122,7 @@ func newEnvWith(t *testing.T, o envOpts) *env {
 	e.sv = product.NewSupervisor(tm)
 	e.sv.Now = e.clk.now
 	e.sv.Cooldown = time.Second
+	e.sv.FlushEvery, e.sv.ScanEvery = 200*time.Millisecond, 400*time.Millisecond // the real loop, on short timers
 	if o.cooldown > 0 {
 		e.sv.Cooldown = o.cooldown
 	}

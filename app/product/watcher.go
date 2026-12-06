@@ -1,6 +1,7 @@
 package product
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"sort"
@@ -101,9 +102,9 @@ func (sv *Supervisor) remind() time.Duration {
 func (sv *Supervisor) watch(ctx context.Context) {
 	sub, done := sv.s.hub.subscribe(localOnly)
 	defer done()
-	tick := time.NewTicker(15 * time.Second)
+	tick := time.NewTicker(cmp.Or(sv.FlushEvery, 15*time.Second))
 	defer tick.Stop()
-	scan := time.NewTicker(time.Minute)
+	scan := time.NewTicker(cmp.Or(sv.ScanEvery, time.Minute))
 	defer scan.Stop()
 	for {
 		select {
