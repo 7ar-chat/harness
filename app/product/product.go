@@ -120,6 +120,9 @@ type Options struct {
 	// Tokens, with Team, keeps the personal access tokens (core/apitoken) and serves /api/me/tokens; with the work
 	// service it also mounts the MCP endpoint at /mcp, authenticated by those tokens (see mcp.go). Nil: neither.
 	Tokens apitoken.Store
+	// CreationLocker serializes the check-then-create of a project's work across replicas (the in-process lock of each
+	// replica is always taken first). Nil: only the replica's own lock, which is enough with one replica.
+	CreationLocker CreationLocker
 	// workOverride replaces the work service in tests.
 	workOverride work.Service
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/7ar-chat/harness"
@@ -158,6 +159,9 @@ func remoteSafeCall(tool, input string, protected []string) (bool, string) {
 				return false, "this call touches the protected path " + p
 			}
 		}
+		if f := secretFileIn(tool, input); f != "" {
+			return false, "this call reads or touches a file that holds secrets (" + f + "): decide it in the web"
+		}
 		return true, ""
 	case "git_push":
 		return false, "this command pushes to a branch"
@@ -219,4 +223,38 @@ func (g *RemoteGate) RemoteNeed(ctx context.Context, item work.Detail) (bool, st
 		return true, ""
 	}
 	return false, strings.TrimSuffix(err.Error(), ": "+work.ErrWebOnly.Error())
+}
+
+// secretFile matches a file name that holds secrets, as a whole path element or word of a command: environment files
+// (.env, .env.local; not the .example, .sample and .template ones), private keys and certificates, credential files and
+// the directories of a person's keys. It over-matches on purpose: a refusal only sends the decision to the web.
+var secretFile = regexp.MustCompile(`(?i)(?:^|[\s/"'=:;|&(<>` + "`" + `])(` +
+	`\.env(?:\.[\w.-]+)?|[\w.-]+\.(?:pem|key|p12|pfx|jks|keystore|ppk)|id_(?:rsa|dsa|ecdsa|ed25519)[\w.-]*|` +
+	`credentials(?:\.[\w]+)?|secrets?\.(?:ya?ml|json|toml|env|txt)|\.npmrc|\.netrc|\.pgpass|\.git-credentials|\.pypirc|` +
+	`\.aws|\.ssh|\.gnupg|\.docker/config\.json|\.kube/config|kubeconfig` +
+	`)(?:$|[\s/"'=:;|&)<>` + "`" + `])`)
+
+// secretFileIn returns the first secret-holding file name a pending call mentions ("" when none): in the call's
+// arguments for a tool with a JSON input, in the command line for a command.
+func secretFileIn(tool, input string) string {
+	text := toolArgs(tool, input)
+	var obj map[string]any
+	if json.Unmarshal([]byte(text), &obj) == nil {
+		var parts []string
+		for _, v := range obj {
+			if s, ok := v.(string); ok {
+				parts = append(parts, s)
+			}
+		}
+		text = strings.Join(parts, "\n")
+	}
+	for _, m := range secretFile.FindAllStringSubmatch(text, -1) {
+		name := strings.ToLower(m[1])
+		switch name {
+		case ".env.example", ".env.sample", ".env.template", ".env.dist":
+			continue
+		}
+		return m[1]
+	}
+	return ""
 }

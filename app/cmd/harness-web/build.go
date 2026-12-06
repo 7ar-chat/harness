@@ -27,6 +27,7 @@ import (
 	"github.com/7ar-chat/harness/adapters/store/tokenstore"
 	"github.com/7ar-chat/harness/adapters/store/usagestore"
 	"github.com/7ar-chat/harness/adapters/store/workflowstore"
+	"github.com/7ar-chat/harness/adapters/store/worklock"
 	"github.com/7ar-chat/harness/app/factoryenv"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/app/usageenv"
@@ -94,6 +95,8 @@ type built struct {
 	projdata projdata.Store
 	// tokens holds the personal access tokens of the MCP endpoint (team mode).
 	tokens apitoken.Store
+	// creationLocker shares the per-project creation lock between replicas (Postgres only).
+	creationLocker product.CreationLocker
 	// skills serves the connections of skills that need an account (nil without the marketplace).
 	skills *product.SkillAPI
 	// bus shares the live feed between replicas: set in team mode when REDIS_HOST is.
@@ -128,6 +131,7 @@ func buildWith(ctx context.Context, cfg *config.Config, durable, team bool) (*bu
 	var nfs notify.Store
 	var pds projdata.Store
 	var toks apitoken.Store
+	var clock product.CreationLocker
 	_, havePG := os.LookupEnv("POSTGRES_HOST")
 	switch {
 	case team && havePG:
@@ -153,6 +157,7 @@ func buildWith(ctx context.Context, cfg *config.Config, durable, team bool) (*bu
 		nfs = notifystore.NewPG(pool, nil)
 		pds = projdatastore.NewPG(pool)
 		toks = tokenstore.NewPG(pool)
+		clock = worklock.NewPG(pool)
 	case durable || team:
 		st, err := harness.OpenLocalStore(cfg.LocalStateDir)
 		if err != nil {
@@ -242,7 +247,7 @@ func buildWith(ctx context.Context, cfg *config.Config, durable, team bool) (*bu
 			toks = tf
 		}
 	}
-	b := &built{team: ts, closer: closers, notifications: nfs, projdata: pds, tokens: toks}
+	b := &built{team: ts, closer: closers, notifications: nfs, projdata: pds, tokens: toks, creationLocker: clock}
 	if _, ok := os.LookupEnv("REDIS_HOST"); ok && ts != nil {
 		rdb := redisinfra.NewClient(cfg)
 		closers = append(closers, rdb)

@@ -149,6 +149,7 @@ type workEnv struct {
 	hooks   *FactoryHooks
 	project string
 	judged  []string
+	locker  recordingLocker
 	mu      sync.Mutex
 }
 
@@ -160,7 +161,7 @@ func newWorkEnv(t *testing.T, judge WorkJudge, gk work.Gatekeeper) *workEnv {
 	esc := &FactoryEscalator{}
 	fo := harness.FactoryOptions{
 		Store: factorystore.NewMem(nil), PollEvery: time.Hour, Escalator: esc,
-		OnSpawn: e.hooks.OnSpawn, OnTaskState: e.hooks.OnTaskState, BeforeTriggerTask: e.hooks.BeforeTriggerTask, Backoff: func(int) time.Duration { return 0 },
+		OnSpawn: e.hooks.OnSpawn, OnTaskState: e.hooks.OnTaskState, BeforeTriggerTask: e.hooks.BeforeTriggerTask, LockTriggerTask: e.hooks.LockCreations, Backoff: func(int) time.Duration { return 0 },
 	}
 	if judge != nil {
 		inner := judge
@@ -171,7 +172,7 @@ func newWorkEnv(t *testing.T, judge WorkJudge, gk work.Gatekeeper) *workEnv {
 			return inner(ctx, system, prompt)
 		}
 	}
-	prod := Options{Team: e.tm, Requirements: e.reqs, SecretKey: cnKey, Factory: FactoryOptions{Escalator: esc, Hooks: e.hooks}, WorkJudge: judge, WorkGatekeeper: gk}
+	prod := Options{Team: e.tm, Requirements: e.reqs, SecretKey: cnKey, Factory: FactoryOptions{Escalator: esc, Hooks: e.hooks}, WorkJudge: judge, WorkGatekeeper: gk, CreationLocker: &e.locker}
 	model := llmtest.NewFunc(func(c llmtest.Call) llmtest.Turn { return llmtest.Turn{Chunks: llmtest.Text("ok")} })
 	e.rig = newRig(t, rigOpts{team: true, model: model, prod: prod, env: map[string]string{"LLM_DEFAULT_MODEL": "gpt-test"},
 		mod: func(ho *harness.Options) {

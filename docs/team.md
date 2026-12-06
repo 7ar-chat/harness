@@ -312,6 +312,10 @@ project's servers, a personal thread only the user's own. Keys are sealed with t
 
 ## Several replicas
 
+Starting work (web, MCP, the assistant and the triggers) is checked for duplicates under a per-project lock. With
+Postgres the lock is also a Postgres advisory lock (`pg_advisory_lock`), so it holds across replicas; without it the
+lock is the replica's own, which is enough with one replica.
+
 Run `harness-web -team` behind a load balancer as several replicas with Postgres (`POSTGRES_HOST`, shared team
 tables and sessions) and Redis (`REDIS_HOST`, plus the usual `REDIS_PORT`, `REDIS_PASSWORD`, `USE_SENTINEL`…).
 With `REDIS_HOST` set, each replica publishes the feed events it produces on the Redis channel `work:feed` and

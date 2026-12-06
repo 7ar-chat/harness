@@ -55,7 +55,7 @@ DELETE /api/me/tokens/{id}                          → 204, the token stops wor
 - A missing, unknown, revoked or expired token answers 401. So does a token whose account waits for approval or was
   rejected.
 - Each token is rate-limited (2 requests a second, bursts of 30; 429 with `Retry-After` beyond that), and a person has at
-  most 50 active tokens.
+  most 50 active tokens (the count and the creation are one step, so concurrent requests cannot go past it).
 - The server logs each tool call with the login and the token's id, never the token. The last-used time is written at
   most once a minute per token.
 - The endpoint is stateless (no MCP session is kept between requests), so it works behind several replicas.
@@ -105,6 +105,11 @@ Cursor and other clients that speak Streamable HTTP:
   budget change from MCP (`none`: everything goes to the web; `safe`, the default: safe approvals, answers, gates,
   retries and cancels; `all`: everything but "always" approvals and merges, which stay web-only in every setting).
   Refused actions return the item's link so the person finishes in the web app.
+- **Secrets stay in the web.** Under `safe` a chat does not approve a call that reads or touches a file that holds
+  secrets: `.env` and `.env.*` (not `.env.example`), `*.pem`, `*.key`, `id_rsa*` and the other SSH keys, `credentials`,
+  `.aws`, `.ssh`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, kubeconfigs, `secrets.yaml` and the like, in a file
+  argument or anywhere in a command line. The refusal says why and the person decides in the web app. `all` approves
+  them like any other call. The match is deliberately broad: a refusal only moves the decision to the web.
 - **Starting work is checked on the server.** `create_work` refuses to create work that duplicates work in progress, was
   already done or goes against a team decision until the person acknowledges the related work; the token binds the
   draft, so it cannot acknowledge something else.

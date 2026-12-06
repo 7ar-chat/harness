@@ -41,10 +41,16 @@ func (t Token) Active(now time.Time) bool {
 // ErrNotFound is returned for an unknown token (or one of another person).
 var ErrNotFound = errors.New("apitoken: no such token")
 
+// ErrLimit is returned by CreateCapped when the person already holds the most active tokens allowed.
+var ErrLimit = errors.New("apitoken: too many active tokens")
+
 // Store keeps tokens. Implementations: adapters/store/tokenstore (memory, JSON file, Postgres).
 type Store interface {
 	// Create stores t (t.ID and t.Hash set by the caller; the hash is unique).
 	Create(ctx context.Context, t Token) error
+	// CreateCapped is Create that refuses with ErrLimit when t.Login already has max active tokens at now. The count and
+	// the insert are one atomic step: any number of concurrent calls (also from several replicas) leave at most max.
+	CreateCapped(ctx context.Context, t Token, max int, now time.Time) error
 	// List returns login's tokens, newest first, revoked ones included.
 	List(ctx context.Context, login string) ([]Token, error)
 	// ByHash returns the token whose secret hashes to hash, ErrNotFound when none.

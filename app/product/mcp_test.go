@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
@@ -162,5 +164,36 @@ func TestTokensOfPendingAccountsAreRefused(t *testing.T) {
 	}
 	if status, _ := m.mcp("Authorization", "Bearer "+secret); status != 401 {
 		t.Fatalf("pending account: %d", status)
+	}
+}
+
+// Creating tokens at the same moment never gets a person past the cap of active tokens.
+func TestAccessTokenCapHoldsUnderConcurrentCreates(t *testing.T) {
+	m := newMCPRig(t)
+	var wg sync.WaitGroup
+	var created, refused atomic.Int32
+	for i := 0; i < maxTokensPerUser+30; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			resp := m.do("POST", "/api/me/tokens", "alice", `{"name":"ci"}`)
+			_ = resp.Body.Close()
+			switch resp.StatusCode {
+			case 201:
+				created.Add(1)
+			case 409:
+				refused.Add(1)
+			default:
+				t.Errorf("status %d", resp.StatusCode)
+			}
+		}()
+	}
+	wg.Wait()
+	if created.Load() != maxTokensPerUser || refused.Load() != 30 {
+		t.Fatalf("created %d, refused %d", created.Load(), refused.Load())
+	}
+	list, _ := m.tokens.List(context.Background(), "alice")
+	if len(list) != maxTokensPerUser {
+		t.Fatalf("%d stored", len(list))
 	}
 }

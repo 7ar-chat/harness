@@ -176,6 +176,7 @@ func FromEnvWithHosts(getenv func(string) string, cfg *config.Config, st factory
 	o.DeliverToSession = w.Hooks.DeliverToSession
 	o.OnTaskState = w.Hooks.OnTaskState
 	o.BeforeTriggerTask = w.Hooks.BeforeTriggerTask
+	o.LockTriggerTask = w.Hooks.LockCreations
 	o.PollEvery = 5 * time.Second
 	w.Options = o
 	return w, true, nil

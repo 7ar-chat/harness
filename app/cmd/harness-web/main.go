@@ -159,6 +159,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	prod.Roles, prod.Executors = bt.roles, bt.executors
 	prod.GitHosts = bt.githosts
 	prod.Recipes = bt.recipes
+	prod.CreationLocker = bt.creationLocker
 	if bt.tokens != nil {
 		prod.Tokens = bt.tokens
 	}

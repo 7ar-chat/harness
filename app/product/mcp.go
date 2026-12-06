@@ -161,22 +161,7 @@ func (s *server) createToken(w http.ResponseWriter, r *http.Request, c Caller) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "A token expires within a year at most (expiresInDays 1 to 366, or 0 for never).")
 		return
 	}
-	existing, err := s.opt.Tokens.List(r.Context(), c.Actor)
-	if err != nil {
-		fail(w, err)
-		return
-	}
 	now := time.Now().UTC()
-	active := 0
-	for _, t := range existing {
-		if t.Active(now) {
-			active++
-		}
-	}
-	if active >= maxTokensPerUser {
-		writeError(w, http.StatusConflict, "too_many_tokens", "You have 50 active tokens: revoke one first.")
-		return
-	}
 	secret, t, err := apitoken.New()
 	if err != nil {
 		fail(w, err)
@@ -187,7 +172,11 @@ func (s *server) createToken(w http.ResponseWriter, r *http.Request, c Caller) {
 		exp := t.CreatedAt.Add(time.Duration(body.ExpiresInDays) * 24 * time.Hour)
 		t.ExpiresAt = &exp
 	}
-	if err := s.opt.Tokens.Create(r.Context(), t); err != nil {
+	if err := s.opt.Tokens.CreateCapped(r.Context(), t, maxTokensPerUser, now); err != nil {
+		if errors.Is(err, apitoken.ErrLimit) {
+			writeError(w, http.StatusConflict, "too_many_tokens", "You have 50 active tokens: revoke one first.")
+			return
+		}
 		fail(w, err)
 		return
 	}

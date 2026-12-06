@@ -117,6 +117,10 @@ type FactoryOptions struct {
 	// same work is already in progress). A task whose source key already exists is not asked about: creating it
 	// returns the existing one.
 	BeforeTriggerTask func(ctx context.Context, t factory.Task) bool
+	// LockTriggerTask, when set (with BeforeTriggerTask), is taken around BeforeTriggerTask and the creation of a
+	// trigger's task, so the host's check and the creation are one step against the other creations of the project
+	// (people and chats creating the same work at the same time). It returns the function that releases the lock.
+	LockTriggerTask func(ctx context.Context, projectID string) (unlock func(), err error)
 
 	// OnSpawn is told of every thread the factory creates for a task (the task's run and its delegated
 	// sub-agents), before its first run is queued. A team host links the thread to the task's project here
@@ -531,7 +535,7 @@ func FactoryFeature(o FactoryOptions) Feature {
 
 		var trig factory.Controller = svc
 		if o.BeforeTriggerTask != nil {
-			trig = triggerGuard{Controller: svc, store: o.Store, allow: o.BeforeTriggerTask}
+			trig = triggerGuard{Controller: svc, store: o.Store, allow: o.BeforeTriggerTask, lock: o.LockTriggerTask}
 		}
 		f.Webhook = triggers.NewWebhook(triggers.Options{Store: o.Store, Controller: trig, Secret: o.WebhookSecret, OnEvent: onEvent})
 		f.Triggers = triggers.NewScheduler(triggers.Options{Store: o.Store, Controller: trig})
@@ -590,6 +594,7 @@ type triggerGuard struct {
 	factory.Controller
 	store factory.Store
 	allow func(ctx context.Context, t factory.Task) bool
+	lock  func(ctx context.Context, projectID string) (func(), error)
 }
 
 // Create asks the host first, unless the task's source key already has a task (a redelivery: the store returns it).
@@ -599,6 +604,13 @@ func (g triggerGuard) Create(ctx context.Context, t factory.Task) (*factory.Task
 		if have, err := g.store.ListTasks(ctx, factory.Filter{ProjectID: t.ProjectID, SourceKey: t.Source.Key, Limit: 1}); err == nil && len(have) > 0 {
 			return g.Controller.Create(ctx, t)
 		}
+	}
+	if g.lock != nil {
+		unlock, err := g.lock(ctx, t.ProjectID)
+		if err != nil {
+			return nil, false, err
+		}
+		defer unlock()
 	}
 	if !g.allow(ctx, t) {
 		return nil, false, nil

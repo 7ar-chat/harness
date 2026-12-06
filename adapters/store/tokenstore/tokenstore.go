@@ -36,6 +36,26 @@ func NewMem() *Mem { return &Mem{m: map[string]apitoken.Token{}} }
 func (s *Mem) Create(_ context.Context, t apitoken.Token) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.create(t)
+}
+
+// CreateCapped implements apitoken.Store.
+func (s *Mem) CreateCapped(_ context.Context, t apitoken.Token, max int, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	active := 0
+	for _, o := range s.m {
+		if o.Login == t.Login && o.Active(now) {
+			active++
+		}
+	}
+	if active >= max {
+		return apitoken.ErrLimit
+	}
+	return s.create(t)
+}
+
+func (s *Mem) create(t apitoken.Token) error {
 	if t.ID == "" || t.Hash == "" || t.Login == "" {
 		return errors.New("tokenstore: a token needs an id, a hash and a login")
 	}
@@ -210,6 +230,36 @@ func (p *PG) Create(ctx context.Context, t apitoken.Token) error {
 		return errors.New("tokenstore: duplicate token")
 	}
 	return err
+}
+
+// CreateCapped implements apitoken.Store: the person's tokens are counted and the new one inserted in one transaction
+// that holds an advisory lock on the login, so concurrent creations (on any replica) cannot pass the cap together.
+func (p *PG) CreateCapped(ctx context.Context, t apitoken.Token, max int, now time.Time) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('api-tokens:' || $1, 0))`, t.Login); err != nil {
+		return err
+	}
+	var active int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM work_api_tokens WHERE login = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $2)`, t.Login, now).Scan(&active); err != nil {
+		return err
+	}
+	if active >= max {
+		return apitoken.ErrLimit
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO work_api_tokens (`+cols+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		t.ID, t.Login, t.Name, t.Hash, t.Hint, t.CreatedAt, t.LastUsedAt, t.ExpiresAt, t.RevokedAt)
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "23505" {
+		return errors.New("tokenstore: duplicate token")
+	}
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // List implements apitoken.Store.

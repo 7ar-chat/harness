@@ -205,7 +205,14 @@ func (s *server) guardCreate(ctx context.Context, w http.ResponseWriter, actor s
 	return unlock, true
 }
 
-// creationLocks serializes the check-then-create of each project (one slot per project, so a waiter honours its context).
+// CreationLocker is a lock shared by the replicas of the server (see adapters/store/worklock).
+type CreationLocker interface {
+	// Lock waits for the lock of key and returns the function that releases it; a cancelled ctx stops the wait.
+	Lock(ctx context.Context, key string) (unlock func(), err error)
+}
+
+// creationLocks serializes the check-then-create of each project in this process (one slot per project, so a waiter
+// honours its context); Options.CreationLocker extends it to the other replicas.
 var creationLocks sync.Map // project id → chan struct{}
 
 func (s *server) lockCreations(ctx context.Context, projectID string) (func(), error) {
@@ -213,10 +220,18 @@ func (s *server) lockCreations(ctx context.Context, projectID string) (func(), e
 	ch := v.(chan struct{})
 	select {
 	case ch <- struct{}{}:
-		return func() { <-ch }, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+	if s.opt.CreationLocker == nil {
+		return func() { <-ch }, nil
+	}
+	remote, err := s.opt.CreationLocker.Lock(ctx, "work-create:"+projectID)
+	if err != nil {
+		<-ch
+		return nil, err
+	}
+	return func() { remote(); <-ch }, nil
 }
 
 // excludeRequirement leaves a requirement and the work linked to it out of a check (its own dispatch).
@@ -236,6 +251,18 @@ func excludeRequirement(r *requirements.Requirement) func(e *workEntry) bool {
 
 // cronTick matches the source key of a cron trigger's tick, "cron:<trigger name>:<RFC 3339 time>".
 var cronTick = regexp.MustCompile(`^(cron:.*):\d{4}-\d{2}-\d{2}T[^:]*:\d{2}`)
+
+// LockCreations is harness.FactoryOptions.LockTriggerTask: a trigger's check and creation take the project's creation
+// lock, the one the web, MCP and the assistant take (nil before the server is bound: nothing to serialize against).
+func (h *FactoryHooks) LockCreations(ctx context.Context, projectID string) (func(), error) {
+	h.mu.Lock()
+	s := h.s
+	h.mu.Unlock()
+	if s == nil || s.team == nil || projectID == "" {
+		return func() {}, nil
+	}
+	return s.lockCreations(ctx, projectID)
+}
 
 // BeforeTriggerTask is harness.FactoryOptions.BeforeTriggerTask: a trigger's task goes through the same check as any
 // new work, as the trigger's owner. When the check blocks (the work is in progress, was done, or the team decided

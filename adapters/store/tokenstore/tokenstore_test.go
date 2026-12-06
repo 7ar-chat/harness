@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,7 +77,68 @@ func exercise(t *testing.T, s apitoken.Store) string {
 	return secretA
 }
 
-func TestMem(t *testing.T) { exercise(t, tokenstore.NewMem()) }
+func TestMem(t *testing.T) {
+	exercise(t, tokenstore.NewMem())
+	exerciseCap(t, tokenstore.NewMem(), "carol")
+}
+
+func TestFileCap(t *testing.T) {
+	f, err := tokenstore.Open(filepath.Join(t.TempDir(), "tokens.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exerciseCap(t, f, "carol")
+}
+
+// exerciseCap: CreateCapped never lets a person hold more than the cap of active tokens, however many are created at once;
+// revoked and expired tokens do not count, other people's do not either.
+func exerciseCap(t *testing.T, s apitoken.Store, login string) {
+	t.Helper()
+	ctx := context.Background()
+	now := time.Date(2026, 5, 1, 10, 0, 0, 0, time.UTC)
+	const cap, tries = 5, 40
+	mk := func(who string, exp *time.Time) apitoken.Token {
+		_, tok, err := apitoken.New()
+		if err != nil {
+			t.Fatal(err)
+		}
+		tok.Login, tok.Name, tok.CreatedAt, tok.ExpiresAt = who, "t", now, exp
+		return tok
+	}
+	var wg sync.WaitGroup
+	var ok, limited atomic.Int32
+	for i := 0; i < tries; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			switch err := s.CreateCapped(ctx, mk(login, nil), cap, now); {
+			case err == nil:
+				ok.Add(1)
+			case errors.Is(err, apitoken.ErrLimit):
+				limited.Add(1)
+			default:
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if ok.Load() != cap || limited.Load() != tries-cap {
+		t.Fatalf("created %d, refused %d; want %d and %d", ok.Load(), limited.Load(), cap, tries-cap)
+	}
+	list, _ := s.List(ctx, login)
+	if len(list) != cap {
+		t.Fatalf("%d tokens stored, want %d", len(list), cap)
+	}
+	if err := s.CreateCapped(ctx, mk(login, nil), cap, now); !errors.Is(err, apitoken.ErrLimit) {
+		t.Fatalf("over the cap: %v", err)
+	}
+	if err := s.Revoke(ctx, login, list[0].ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateCapped(ctx, mk(login, nil), cap, now); err != nil {
+		t.Fatalf("after a revoke: %v", err)
+	}
+}
 
 func TestFilePersistsOnlyTheHash(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tokens.json")
@@ -162,4 +225,8 @@ func TestPG(t *testing.T) {
 		}
 	}
 	exercise(t, tokenstore.NewPG(pool))
+	if _, err := team.UpsertUser(ctx, store.User{Login: "carol"}); err != nil {
+		t.Fatal(err)
+	}
+	exerciseCap(t, tokenstore.NewPG(pool), "carol")
 }
