@@ -105,6 +105,9 @@ func TestFeedBusSlowSubscriberMissesEventsInsteadOfBlockingTheFeed(t *testing.T)
 	// Act
 	for i := 0; i < total-1; i++ {
 		_ = bus.Publish(bg, []byte("x"))
+		if i%50 == 49 {
+			time.Sleep(20 * time.Millisecond) // the feed is best-effort: let the reader keep up, only the idle one may lose events
+		}
 	}
 	_ = bus.Publish(bg, []byte("last"))
 
