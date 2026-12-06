@@ -86,6 +86,7 @@ func newRig(t *testing.T, o rigOpts) *rig {
 	}
 	if o.sup != nil {
 		ho.Tools = append(ho.Tools, o.sup.Tools())
+		ho.Features = append(harness.ProfileNamed(cfg.AgentProfile), o.sup.Feature()) // as harness-web installs it
 		o.prod.Supervisor = o.sup
 	}
 	if o.mod != nil {

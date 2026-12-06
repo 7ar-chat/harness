@@ -14,13 +14,13 @@ import (
 )
 
 // supModel plays the supervisor: it calls one tool once (the one named by next()), then says done.
-// Any other agent (without the supervisor tools) just answers.
+// Any other agent (without the assistant's work tools) just answers.
 func supModel(next func() (tool, args string)) *llmtest.Model {
 	var mu sync.Mutex
 	return llmtest.NewFunc(func(c llmtest.Call) llmtest.Turn {
 		has := false
 		for _, tl := range c.Tools {
-			if n := toolName(tl); n == "list_sessions" {
+			if n := toolName(tl); n == "list_work" {
 				has = true
 			}
 		}
@@ -76,7 +76,7 @@ func lastToolResult(t *testing.T, r *rig, thread, user string) string {
 }
 
 func TestSupervisorThreadIsPersonalAndStable(t *testing.T) {
-	r, _ := supRig(t, func() (string, string) { return "list_sessions", `{}` })
+	r, _ := supRig(t, func() (string, string) { return "list_work", `{}` })
 	a1, a2, b1 := supervisorThread(r.rig, "alice"), supervisorThread(r.rig, "alice"), supervisorThread(r.rig, "bob")
 	if a1 != a2 || a1 == b1 {
 		t.Fatalf("supervisor threads alice=%s,%s bob=%s", a1, a2, b1)
@@ -92,7 +92,7 @@ func TestSupervisorThreadIsPersonalAndStable(t *testing.T) {
 }
 
 func TestSupervisorListsOnlyWhatTheUserCanSee(t *testing.T) {
-	r, _ := supRig(t, func() (string, string) { return "list_sessions", `{}` })
+	r, _ := supRig(t, func() (string, string) { return "list_work", `{}` })
 	r.json("POST", "/api/threads", "alice", `{"projectId":"`+r.project+`","title":"Fix login bug"}`, 201)
 	r.json("POST", "/api/threads", "carol", `{"title":"Carol private"}`, 201)
 
@@ -112,7 +112,7 @@ func TestSupervisorListsOnlyWhatTheUserCanSee(t *testing.T) {
 
 func TestSupervisorCannotReadSessionsOutsideTheUsersProjects(t *testing.T) {
 	var target string
-	r, _ := supRig(t, func() (string, string) { return "read_session", `{"thread_id":"` + target + `"}` })
+	r, _ := supRig(t, func() (string, string) { return "get_work", `{"kind":"session","id":"` + target + `"}` })
 	target = r.json("POST", "/api/threads", "alice", `{"projectId":"`+r.project+`"}`, 201)["id"].(string)
 	th := supervisorThread(r.rig, "carol")
 	finished(t, r.stream(r.startRun("carol", th, "read it"), "carol"))
@@ -121,25 +121,28 @@ func TestSupervisorCannotReadSessionsOutsideTheUsersProjects(t *testing.T) {
 	}
 }
 
-func TestSupervisorSendNeedsApprovalAndIsAttributed(t *testing.T) {
+func TestSupervisorSteeringSomeoneElsesWorkIsConfirmedAndAttributed(t *testing.T) {
 	var target string
 	r, _ := supRig(t, func() (string, string) {
-		return "session_send", `{"thread_id":"` + target + `","message":"please also add tests"}`
+		return "act_on_work", `{"kind":"session","id":"` + target + `","action":"steer","text":"please also add tests"}`
 	})
 	target = r.json("POST", "/api/threads", "alice", `{"projectId":"`+r.project+`"}`, 201)["id"].(string)
 	th := supervisorThread(r.rig, "bob")
 	run := r.startRun("bob", th, "tell it to add tests")
 	out := finished(t, r.stream(run, "bob"))
 	if o, _ := out["outcome"].(map[string]any); o["type"] != "interrupt" {
-		t.Fatalf("session_send ran without approval: %v\n%v", out, r.json("GET", "/api/threads/"+th, "bob", "", 200)["messages"])
+		t.Fatalf("steering alice's session ran without bob's confirmation: %v\n%v", out, r.json("GET", "/api/threads/"+th, "bob", "", 200)["messages"])
 	}
 	pending := r.json("GET", "/api/threads/"+th, "bob", "", 200)["pendingApproval"].(map[string]any)
-	if pending["toolName"] != "session_send" {
+	if pending["toolName"] != "act_on_work" || !strings.Contains(pending["toolInputPreview"].(string), "please also add tests") {
 		t.Fatalf("pending = %v", pending)
 	}
 	resumed := r.json("POST", "/api/threads/"+th+"/resume", "bob", `{"interruptId":"`+pending["id"].(string)+`","decision":"approve"}`, 202)
 	finished(t, r.stream(resumed["id"].(string), "bob"))
 	r.waitIdle(target, "alice")
+	if res := lastToolResult(t, r.rig, th, "bob"); !strings.Contains(res, "Done: steer on session "+target) {
+		t.Fatalf("result = %s", res)
+	}
 
 	msgs := r.json("GET", "/api/threads/"+target, "alice", "", 200)["messages"].([]any)
 	var found bool
@@ -151,15 +154,16 @@ func TestSupervisorSendNeedsApprovalAndIsAttributed(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("no supervisor-authored message on behalf of bob: %v", msgs)
+		t.Fatalf("no assistant-authored message on behalf of bob: %v", msgs)
 	}
-	if body := rawBody(r.do("GET", "/api/projects/"+r.project+"/audit", "alice", "").Body); !strings.Contains(body, `"actor":"supervisor"`) || !strings.Contains(body, `"onBehalfOf":"bob"`) {
+	if body := rawBody(r.do("GET", "/api/projects/"+r.project+"/audit", "alice", "").Body); !strings.Contains(body, `"action":"work.steer"`) ||
+		!strings.Contains(body, `"assistant":true`) || !strings.Contains(body, `"via":"assistant"`) {
 		t.Fatalf("audit = %s", body)
 	}
 }
 
 func TestSupervisorSettings(t *testing.T) {
-	r, tm := supRig(t, func() (string, string) { return "list_sessions", `{}` })
+	r, tm := supRig(t, func() (string, string) { return "list_work", `{}` })
 	if m := r.json("GET", "/api/supervisor/settings", "alice", "", 200); m["watch"] != false {
 		t.Fatalf("default = %v", m)
 	}

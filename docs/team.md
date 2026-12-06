@@ -187,17 +187,33 @@ The sandbox's egress policy still applies: `SANDBOX_EGRESS_ALLOWLIST` must inclu
 
 ## My assistant (the supervisor)
 
-`GET /api/supervisor` returns the caller's supervisor thread (kind `supervisor`). It runs without a sandbox, with
-tools to look and to act on every session the user can see:
+`GET /api/supervisor` returns the caller's supervisor thread (kind `supervisor`), "My assistant". People reach it from
+the web, Telegram and Slack; it tells them what needs them, who is already on something and how far along, what was
+already done or decided against, unblocks stuck agents and starts work. It runs without a sandbox and **on the same
+tools as the MCP server** (`docs/mcp.md`): `list_work`, `get_work`, `check_work`, `create_work`, `act_on_work`,
+`list_projects`, `whats_waiting`, defined once in `app/product/mcpserver` and offered to the assistant through
+`mcpserver.HarnessTools` (`app/product/assistant.go`). Everything goes through the work layer (`core/work.Service`) as
+the user, recorded as done by the assistant on their behalf (messages, audit log):
 
-* `list_sessions`, `read_session` — free.
-* `session_send`, `session_approve`, `session_answer`, `session_cancel`, `session_spawn` — registered as risky
-  (`approvals.RegisterRisky`), so the user confirms each in the supervisor's chat (approving a tool "always" for
-  the run gives it autonomy for that chain). What it sends is stored as authored by the supervisor on behalf of the user.
+* **The channel is the run's.** The bridges record the channel on the messages they put in the assistant thread
+  (`harness.Author.Via` → the message's `via` metadata); a run acts as `work.Actor{Channel: telegram|slack}` when the
+  person's latest message came from Telegram or Slack, otherwise (the web page, a `[watcher]` batch) as
+  `ChannelAssistant`. Every one of them is remote, so each project's remote-approval setting decides what may be done
+  from the chat: in a `safe` project a push is not approved from Telegram, the assistant gets the item's link instead.
+* **Creating work goes through the server's check.** `create_work` creates nothing that duplicates work in progress,
+  was already done or goes against a team decision until the person acknowledges the related work (the token of the
+  check); the prompt has the assistant call `check_work` first and report what exists.
+* **Acting is confirmed, call by call.** Approving, denying, retrying, raising a budget, passing or sending back a gate,
+  merging and cancelling, steering someone else's work, and a `create_work` that acknowledges related work pause for
+  the person's confirmation in the chat (a BeforeTool hook of the supervisor feature; Confirm / Cancel buttons in the
+  web, Telegram and Slack, with a sentence saying what will happen). Reads, `check_work`, a clear `create_work`,
+  steering one's own work and answering a question are not asked again; neither is an action the server would refuse
+  from this channel (it fails with the web link). There is no "always" for the assistant: the confirmation is asked
+  for every call whatever the run's mode, and the resume API drops `always` on the assistant's thread.
 
-`PUT /api/supervisor/settings {watch, stuckMinutes}` turns on the watcher: sessions that wait for the user, fail,
-or run silently for `stuckMinutes` are queued and, in batches (at most every two minutes), put to the supervisor
-as a `[watcher]` message that it answers once.
+`PUT /api/supervisor/settings {watch, stuckMinutes}` turns on the watcher: work that waits for the user, fails,
+or runs silently for `stuckMinutes` is queued and, in batches (at most every two minutes), put to the assistant
+as a `[watcher]` message that it turns into one short message: what needs the person, each with a suggested action.
 
 ## Memory
 
@@ -271,8 +287,8 @@ GIF up to 512 KB, type checked from the bytes; no SVG), shown on every message, 
   messages from the Messages tab. Install the app to the workspace (reinstall after changing scopes). Every request
   is checked against the signing secret. The profile page shows a one-time code: send `link <code>` to the app in a
   direct message. After that a direct message, or an `@mention` in a channel (answered in its thread), goes to the
-  assistant exactly like a Telegram message; approvals it waits for arrive as direct messages with Approve / Deny
-  buttons (never in a channel), `status` lists sessions, and sessions or factory tasks that need the user produce a
+  assistant exactly like a Telegram message; approvals and confirmations it waits for arrive as direct messages with
+  Approve / Deny (Confirm / Cancel) buttons (never in a channel), `status` lists sessions, and sessions or factory tasks that need the user produce a
   direct message. Unlinked Slack users are told how to link. Slack calls the server, so it must be reachable from
   the internet; run the bridge in one replica only.
   **Project channel and choices.** An owner can set a *Slack channel* (`#name` or id) in the project's settings;

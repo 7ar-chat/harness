@@ -553,7 +553,7 @@ func (b *slackBridge) assistantClient(login string) client.Client { return b.cli
 func (b *slackBridge) clientFor(owner, author string) client.Client {
 	s := b.s
 	return inproc.New(s.H, owner, inproc.WithModels(s.O.Models, s.O.DefaultModel),
-		inproc.WithAuthor(harness.Author{Login: author, Kind: store.AuthorUser}))
+		inproc.WithAuthor(harness.Author{Login: author, Kind: store.AuthorUser, Via: viaSlack}))
 }
 
 // toAssistant puts a Slack message into the assistant's thread: it answers a
@@ -572,7 +572,7 @@ func (b *slackBridge) toAssistant(ctx context.Context, login, text string, dest 
 	var run *client.Run
 	switch {
 	case th.PendingApproval != nil:
-		return "I am waiting for your decision on a request; use the Approve / Deny buttons in our direct messages.", nil
+		return "I am waiting for your decision on a request; use its buttons in our direct messages.", nil
 	case th.PendingQuestion != nil:
 		run, err = cl.Resume(ctx, id, client.ResumeRequest{InterruptID: th.PendingQuestion.InterruptID, Reason: "ask_user", Text: text, Interactive: true})
 	case th.ActiveRun != nil:
@@ -840,11 +840,15 @@ func (b *slackBridge) assistantResult(ctx context.Context, ev FeedEvent, cn stor
 		yes := b.addAction(slackAction{login: login, thread: ev.ThreadID, interrupt: id, approve: true})
 		no := b.addAction(slackAction{login: login, thread: ev.ThreadID, interrupt: id})
 		text := fmt.Sprintf("I want to run %s:\n```%s```", tool, clip(strings.ReplaceAll(preview, "```", "'''"), 1500))
+		yesLabel, noLabel := "Approve", "Deny"
+		if t, ok := b.s.confirmText(ctx, login, tool, preview); ok {
+			text, yesLabel, noLabel = t, "Confirm", "Cancel"
+		}
 		blocks := []any{
-			map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": text}},
+			map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": clip(text, 2900)}},
 			map[string]any{"type": "actions", "elements": []any{
-				map[string]any{"type": "button", "action_id": "approve", "style": "primary", "text": map[string]any{"type": "plain_text", "text": "Approve"}, "value": "ap:" + yes},
-				map[string]any{"type": "button", "action_id": "deny", "style": "danger", "text": map[string]any{"type": "plain_text", "text": "Deny"}, "value": "ap:" + no},
+				map[string]any{"type": "button", "action_id": "approve", "style": "primary", "text": map[string]any{"type": "plain_text", "text": yesLabel}, "value": "ap:" + yes},
+				map[string]any{"type": "button", "action_id": "deny", "style": "danger", "text": map[string]any{"type": "plain_text", "text": noLabel}, "value": "ap:" + no},
 			}},
 		}
 		if dest.threadTS != "" { // a mention in a channel: the request itself goes to the direct messages

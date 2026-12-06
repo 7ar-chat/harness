@@ -334,6 +334,9 @@ type RunOptions struct {
 	Author     string
 	AuthorKind string
 	OnBehalfOf string
+	// Via is the channel the message came through when it is not the host's own UI (a chat bridge: "telegram",
+	// "slack"): it is recorded in the message's metadata ("via"), so a tool can tell where the person is.
+	Via string
 	// Role makes the run take on a role (by name, see Options.Roles): its prompt, tool limits, skills and MCP
 	// servers apply to this run only, and its model, reasoning effort, permission mode and read-only profile
 	// replace the settings above. An unknown or disabled role is ErrInvalidRequest.
@@ -348,6 +351,8 @@ type Author struct {
 	Login      string
 	Kind       string
 	OnBehalfOf string
+	// Via is the channel the author writes from (RunOptions.Via); empty for the host's own UI.
+	Via string
 }
 
 // SandboxMode is RunOptions.Sandbox.
@@ -416,6 +421,12 @@ func (h *Harness) Send(ctx context.Context, user, threadID, text string, o RunOp
 	}
 	if len(o.stored) > 0 && meta == nil {
 		meta = map[string]any{"attachments": o.stored}
+	}
+	if o.Via != "" {
+		if meta == nil {
+			meta = map[string]any{}
+		}
+		meta["via"] = o.Via
 	}
 	mode := ""
 	if o.Interactive {

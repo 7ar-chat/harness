@@ -2,31 +2,30 @@ package product
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"sort"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/7ar-chat/harness"
-	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/engine/agent"
-	"github.com/7ar-chat/harness/engine/approvals"
 	"github.com/7ar-chat/harness/engine/tools"
 	"github.com/7ar-chat/harness/hosts/client"
-	"github.com/7ar-chat/harness/hosts/inproc"
 )
 
-// The supervisor is the user's global agent: a personal thread (kind
-// "supervisor") whose agent sees every session the user can see and can look
-// after them. It runs without a sandbox (it has no code tools) and with
-// interactive approvals: reading is free, but sending to, cancelling,
-// approving for and spawning sessions are risky tools the user confirms in
-// its chat. Everything it does is recorded as sent by the supervisor on behalf
-// of the user, in the messages and in the project audit log.
+// The supervisor is the user's assistant ("My assistant"): a personal thread
+// (kind "supervisor") whose agent looks after the work the user can see, from
+// the web, Telegram or Slack. It runs on the same tools as the MCP server
+// (mcpserver.HarnessTools over the work layer: list_work, get_work, check_work,
+// create_work, act_on_work, list_projects, whats_waiting), as the user, from
+// the channel the run came from (assistant.go): what may be decided from a chat
+// is the server's call (each project's remote-approval setting), and creating
+// work always goes through the server's check. Acting on work is confirmed by
+// the person, call by call, in its chat (assistant.go: no "always" for these).
+// It runs without a sandbox (it has no code tools). Everything it does is
+// recorded as done by the assistant on behalf of the user, in the messages and
+// in the project audit log.
 //
 //	GET /api/supervisor                 → the caller's supervisor thread (created on first use), like GET /api/threads/{id}
 //	GET /api/supervisor/settings        → {watch, stuckMinutes, digest, digestHour, timezone, quietFrom, quietTo}
@@ -72,16 +71,17 @@ type Supervisor struct {
 // harness.Options.Tools and Feature() in the features, then Options.Supervisor
 // to the web server.
 func NewSupervisor(team store.TeamStore) *Supervisor {
-	approvals.RegisterRisky("session_send", "session_cancel", "session_approve", "session_answer", "session_spawn")
 	return &Supervisor{team: team, StuckAfter: 10 * time.Minute, Cooldown: 2 * time.Minute, Remind: 24 * time.Hour,
 		pending: map[string][]watchEvent{}, told: map[string]map[string]toldItem{}, backlog: map[string]*webBacklog{},
 		last: map[string]time.Time{}, stuck: map[string]string{}}
 }
 
-// Tools is the tool provider: the supervisor tools, offered on supervisor threads only.
-func (sv *Supervisor) Tools() tools.Provider { return supTools{sv} }
+// Tools is the tool provider: the work tools the MCP server serves (mcpserver.HarnessTools), offered on supervisor
+// threads only, as the user from the channel of the run (see assistantActor).
+func (sv *Supervisor) Tools() tools.Provider { return assistantTools{sv} }
 
-// Feature adds the supervisor's instructions to the prompt of its thread.
+// Feature adds the supervisor's instructions to the prompt of its thread, and the confirmation step of its acting
+// tools (confirmHook).
 func (sv *Supervisor) Feature() harness.Feature {
 	return harness.FeatureFunc("supervisor", func(b *harness.Builder) error {
 		b.Section(func(ctx context.Context, in agent.Input) string {
@@ -90,20 +90,41 @@ func (sv *Supervisor) Feature() harness.Feature {
 			}
 			return ""
 		})
+		b.BeforeTool(confirmHook{sv})
 		return nil
 	})
 }
 
-const supervisorPrompt = `# You are the user's assistant
+const supervisorPrompt = `# You are the person's assistant
 
-You are the user's personal assistant (the supervisor of their coding agents). You do not write code or touch repositories yourself, and you do not do the work yourself either. You watch the user's coding agents ("sessions") across their projects and help them: report what is running, what waits for them, what failed or looks stuck, and act on their behalf when asked.
+You look after the work of the person's coding agents across their projects: sessions, unattended tasks that end in a pull request, requirements and workflow runs. Projects are shared, so others' work shows too. You do not write code or do the work yourself: you tell people what is going on, unblock stuck agents, and start work through the server. The person mostly reads you on a phone, from Telegram, Slack or the web.
 
-- Work goes to a session, not to you. When the user asks for research, an investigation, a change, an update or any other piece of work, do not do it yourself and do not answer it from memory: create a task with session_spawn (project_id, a self-contained task that carries everything the user said, a short title), tell the user which session you started, and stop. If the request belongs to a session that already exists, use session_send on it instead of spawning a duplicate. If you cannot tell which project it is for, ask the user. You answer only questions about the sessions themselves (what runs, what waits, what failed).
-- Start by reading: list_sessions gives every session the user can see with its status; read_session shows the latest messages, the pending approval or question, and who wrote what.
-- Messages in sessions are written by several people and agents. Always say who asked for what.
-- Acting tools (session_send, session_approve, session_answer, session_cancel, session_spawn) are confirmed by the user before they run. Say plainly what you intend and why. Never approve a command you have not read; for a pending approval show the tool and its input first. Deny or ask the user when it looks destructive (deleting, force-pushing, touching credentials).
-- When a message starts with "[watcher]", the system noticed sessions needing attention: read them, summarize in a few lines, and propose or take the next step. Do not loop: one pass, then wait for the user.
-- Be brief. Use short lists with session titles and projects, not ids, unless the user asks.`
+## How you work
+- Start from the facts: whats_waiting for "what needs me?" or a morning summary, list_work for everything else (a query for a topic, include_closed to see what was done), get_work before you act on one item. Never guess a state, an owner or a link: read it.
+- Always say who is on what (the owner) and how far along it is (its state and how long it has been going), and give the item's link.
+- "Is anyone on X?": list_work with a query on X (include_closed too, to catch what was done). Answer with the owner, the state and how long: "Yes, Alice is on it, running for 2h: <link>", or "No one. It was done in #112 last week: <link>", or "No one yet."
+
+## Starting work
+- When the person asks for work (a change, research, a fix), do not do it yourself: call check_work first, with the project, a short title and a self-contained body (the agent does not see this chat). If you cannot tell the project, ask (list_projects has them).
+- Report what exists before creating anything: "Alice is on it, running for 2h: <link>", "done in #112 last week: <link>", "the team decided against it on 3 March: <the decision>". Suggest steering or joining the existing work instead of starting a duplicate.
+- Create only after the person says yes. When create_work answers NOT CREATED, show the related work and ask; only if they confirm, call it again with acknowledged set to the token it gave. Never acknowledge on your own.
+
+## Unblocking
+- For each item that waits, explain the need in plain words (what the agent wants to run, what it asks, which gate, which budget, how it keeps failing) and propose one concrete action:
+  - a repeated failure: retry with a specific hint drawn from the failure ("retry: the test needs REDIS_URL, use the fake from testutil");
+  - a budget: raise it to a specific amount, a little above what it has spent;
+  - a pending tool call: approve or deny, with the reason, after showing the tool and its exact input; deny or ask when it looks destructive (deleting, force-pushing, touching credentials or secrets);
+  - a gate: pass it or send it back with the reason; a question: the answer, in the person's words;
+  - a reviewed pull request: merging is done in the web app, send the link.
+- Act after the person agrees. Approving, denying, retrying, raising a budget, passing a gate, cancelling, and steering someone else's work wait for the person's confirmation on a button: before calling act_on_work, say in one line exactly what will happen (the action, the item and its owner, and for an approval the tool and its input). Steering the person's own work and passing on an answer they dictated need no second confirmation.
+- When the result says it must be done in the web app, say why in a few words and send the link. Do not try another way around it.
+
+## Watcher batches
+- A message that starts with "[watcher]" lists work that needs attention. Turn it into one short message: what needs the person, one line each (the item, whose it is, what it needs) with a suggested action, and the link when it can only be done in the web. Read an item with get_work only when the line is not enough to suggest an action. Do not act on a batch by yourself: propose, then wait for the person.
+
+## Style
+- Be short: a few lines, short lists, titles not ids, links as they are given. No preamble.
+- Answer in the person's language.`
 
 func (sv *Supervisor) isSupervisorThread(ctx context.Context, threadID string) bool {
 	if sv.team == nil {
@@ -280,360 +301,6 @@ func (s *server) forceSupervisorRun(r *http.Request, threadID string, o *client.
 	}
 }
 
-// ---- the tools ----
-
-type supTools struct{ sv *Supervisor }
-
-func (supTools) Name() string { return "supervisor" }
-
-func (p supTools) Tools(ctx context.Context, rc tools.RunContext) ([]ai.BaseTool, func(), error) {
-	sv := p.sv
-	if sv.s == nil || !sv.isSupervisorThread(ctx, rc.ThreadID) {
-		return nil, func() {}, nil
-	}
-	me := rc.Login // the supervisor thread is personal: its owner is the user
-	var out []ai.BaseTool
-	add := func(t ai.BaseTool, err error) {
-		if err == nil {
-			out = append(out, t)
-		}
-	}
-	add(ai.InferTool("list_sessions", "List the sessions (agent conversations) the user can see, with project, creator, status (idle, queued, running, waiting_approval, waiting_input, failed) and what they wait for. Optionally only one project or status.",
-		func(ctx context.Context, in listArgs) (any, error) { return sv.listSessions(ctx, me, in) }))
-	add(ai.InferTool("read_session", "Read a session: its status, the latest messages with their authors, and any pending approval or question (with the ids to answer them).",
-		func(ctx context.Context, in readArgs) (any, error) { return sv.readSession(ctx, me, in) }))
-	add(ai.InferTool("session_send", "Send a message to a session as the supervisor on the user's behalf: steers it if it is running, otherwise starts a new run.",
-		func(ctx context.Context, in sendArgs) (any, error) { return sv.sendToSession(ctx, me, in) }))
-	add(ai.InferTool("session_approve", "Approve or deny the tool call a session is waiting on. always=true approves that tool for the rest of the run.",
-		func(ctx context.Context, in approveArgs) (any, error) { return sv.approveSession(ctx, me, in) }))
-	add(ai.InferTool("session_answer", "Answer the question a session asked the user (ask_user).",
-		func(ctx context.Context, in answerArgs) (any, error) { return sv.answerSession(ctx, me, in) }))
-	add(ai.InferTool("session_cancel", "Stop the running run of a session.",
-		func(ctx context.Context, in cancelArgs) (any, error) { return sv.cancelSession(ctx, me, in) }))
-	add(ai.InferTool("session_spawn", "Create a task: start a new session in a project whose agent does the work (research, investigation, changes, updates). Use it whenever the user asks for work; the assistant does not do that work itself. The task must be self-contained: the session does not see this conversation.",
-		func(ctx context.Context, in spawnArgs) (any, error) { return sv.spawnSession(ctx, me, in) }))
-	return out, func() {}, nil
-}
-
-type listArgs struct {
-	ProjectID string `json:"project_id,omitempty" jsonschema:"description=Only this project"`
-	Status    string `json:"status,omitempty" jsonschema:"description=Only sessions with this status"`
-}
-
-type readArgs struct {
-	ThreadID string `json:"thread_id" jsonschema:"description=The session id"`
-	Last     int    `json:"last_messages,omitempty" jsonschema:"description=How many recent messages to return (default 12, max 50)"`
-}
-
-type sendArgs struct {
-	ThreadID string `json:"thread_id" jsonschema:"description=The session id"`
-	Message  string `json:"message" jsonschema:"description=What to tell the session's agent"`
-}
-
-type approveArgs struct {
-	ThreadID string `json:"thread_id"`
-	Decision string `json:"decision" jsonschema:"enum=approve,enum=deny"`
-	Always   bool   `json:"always,omitempty"`
-}
-
-type answerArgs struct {
-	ThreadID string `json:"thread_id"`
-	Text     string `json:"text"`
-}
-
-type cancelArgs struct {
-	ThreadID string `json:"thread_id"`
-}
-
-type spawnArgs struct {
-	ProjectID string `json:"project_id" jsonschema:"description=The project to start the session in"`
-	Task      string `json:"task" jsonschema:"description=The first message to the new session's agent"`
-	Title     string `json:"title,omitempty"`
-}
-
-var errSupervisorUnbound = errors.New("the supervisor is not connected to a server")
-
-func (sv *Supervisor) listSessions(ctx context.Context, me string, in listArgs) (any, error) {
-	var all []threadSummary
-	if in.ProjectID != "" {
-		if _, err := sv.s.requireProject(ctx, in.ProjectID, me, store.RoleViewer); err != nil {
-			return nil, err
-		}
-		ths, err := sv.s.projectThreads(ctx, in.ProjectID)
-		if err != nil {
-			return nil, err
-		}
-		all = ths
-	} else {
-		doc, err := sv.s.overviewFor(ctx, me)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, doc.Personal...)
-		for _, p := range doc.Projects {
-			all = append(all, p.Threads...)
-		}
-	}
-	names := sv.s.projectNames(ctx, me)
-	type row struct {
-		ThreadID string `json:"thread_id"`
-		Title    string `json:"title"`
-		Project  string `json:"project,omitempty"`
-		By       string `json:"created_by,omitempty"`
-		Status   string `json:"status"`
-		Waiting  string `json:"waiting_for,omitempty"`
-		Updated  string `json:"updated"`
-	}
-	var rows []row
-	for _, t := range all {
-		if t.Kind == store.ThreadSupervisor || (in.Status != "" && t.Status != in.Status) {
-			continue
-		}
-		wf := ""
-		switch {
-		case t.Tool != "":
-			wf = "approval for tool " + t.Tool
-		case t.Question != "":
-			wf = "answer to: " + t.Question
-		}
-		rows = append(rows, row{t.ID, t.Title, names[t.ProjectID], t.CreatedBy, t.Status, wf, t.UpdatedAt.UTC().Format(time.RFC3339)})
-	}
-	sort.SliceStable(rows, func(i, j int) bool { return attentionRank(rows[i].Status) < attentionRank(rows[j].Status) })
-	return map[string]any{"sessions": rows, "count": len(rows)}, nil
-}
-
-func attentionRank(status string) int {
-	switch status {
-	case "waiting_approval", "waiting_input":
-		return 0
-	case "failed":
-		return 1
-	case "running", "queued":
-		return 2
-	}
-	return 3
-}
-
-func (sv *Supervisor) readSession(ctx context.Context, me string, in readArgs) (any, error) {
-	c, err := sv.s.access(ctx, me, in.ThreadID, store.RoleViewer)
-	if err != nil {
-		return nil, err
-	}
-	cl := sv.client(c, "")
-	th, err := cl.GetThread(ctx, in.ThreadID)
-	if err != nil {
-		return nil, err
-	}
-	sv.s.withAuthors(ctx, th)
-	n := in.Last
-	if n <= 0 {
-		n = 12
-	}
-	n = min(n, 50)
-	msgs := th.Messages
-	if len(msgs) > n {
-		msgs = msgs[len(msgs)-n:]
-	}
-	type msg struct {
-		Role    string   `json:"role"`
-		Author  string   `json:"author,omitempty"`
-		Content string   `json:"content,omitempty"`
-		Tools   []string `json:"tool_calls,omitempty"`
-		Error   string   `json:"error,omitempty"`
-	}
-	out := make([]msg, 0, len(msgs))
-	for _, m := range msgs {
-		if m.Role == store.RoleReasoning {
-			continue
-		}
-		mm := msg{Role: m.Role, Content: clip(m.Content, 1500), Error: clip(m.Error, 300)}
-		if m.Role == store.RoleTool {
-			mm.Content = clip(m.Content, 400)
-		}
-		if a := m.Author; a != nil {
-			mm.Author = a.Name
-			if mm.Author == "" {
-				mm.Author = a.Login
-			}
-			if a.Kind == store.AuthorSupervisor {
-				mm.Author = "supervisor (for " + a.OnBehalfOf + ")"
-			}
-		}
-		for _, tc := range m.ToolCalls {
-			mm.Tools = append(mm.Tools, tc.Function.Name+"("+clip(tc.Function.Arguments, 160)+")")
-		}
-		out = append(out, mm)
-	}
-	res := map[string]any{"thread_id": th.ID, "title": th.Title, "messages": out}
-	if th.ActiveRun != nil {
-		res["active_run"] = th.ActiveRun
-	}
-	if th.PendingApproval != nil {
-		res["pending_approval"] = th.PendingApproval
-	}
-	if th.PendingQuestion != nil {
-		res["pending_question"] = th.PendingQuestion
-	}
-	return res, nil
-}
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
-}
-
-// client is a client acting on the thread of c as the supervisor on behalf of the user.
-func (sv *Supervisor) client(c Caller, onBehalfOf string) client.Client {
-	if onBehalfOf == "" {
-		onBehalfOf = c.Actor
-	}
-	return inproc.New(sv.s.H, c.Login, inproc.WithModels(sv.s.O.Models, sv.s.O.DefaultModel),
-		inproc.WithAuthor(harness.Author{Kind: store.AuthorSupervisor, OnBehalfOf: onBehalfOf}))
-}
-
-// audit records a supervisor action.
-func (sv *Supervisor) audit(c Caller, me, threadID, action string, detail map[string]any) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = sv.team.Audit(ctx, store.AuditEntry{ProjectID: c.ProjectID, ThreadID: threadID, Actor: "supervisor", OnBehalfOf: me, Action: action, Detail: detail})
-}
-
-func (sv *Supervisor) sendToSession(ctx context.Context, me string, in sendArgs) (any, error) {
-	if strings.TrimSpace(in.Message) == "" {
-		return nil, errors.New("message is required")
-	}
-	c, err := sv.s.access(ctx, me, in.ThreadID, store.RoleMember)
-	if err != nil {
-		return nil, err
-	}
-	cl := sv.client(c, me)
-	th, err := cl.GetThread(ctx, in.ThreadID)
-	if err != nil {
-		return nil, err
-	}
-	sc := Caller{Login: c.Login, Actor: "supervisor", ProjectID: c.ProjectID}
-	if th.ActiveRun != nil {
-		if err := cl.Steer(ctx, th.ActiveRun.ID, in.Message); err != nil {
-			return nil, err
-		}
-		sv.audit(c, me, in.ThreadID, "supervisor.steer", nil)
-		sv.s.note(sc, in.ThreadID, "supervisor.steer", nil, FeedEvent{Type: "message.sent", RunID: th.ActiveRun.ID})
-		return map[string]any{"ok": true, "delivered_as": "steer"}, nil
-	}
-	if th.PendingApproval != nil || th.PendingQuestion != nil {
-		return nil, errors.New("the session is waiting for an approval or an answer: use session_approve or session_answer")
-	}
-	run, err := cl.Send(ctx, in.ThreadID, in.Message, client.SendOptions{})
-	if err != nil {
-		return nil, err
-	}
-	sv.audit(c, me, in.ThreadID, "supervisor.send", nil)
-	sv.s.AfterRun(sc, run, "supervisor.send", nil)
-	return map[string]any{"ok": true, "delivered_as": "new_run", "run_id": run.ID}, nil
-}
-
-func (sv *Supervisor) approveSession(ctx context.Context, me string, in approveArgs) (any, error) {
-	if in.Decision != client.DecisionApprove && in.Decision != client.DecisionDeny {
-		return nil, errors.New("decision must be approve or deny")
-	}
-	c, err := sv.s.access(ctx, me, in.ThreadID, store.RoleMember)
-	if err != nil {
-		return nil, err
-	}
-	cl := sv.client(c, me)
-	th, err := cl.GetThread(ctx, in.ThreadID)
-	if err != nil {
-		return nil, err
-	}
-	if th.PendingApproval == nil {
-		return nil, errors.New("the session has no pending approval")
-	}
-	id, _ := th.PendingApproval["id"].(string)
-	tool, _ := th.PendingApproval["toolName"].(string)
-	run, err := cl.Resume(ctx, in.ThreadID, client.ResumeRequest{InterruptID: id, Reason: client.ReasonToolApproval, Decision: in.Decision, Always: in.Always, Interactive: true})
-	if err != nil {
-		return nil, err
-	}
-	sc := Caller{Login: c.Login, Actor: "supervisor", ProjectID: c.ProjectID}
-	d := map[string]any{"decision": in.Decision, "tool": tool, "always": in.Always}
-	sv.audit(c, me, in.ThreadID, "supervisor.approval", d)
-	sv.s.AfterRun(sc, run, "supervisor.approval", d)
-	return map[string]any{"ok": true, "decision": in.Decision, "tool": tool, "run_id": run.ID}, nil
-}
-
-func (sv *Supervisor) answerSession(ctx context.Context, me string, in answerArgs) (any, error) {
-	c, err := sv.s.access(ctx, me, in.ThreadID, store.RoleMember)
-	if err != nil {
-		return nil, err
-	}
-	cl := sv.client(c, me)
-	th, err := cl.GetThread(ctx, in.ThreadID)
-	if err != nil {
-		return nil, err
-	}
-	if th.PendingQuestion == nil {
-		return nil, errors.New("the session has no pending question")
-	}
-	run, err := cl.Resume(ctx, in.ThreadID, client.ResumeRequest{InterruptID: th.PendingQuestion.InterruptID, Reason: "ask_user", Text: in.Text, Interactive: true})
-	if err != nil {
-		return nil, err
-	}
-	sc := Caller{Login: c.Login, Actor: "supervisor", ProjectID: c.ProjectID}
-	sv.audit(c, me, in.ThreadID, "supervisor.answer", nil)
-	sv.s.AfterRun(sc, run, "supervisor.answer", nil)
-	return map[string]any{"ok": true, "run_id": run.ID}, nil
-}
-
-func (sv *Supervisor) cancelSession(ctx context.Context, me string, in cancelArgs) (any, error) {
-	c, err := sv.s.access(ctx, me, in.ThreadID, store.RoleMember)
-	if err != nil {
-		return nil, err
-	}
-	cl := sv.client(c, me)
-	th, err := cl.GetThread(ctx, in.ThreadID)
-	if err != nil {
-		return nil, err
-	}
-	if th.ActiveRun == nil {
-		return nil, errors.New("the session has no running run")
-	}
-	if err := cl.Cancel(ctx, th.ActiveRun.ID); err != nil {
-		return nil, err
-	}
-	sv.audit(c, me, in.ThreadID, "supervisor.cancel", nil)
-	sv.s.note(Caller{Login: c.Login, Actor: "supervisor", ProjectID: c.ProjectID}, in.ThreadID, "supervisor.cancel", nil, FeedEvent{Type: "message.sent", RunID: th.ActiveRun.ID})
-	return map[string]any{"ok": true}, nil
-}
-
-func (sv *Supervisor) spawnSession(ctx context.Context, me string, in spawnArgs) (any, error) {
-	if strings.TrimSpace(in.Task) == "" {
-		return nil, errors.New("task is required")
-	}
-	if _, err := sv.s.requireProject(ctx, in.ProjectID, me, store.RoleMember); err != nil {
-		return nil, err
-	}
-	th, err := sv.s.H.Store.CreateThread(ctx, me, in.Title)
-	if err != nil {
-		return nil, err
-	}
-	if err := sv.team.SetThreadMeta(ctx, store.ThreadMeta{ThreadID: th.ID, ProjectID: in.ProjectID, Owner: me, CreatedBy: me, Kind: store.ThreadChat}); err != nil {
-		_, _ = sv.s.H.DeleteThread(ctx, me, th.ID)
-		return nil, err
-	}
-	c := Caller{Login: me, Actor: me, ProjectID: in.ProjectID}
-	run, err := sv.client(c, me).Send(ctx, th.ID, in.Task, client.SendOptions{})
-	if err != nil {
-		return nil, err
-	}
-	sc := Caller{Login: me, Actor: "supervisor", ProjectID: in.ProjectID}
-	sv.audit(c, me, th.ID, "supervisor.spawn", nil)
-	sv.s.note(sc, th.ID, "thread.create", nil, FeedEvent{Type: "thread.created", Title: th.Title})
-	sv.s.AfterRun(sc, run, "supervisor.spawn", nil)
-	return map[string]any{"ok": true, "thread_id": th.ID, "run_id": run.ID}, nil
-}
-
 // ---- helpers on the server ----
 
 func (s *server) overviewFor(ctx context.Context, actor string) (*overviewDoc, error) {
@@ -654,14 +321,4 @@ func (s *server) overviewFor(ctx context.Context, actor string) (*overviewDoc, e
 		doc.Projects = append(doc.Projects, overviewProject{projectView{p.Project, p.Role}, nonNil(ths)})
 	}
 	return doc, nil
-}
-
-func (s *server) projectNames(ctx context.Context, actor string) map[string]string {
-	out := map[string]string{}
-	if list, err := s.team.ListProjects(ctx, actor); err == nil {
-		for _, p := range list {
-			out[p.ID] = p.Name
-		}
-	}
-	return out
 }

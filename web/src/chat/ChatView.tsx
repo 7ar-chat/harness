@@ -281,9 +281,11 @@ export interface ChatViewProps {
   onStatus?: (s: ChatStatus) => void;
   emptyHint?: ReactNode;
   projectId?: string;
+  /** The person's assistant thread: its acting tools are confirmed call by call, never "always". */
+  assistant?: boolean;
 }
 
-export function ChatView({ threadId, settings, readOnly, users, self, suggestions, models, onStatus, emptyHint, projectId }: ChatViewProps) {
+export function ChatView({ threadId, settings, readOnly, users, self, suggestions, models, onStatus, emptyHint, projectId, assistant }: ChatViewProps) {
   const chat = useChat(threadId, settings, users, self);
   const commands = useCommands().data ?? [];
   const markSeen = useMarkSeen();
@@ -376,7 +378,7 @@ export function ChatView({ threadId, settings, readOnly, users, self, suggestion
           <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
         </ThreadPrimitive.Viewport>
         <div className="space-y-2 border-t bg-background px-3 pb-3 pt-2">
-          {interrupt ? <InterruptCard interrupt={interrupt} resume={resume} busy={busy} disabled={readOnly} askedUser={asked} /> : null}
+          {interrupt ? <InterruptCard interrupt={interrupt} resume={resume} busy={busy} disabled={readOnly} askedUser={asked} assistant={assistant} /> : null}
           {!running && !interrupt && suggestions?.length && messages.length < 3 && !readOnly ? (
             <div className="flex flex-wrap gap-2">
               {suggestions.map((s) => (

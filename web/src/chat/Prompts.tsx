@@ -4,12 +4,16 @@ import { useState } from "react";
 import type { Interrupt } from "@/lib/agui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { confirmSentence } from "./work";
 
 type ResumeFn = (b: { interruptId: string; reason: string; decision?: "approve" | "deny"; always?: boolean; text?: string }) => Promise<void>;
 
-export function InterruptCard({ interrupt, resume, busy, disabled, askedUser }: { interrupt: Interrupt; resume: ResumeFn; busy: boolean; disabled: boolean; askedUser?: string }) {
+type CardProps = { interrupt: Interrupt; resume: ResumeFn; busy: boolean; disabled: boolean; askedUser?: string; assistant?: boolean };
+
+/** assistant: the card is on the person's assistant thread, whose acting tools are confirmed call by call (no "always"). */
+export function InterruptCard({ interrupt, resume, busy, disabled, askedUser, assistant }: CardProps) {
   return interrupt.reason === "tool_approval" ? (
-    <ApprovalCard interrupt={interrupt} resume={resume} busy={busy} disabled={disabled} askedUser={askedUser} />
+    <ApprovalCard interrupt={interrupt} resume={resume} busy={busy} disabled={disabled} askedUser={askedUser} assistant={assistant} />
   ) : (
     <QuestionCard interrupt={interrupt} resume={resume} busy={busy} disabled={disabled} askedUser={askedUser} />
   );
@@ -17,15 +21,41 @@ export function InterruptCard({ interrupt, resume, busy, disabled, askedUser }: 
 
 type Props = { interrupt: Interrupt; resume: ResumeFn; busy: boolean; disabled: boolean; askedUser?: string };
 
-export function ApprovalCard({ interrupt, resume, busy, disabled, askedUser }: Props) {
+export function ApprovalCard({ interrupt, resume, busy, disabled, askedUser, assistant }: Props & { assistant?: boolean }) {
   const a = interrupt.approval ?? {};
   const id = a.id || interrupt.id;
   const act = (decision: "approve" | "deny", always = false) => resume({ interruptId: id, reason: "tool_approval", decision, always });
+  const tool = a.toolName || interrupt.message || "tool";
+  const sentence = confirmSentence(tool, a.toolInputPreview ?? "");
+  if (sentence)
+    return (
+      <div role="alertdialog" aria-label="Confirm" className="rounded-lg border border-warning/50 bg-warning/10 p-3">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <ShieldAlert className="size-4 text-warning" />
+          Confirm: {sentence}
+        </div>
+        {askedUser ? <div className="mt-0.5 text-xs text-muted-foreground">Asking {askedUser}</div> : null}
+        <details className="mt-1 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">
+            <code>{tool}</code>
+          </summary>
+          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-background/60 p-2">{a.toolInputPreview}</pre>
+        </details>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" disabled={busy || disabled} onClick={() => void act("approve")}>
+            <Check /> Confirm
+          </Button>
+          <Button size="sm" variant="destructive" disabled={busy || disabled} onClick={() => void act("deny")}>
+            <X /> Cancel
+          </Button>
+        </div>
+      </div>
+    );
   return (
     <div role="alertdialog" aria-label="Approval needed" className="rounded-lg border border-warning/50 bg-warning/10 p-3">
       <div className="flex items-center gap-2 text-sm font-medium">
         <ShieldAlert className="size-4 text-warning" />
-        Approval needed: <code>{a.toolName || interrupt.message || "tool"}</code>
+        Approval needed: <code>{tool}</code>
       </div>
       {askedUser ? <div className="mt-0.5 text-xs text-muted-foreground">Asking {askedUser}</div> : null}
       {a.toolInputPreview ? <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-background/60 p-2 text-xs">{a.toolInputPreview}</pre> : null}
@@ -33,9 +63,11 @@ export function ApprovalCard({ interrupt, resume, busy, disabled, askedUser }: P
         <Button size="sm" disabled={busy || disabled} onClick={() => void act("approve")}>
           <Check /> Approve
         </Button>
-        <Button size="sm" variant="secondary" disabled={busy || disabled} onClick={() => void act("approve", true)}>
-          Approve always
-        </Button>
+        {assistant ? null : (
+          <Button size="sm" variant="secondary" disabled={busy || disabled} onClick={() => void act("approve", true)}>
+            Approve always
+          </Button>
+        )}
         <Button size="sm" variant="destructive" disabled={busy || disabled} onClick={() => void act("deny")}>
           <X /> Deny
         </Button>

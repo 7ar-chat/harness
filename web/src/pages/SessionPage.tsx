@@ -27,7 +27,7 @@ import { ActivityPanel, FilesPanel, PlanPanel, PreviewPanel } from "./panels";
 import { SessionCard } from "./Dashboard";
 import { SupervisorSettingsBar } from "./WatcherSettings";
 
-const SUGGESTIONS = ["What's running?", "Anything stuck?", "Approve safe pending requests"];
+const SUGGESTIONS = ["What needs me?", "Is anyone on the login bug?", "Anything stuck?"];
 
 function TitleEditor({ id, title, editable }: { id: string; title: string; editable: boolean }) {
   const [editing, setEditing] = useState(false);
@@ -180,9 +180,10 @@ export function SessionView({ threadId, supervisor }: { threadId: string; superv
       self={self}
       models={infoModels}
       suggestions={supervisor ? SUGGESTIONS : undefined}
+      assistant={supervisor}
       onStatus={setStatus}
       projectId={t.projectId}
-      emptyHint={supervisor ? "Ask your assistant about your running sessions. It can watch them, answer for you, and nudge stuck ones." : "Send a message to start. Everyone with access to this project can see this session."}
+      emptyHint={supervisor ? "Ask your assistant what needs you, whether anyone is already on something, or to start work. It unblocks stuck agents after you confirm, and tells you when something was already done or decided against." : "Send a message to start. Everyone with access to this project can see this session."}
     />
   );
 

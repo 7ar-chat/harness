@@ -19,6 +19,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
@@ -215,8 +216,8 @@ func definitions() []*Tool {
 		{
 			Name:  "act_on_work",
 			Title: "Act on a work item",
-			Description: "Act on a work item as the person. Actions: approve or deny the pending tool call (always=true approves that tool for " +
-				"the rest of the run), answer the agent's question (text), steer a running or idle item with a message (text), retry a blocked " +
+			Description: "Act on a work item as the person. Actions: approve or deny the pending tool call (once: approving a tool for " +
+				"the rest of a run is only possible in the web app), answer the agent's question (text), steer a running or idle item with a message (text), retry a blocked " +
 				"or failed task (text: an optional hint), raise_budget of a task stopped by its cap (budget_usd and/or budget_tokens), " +
 				"gate_approve or gate_reject a workflow gate (text: why, for a reject), merge a reviewed pull request, cancel. " +
 				"get_work lists the actions available. Many approvals, merges and budget changes are only allowed in the web app, by the " +
@@ -226,7 +227,6 @@ func definitions() []*Tool {
 				p := refProps()
 				p["action"] = enum("What to do.", actions...)
 				p["text"] = str("The answer, the steering message, the retry hint or the reason of a gate rejection.", 20000)
-				p["always"] = boolean("With approve: approve this tool for the rest of the run.")
 				p["budget_usd"] = number("With raise_budget: the task's new spending cap in US dollars.", 0, 100000)
 				p["budget_tokens"] = integer("With raise_budget: the task's new token cap.", 1, 1e12)
 				return object([]string{"kind", "id", "action"}, p)
@@ -329,7 +329,11 @@ func needsYouFirst(items []work.Item) {
 	})
 }
 
-// line is one item in a list: `- task t1 [needs_you: approval] Fix login · api · alice (via mcp) · <url>`.
+// line is one item in a list:
+//
+//   - task t1 [needs_you: approval] Fix login · api · on it: alice (via mcp) · started 2h ago · PR #12 open · wants to run bash npm test · <url>
+//
+// The web's assistant page reads these lines back into cards (web/src/chat/work.ts): keep the two in step.
 func line(it work.Item, withProject bool) string {
 	state := string(it.State)
 	if it.Need != nil {
@@ -344,6 +348,9 @@ func line(it work.Item, withProject bool) string {
 		who += " (via " + it.Via + ")"
 	}
 	parts = append(parts, who)
+	if s := timing(it); s != "" {
+		parts = append(parts, s)
+	}
 	if it.PR != nil {
 		parts = append(parts, fmt.Sprintf("PR #%d %s", it.PR.Number, it.PR.State))
 	}
@@ -356,6 +363,41 @@ func line(it work.Item, withProject bool) string {
 		parts = append(parts, it.URL)
 	}
 	return strings.Join(parts, " · ")
+}
+
+// now is the clock of the ages the tools show (tests set it).
+var now = time.Now
+
+// age is how long ago t was, in the coarsest unit that is still useful on a phone: "just now", "25m ago", "5h ago", "3d ago".
+func age(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	d := now().Sub(t)
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm ago", int(d/time.Minute))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh ago", int(d/time.Hour))
+	}
+	return fmt.Sprintf("%dd ago", int(d/(24*time.Hour)))
+}
+
+// timing says how long an item has been going ("started 2h ago") or when it ended ("done 3d ago"), so "is anyone on
+// it?" can be answered with how far along it is.
+func timing(it work.Item) string {
+	if it.State.Open() {
+		if a := age(it.CreatedAt); a != "" {
+			return "started " + a
+		}
+		return ""
+	}
+	if a := age(it.UpdatedAt); a != "" {
+		return string(it.State) + " " + a
+	}
+	return ""
 }
 
 func needLine(n *work.Need) string {
@@ -442,6 +484,15 @@ func detailText(det work.Detail) string {
 		who += " (via " + it.Via + ")"
 	}
 	fmt.Fprintf(&b, "On it: %s\n", who)
+	if s := timing(it); s != "" {
+		fmt.Fprintf(&b, "When: %s", s)
+		if it.State.Open() {
+			if u := age(it.UpdatedAt); u != "" {
+				fmt.Fprintf(&b, ", last activity %s", u)
+			}
+		}
+		b.WriteByte('\n')
+	}
 	if it.ParentID != "" {
 		fmt.Fprintf(&b, "Part of: %s\n", it.ParentID)
 	}
@@ -597,7 +648,6 @@ type actArgs struct {
 	ID           string          `json:"id"`
 	Action       work.ActionKind `json:"action"`
 	Text         string          `json:"text"`
-	Always       bool            `json:"always"`
 	BudgetUSD    float64         `json:"budget_usd"`
 	BudgetTokens int64           `json:"budget_tokens"`
 }
@@ -617,10 +667,7 @@ func actOnWork(ctx context.Context, d Deps, a work.Actor, args json.RawMessage) 
 			return Result{}, fmt.Errorf("%w: raise_budget needs budget_usd or budget_tokens", work.ErrInvalid)
 		}
 	}
-	if in.Always && in.Action != work.ActApprove {
-		return Result{}, fmt.Errorf("%w: always applies to approve only", work.ErrInvalid)
-	}
-	act := work.Action{Kind: in.Action, Text: in.Text, Always: in.Always}
+	act := work.Action{Kind: in.Action, Text: in.Text}
 	if in.Action == work.ActRaiseBudget {
 		act.Budget = &work.Budget{MaxUSD: in.BudgetUSD, MaxTokens: in.BudgetTokens}
 	}
@@ -633,8 +680,8 @@ func actOnWork(ctx context.Context, d Deps, a work.Actor, args json.RawMessage) 
 				link = det.URL
 			}
 		}
-		why := strings.TrimPrefix(err.Error(), work.ErrWebOnly.Error())
-		why = strings.TrimSpace(strings.TrimPrefix(why, ":"))
+		why := strings.TrimSuffix(strings.TrimPrefix(err.Error(), work.ErrWebOnly.Error()), work.ErrWebOnly.Error())
+		why = strings.TrimSpace(strings.Trim(strings.TrimSpace(why), ":"))
 		if why == "" {
 			why = "the project's remote-approval setting"
 		}
