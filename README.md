@@ -135,6 +135,7 @@ The full directory tree is in [docs/layout.md](docs/layout.md); the layering rul
 | Writing a sandbox backend | [docs/sandbox-adapters.md](docs/sandbox-adapters.md) |
 | Agent factory (webhooks, unattended PRs) | [docs/factory.md](docs/factory.md) |
 | MCP marketplace | [docs/marketplace.md](docs/marketplace.md) |
+| MCP server: control the agent factory from Claude Desktop, Claude Code or Cursor (tools, access tokens, security) | [docs/mcp.md](docs/mcp.md) |
 | Team product | [docs/team.md](docs/team.md) |
 | Architecture and layering | [docs/architecture.md](docs/architecture.md) |
 | Building, CI, known gaps | [docs/development.md](docs/development.md) |

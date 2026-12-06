@@ -24,12 +24,14 @@ import (
 	"github.com/7ar-chat/harness/adapters/store/rolestore"
 	"github.com/7ar-chat/harness/adapters/store/schedstore"
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
+	"github.com/7ar-chat/harness/adapters/store/tokenstore"
 	"github.com/7ar-chat/harness/adapters/store/usagestore"
 	"github.com/7ar-chat/harness/adapters/store/workflowstore"
 	"github.com/7ar-chat/harness/app/factoryenv"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/app/usageenv"
 	"github.com/7ar-chat/harness/config"
+	"github.com/7ar-chat/harness/core/apitoken"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/executors"
 	"github.com/7ar-chat/harness/core/factory"
@@ -90,6 +92,8 @@ type built struct {
 	notifications notify.Store
 	// projdata holds the weekly digest and the sealed TAPD credentials (team mode).
 	projdata projdata.Store
+	// tokens holds the personal access tokens of the MCP endpoint (team mode).
+	tokens apitoken.Store
 	// skills serves the connections of skills that need an account (nil without the marketplace).
 	skills *product.SkillAPI
 	// bus shares the live feed between replicas: set in team mode when REDIS_HOST is.
@@ -123,6 +127,7 @@ func buildWith(ctx context.Context, cfg *config.Config, durable, team bool) (*bu
 	var ghr githost.Registry
 	var nfs notify.Store
 	var pds projdata.Store
+	var toks apitoken.Store
 	_, havePG := os.LookupEnv("POSTGRES_HOST")
 	switch {
 	case team && havePG:
@@ -147,6 +152,7 @@ func buildWith(ctx context.Context, cfg *config.Config, durable, team bool) (*bu
 		ghr = githoststore.NewPG(pool, nil)
 		nfs = notifystore.NewPG(pool, nil)
 		pds = projdatastore.NewPG(pool)
+		toks = tokenstore.NewPG(pool)
 	case durable || team:
 		st, err := harness.OpenLocalStore(cfg.LocalStateDir)
 		if err != nil {
@@ -228,9 +234,15 @@ func buildWith(ctx context.Context, cfg *config.Config, durable, team bool) (*bu
 				return nil, fmt.Errorf("open the project data store: %w", err)
 			}
 			pds = pf
+			tf, err := tokenstore.Open(filepath.Join(stateDir(cfg), "tokens.json"))
+			if err != nil {
+				_ = closers.Close()
+				return nil, fmt.Errorf("open the access token store: %w", err)
+			}
+			toks = tf
 		}
 	}
-	b := &built{team: ts, closer: closers, notifications: nfs, projdata: pds}
+	b := &built{team: ts, closer: closers, notifications: nfs, projdata: pds, tokens: toks}
 	if _, ok := os.LookupEnv("REDIS_HOST"); ok && ts != nil {
 		rdb := redisinfra.NewClient(cfg)
 		closers = append(closers, rdb)

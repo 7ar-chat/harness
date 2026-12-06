@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/core/apitoken"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/recipes"
 	"github.com/7ar-chat/harness/core/requirements"
@@ -116,6 +117,11 @@ type Options struct {
 	// WorkJudge, when set, lets the check before creating work ask a model whether a decision of the project memory
 	// rules a draft out (see work_check.go; ModelJudge builds one). Nil: such decisions are reported as similar only.
 	WorkJudge WorkJudge
+	// Tokens, with Team, keeps the personal access tokens (core/apitoken) and serves /api/me/tokens; with the work
+	// service it also mounts the MCP endpoint at /mcp, authenticated by those tokens (see mcp.go). Nil: neither.
+	Tokens apitoken.Store
+	// workOverride replaces the work service in tests.
+	workOverride work.Service
 }
 
 type server struct {
@@ -143,7 +149,8 @@ type server struct {
 	tapdBox *secretBox
 	// intakeBox seals the Linear and Jira credentials of the intake list (see intake.go).
 	intakeBox *secretBox
-	// work is the work layer every surface shares (see work.go; nil without Options.Team).
+	// work is the work layer every surface shares (see work.go; nil without Options.Team): the web API, the MCP server
+	// (mcp.go), the watcher and the assistant all run on it.
 	work work.Service
 }
 
@@ -293,6 +300,7 @@ func (s *server) Install(hs *httpapi.Server) error {
 	s.routeWorkflows()
 	s.routeOnboarding()
 	s.routeGitHosts()
+	s.routeMCP()
 	if s.opt.Supervisor != nil {
 		s.sup = s.opt.Supervisor
 		s.routeSupervisor()

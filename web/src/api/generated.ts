@@ -2,6 +2,22 @@
 // DO NOT EDIT: change the Go type (or cmd/gen-ts/types.go) and run `make gen`.
 // A Go test (go test ./cmd/gen-ts) fails when this file is stale.
 
+export interface AccessToken {
+  id: string;
+  name: string;
+  hint: string;
+  createdAt: string;
+  lastUsedAt?: string;
+  expiresAt?: string;
+  revokedAt?: string;
+  active: boolean;
+}
+
+export interface AccessTokenList {
+  tokens: AccessToken[];
+  mcpUrl: string;
+}
+
 export interface ActiveRun {
   id: string;
   status: string;
@@ -171,6 +187,10 @@ export interface Count {
 export interface CountPair {
   passed: number;
   failed: number;
+}
+
+export interface CreatedAccessToken extends AccessToken {
+  token: string;
 }
 
 export interface DayCost {
