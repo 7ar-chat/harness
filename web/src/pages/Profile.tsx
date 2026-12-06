@@ -10,6 +10,7 @@ import { Spinner, UserAvatar } from "@/components/app/common";
 import { CapabilitiesPanel } from "@/components/app/capabilities";
 import { ReferencesPanel } from "@/components/app/documents";
 import { GithubMark, ImportGithubDialog } from "@/components/app/github-import";
+import { AccessTokensCard } from "@/components/app/access-tokens";
 import { GitAccess } from "@/components/app/githosts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -435,6 +436,7 @@ export function ProfilePage() {
           <MyNotificationsCard />
           <Preferences />
           <GitAccess />
+          <AccessTokensCard />
         </div>
       </div>
     </ScrollArea>

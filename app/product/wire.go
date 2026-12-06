@@ -14,6 +14,9 @@ import "github.com/7ar-chat/harness/core/workflows"
 func WireTypes() map[string]any {
 	return map[string]any{
 		"InsightsView":         insights.Result{},
+		"AccessToken":          AccessToken{},
+		"AccessTokenList":      AccessTokenList{},
+		"CreatedAccessToken":   CreatedAccessToken{},
 		"ThreadUsage":          threadUsageView{},
 		"User":                 userView{},
 		"ProjectWithRole":      projectView{},

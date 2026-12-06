@@ -16,11 +16,13 @@ import (
 	"strings"
 
 	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/core/apitoken"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/recipes"
 	"github.com/7ar-chat/harness/core/requirements"
 	"github.com/7ar-chat/harness/core/roles"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/core/workflows"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/httpapi"
@@ -108,6 +110,11 @@ type Options struct {
 	// ModelSetup, with Team, lets the first-run wizard see the model provider and lets an administrator connect one
 	// (see onboarding.go). Nil: the wizard cannot tell and skips that step.
 	ModelSetup ModelSetup
+	// Tokens, with Team, keeps the personal access tokens (core/apitoken) and serves /api/me/tokens; with the work
+	// service it also mounts the MCP endpoint at /mcp, authenticated by those tokens (see mcp.go). Nil: neither.
+	Tokens apitoken.Store
+	// workOverride replaces the work service in tests.
+	workOverride work.Service
 }
 
 type server struct {
@@ -135,6 +142,8 @@ type server struct {
 	tapdBox *secretBox
 	// intakeBox seals the Linear and Jira credentials of the intake list (see intake.go).
 	intakeBox *secretBox
+	// work is the work API every surface shares (core/work): the MCP server runs on it (see mcp.go).
+	work work.Service
 }
 
 // New returns the HTTP handler: the API of h with the product on top.
@@ -281,6 +290,7 @@ func (s *server) Install(hs *httpapi.Server) error {
 	s.routeWorkflows()
 	s.routeOnboarding()
 	s.routeGitHosts()
+	s.routeMCP()
 	if s.opt.Supervisor != nil {
 		s.sup = s.opt.Supervisor
 		s.routeSupervisor()

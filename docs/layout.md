@@ -34,7 +34,7 @@ engine/                        the reusable intelligence
   eventlog/ queue/ approvals/   (interfaces and in-memory implementations only)
 coding/                        the coding toolset: sandboxtools (read/write/edit/search/exec/jobs), gitsafe, codecheck
 adapters/                      implementations of the ports
-  store/{memstore,filestore,pgstore,teamstore,factorystore,capstore,reqstore,rolestore,recipestore,workflowstore,executorstore,githoststore}   memory, durable local files, Postgres
+  store/{memstore,filestore,pgstore,teamstore,factorystore,capstore,reqstore,rolestore,recipestore,workflowstore,executorstore,githoststore,tokenstore}   memory, durable local files, Postgres
   redisx/                      Redis: queue + bus, event log, coordinator, job list, skill installs
   sandbox/{local,opensandbox,backends}   your machine (trusted), OpenSandbox (remote), the SANDBOX_BACKEND registry
   blobs/s3blobs/               S3-compatible blob store
@@ -48,6 +48,7 @@ hosts/                         ways to drive the engine, and the contract front 
   client/ (the Client contract + HTTP implementation)   inproc/ (Client over a harness in this process)   clienttest/ (conformance suite)
   tui/ (terminal)   httpapi/ (HTTP + SSE + embedded UI; a Policy/Extension seam)   worker/ (headless queue consumer)
 app/product/                   the team product on top of hosts/httpapi: OIDC, projects, audit, feed, assistant, connectors, memory review
+app/product/mcpserver/         the work tools, served over MCP at /mcp (personal access tokens) and as harness tools for the assistant (docs/mcp.md)
 app/cmd/harness  app/cmd/harness-web  app/cmd/harness-worker  app/cmd/bench   binaries (module app, with app/product);  app/cmd/gen-ts = the TypeScript type generator;  bench/ longtest/ = benchmark and long-session tests
 web/                           the React app; `make web` builds it into hosts/httpapi/ui (not committed); its API types
                                (web/src/api/generated.ts) are generated from the Go DTOs: `make gen`

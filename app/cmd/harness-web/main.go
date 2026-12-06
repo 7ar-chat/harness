@@ -158,6 +158,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	prod.Roles, prod.Executors = bt.roles, bt.executors
 	prod.GitHosts = bt.githosts
 	prod.Recipes = bt.recipes
+	if bt.tokens != nil {
+		prod.Tokens = bt.tokens
+	}
 	if bt.notifications != nil {
 		prod.Notifications = &product.NotificationsOptions{Store: bt.notifications, AllowPrivate: getenv("HARNESS_NOTIFY_ALLOW_PRIVATE") == "1"}
 	}
