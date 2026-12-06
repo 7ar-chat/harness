@@ -1,6 +1,6 @@
 // Panels of the session view's right-hand side: the changes and files, plan, project memory, activity.
 import { formatDistanceToNowStrict } from "date-fns";
-import { Activity, AppWindow, CheckCircle2, ChevronRight, Circle, CircleDot, Download, ExternalLink, File as FileIcon, FileDiff, Folder, FolderOpen, ListTodo, RefreshCw } from "lucide-react";
+import { Activity, AppWindow, CheckCircle2, ChevronRight, Circle, CircleDot, Download, Eye, ExternalLink, File as FileIcon, FileDiff, Folder, FolderOpen, ListTodo, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { NodeApi, Tree, type NodeRendererProps } from "react-arborist";
 import { api, downloadFile, authHeaders } from "@/api/client";
@@ -57,7 +57,7 @@ function Preview({ threadId, node, onClose }: { threadId: string; node: TreeNode
         if (isImage(node.name)) {
           const url = await blobToDataUrl(await r.blob());
           if (alive) setState({ img: url });
-        } else if (node.size > 300_000) {
+        } else if ((node.size || Number(r.headers.get("Content-Length") ?? 0)) > 300_000) {
           if (alive) setState({ err: "Too large to preview. Download it instead." });
         } else {
           const t = await r.text();
@@ -89,29 +89,41 @@ function Preview({ threadId, node, onClose }: { threadId: string; node: TreeNode
   );
 }
 
-/** The files the agent changed in this session with their +/- line counts; a click opens that file's diff. */
-export function ChangesList({ changes, onOpen }: { changes: Changes; onOpen?: (path: string) => void }) {
+/** The files the agent changed in this session with their +/- line counts; a click opens that file's diff, the eye previews the file as it is now. */
+export function ChangesList({ changes, onOpen, onPreview }: { changes: Changes; onOpen?: (path: string) => void; onPreview?: (path: string) => void }) {
   return (
     <section aria-label="Changes" className="p-2">
-      <h3 className="flex items-center gap-2 px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <h2 className="flex items-center gap-2 px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         Changes
         <span className="font-normal normal-case tracking-normal">{plural(changes.files.length, "file")}</span>
         <DiffStat added={changes.added} removed={changes.removed} className="ml-auto font-normal normal-case tracking-normal" />
-      </h3>
+      </h2>
       <ul className="space-y-px">
         {changes.files.map((f) => (
-          <li key={f.path}>
+          <li key={f.path} className="flex min-w-0 items-center gap-0.5">
             <button
               type="button"
               onClick={() => onOpen?.(f.path)}
-              className="flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`Open the diff of ${f.path}`}
             >
               <FileDiff className="size-3.5 shrink-0 text-muted-foreground" />
               <PathLabel path={f.path} />
-              {f.edits > 1 ? <span className="shrink-0 text-[11px] text-muted-foreground">{plural(f.edits, "edit")}</span> : null}
-              <DiffStat added={f.added} removed={f.removed} className="ml-auto pl-2 text-[11px]" />
             </button>
+            {/* beside the button, not in it: the button's name is its path, and the numbers are not part of that name */}
+            {f.edits > 1 ? <span className="shrink-0 text-[11px] text-muted-foreground">{plural(f.edits, "edit")}</span> : null}
+            <DiffStat added={f.added} removed={f.removed} className="pl-2 pr-1 text-[11px]" />
+            {onPreview ? (
+              <button
+                type="button"
+                onClick={() => onPreview(f.path)}
+                className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`Preview ${f.path}`}
+                title="Preview the file as it is now"
+              >
+                <Eye className="size-3.5" />
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -130,6 +142,7 @@ export function FilesPanel({ threadId, refreshKey, changes, onOpenChange }: { th
   const hasChanges = !!changes?.files.length;
   const [nodes, setNodes] = useState<TreeNode[] | null>(null);
   const [showTree, setShowTree] = useState(false);
+  const [preview, setPreview] = useState<TreeNode | null>(null);
   const load = useCallback(
     async (path: string) => (await api.get<WorkspaceFile[]>(`/threads/${threadId}/files?path=${encodeURIComponent(path)}`)).map(toNode),
     [threadId],
@@ -151,8 +164,9 @@ export function FilesPanel({ threadId, refreshKey, changes, onOpenChange }: { th
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className={cn("shrink-0 overflow-y-auto", treeOpen && "max-h-[45%] border-b")}>
-        <ChangesList changes={changes!} onOpen={onOpenChange} />
+        <ChangesList changes={changes!} onOpen={onOpenChange} onPreview={(p) => setPreview({ id: p, path: p, name: p.split("/").pop() || p, size: 0, isDir: false })} />
       </div>
+      <Preview threadId={threadId} node={preview} onClose={() => setPreview(null)} />
       {nodes?.length ? (
         few ? (
           <button type="button" aria-expanded={showTree} onClick={() => setShowTree(!showTree)} className="flex shrink-0 items-center gap-1.5 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground">

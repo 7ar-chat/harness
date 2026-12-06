@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startFakeLlm } from "./fakellm.mjs";
 import { runP } from "./p-scenarios.mjs";
+import { runW } from "./w-scenarios.mjs";
 import { runShots } from "./shots.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -300,16 +301,17 @@ async function main() {
 
   // b. tool card
   await step("b. the write_file tool call is a card that expands to its arguments and result", async () => {
-    // the tool steps of a reply are folded under "Worked N step(s)"
-    await page.getByRole("button", { name: /Worked/ }).first().click();
-    const card = page.getByRole("button", { name: /write_file/ });
+    // A single step is shown as it is (only a long run of steps folds behind "Worked · N steps"); a write reads
+    // "Wrote <path> +N −M" and opens on the diff of what it wrote (its arguments) and what the tool answered (its result).
+    const card = page.getByRole("button", { name: /^Wrote\s*report\.md/ });
     await visible(card, "the write_file card");
+    eq(await card.count(), 1, "one write_file card");
     eq(await card.first().getAttribute("aria-expanded"), "false", "card starts collapsed");
     await card.first().click();
     eq(await card.first().getAttribute("aria-expanded"), "true", "card expanded");
-    // arguments (JSON) and result (JSON from the tool) are both shown as <pre>
-    await visible(page.locator("pre").filter({ hasText: '"content":"# Report v1\\n"' }), "the arguments");
-    await visible(page.locator("pre").filter({ hasText: "bytesWritten" }), "the tool result");
+    const body = page.locator('[data-kind="edit"]');
+    await visible(body.getByText("# Report v1"), "the arguments: the written content in the diff");
+    await visible(body.locator("pre").filter({ hasText: "bytesWritten" }), "the tool result");
     const t = await thread(sessionState.w);
     const call = t.messages.find((m) => m.toolCalls?.length)?.toolCalls[0];
     eq(call?.function?.name ?? call?.name, "write_file", "stored tool call name");
@@ -318,12 +320,21 @@ async function main() {
   // c. artifact in the files panel
   await step("c. report.md appears in the files panel and previews", async () => {
     eq(fs.readFileSync(findFile("report.md") ?? "missing-report.md", "utf8"), "# Report v1\n", "file on disk");
-    const row = page.getByRole("treeitem").filter({ hasText: "report.md" });
-    await visible(row, "report.md in the files panel");
-    await row.first().click();
+    // The Files tab leads with what the agent changed; a small workspace's tree folds behind "Workspace N entries".
+    const changes = page.getByRole("region", { name: "Changes" });
+    await visible(changes.getByRole("button", { name: "Open the diff of report.md" }), "report.md in the files panel's changes");
+    await changes.getByRole("button", { name: "Preview report.md" }).click();
     const dlg = page.getByRole("dialog");
     await visible(dlg.getByText("# Report v1"), "the file preview");
     await visible(dlg.getByRole("heading", { name: "report.md" }), "preview title");
+    await page.keyboard.press("Escape");
+    await gone(dlg, "preview closed");
+    // and the workspace tree still has it, previewable from there too
+    await page.getByRole("button", { name: /^Workspace/ }).click();
+    const row = page.getByRole("treeitem").filter({ hasText: "report.md" });
+    await visible(row, "report.md in the workspace tree");
+    await row.first().click();
+    await visible(dlg.getByText("# Report v1"), "the file preview from the tree");
     const files = await api(`/threads/${sessionState.w}/files?path=`);
     if (!files.some((f) => f.name === "report.md")) throw new Error(`files API lacks report.md: ${JSON.stringify(files)}`);
     await page.keyboard.press("Escape");
@@ -377,20 +388,19 @@ async function main() {
     await page.goto(`${base}/#/t/${sessionState.w}`);
     await page.reload();
     await visible(page.getByText("please write a file", { exact: true }), "user message after reload");
-    await page.getByRole("button", { name: /Worked/ }).first().click();
-    await visible(page.getByRole("button", { name: /write_file/ }), "tool card after reload");
+    await visible(page.getByRole("button", { name: /^Wrote\s*report\.md/ }), "tool card after reload");
     await visible(page.getByText("I wrote report.md and nothing else."), "answer after reload");
-    await visible(page.getByRole("treeitem").filter({ hasText: "report.md" }), "file after reload");
+    await visible(page.getByRole("region", { name: "Changes" }).getByRole("button", { name: "Open the diff of report.md" }), "file after reload");
     // the transcript shows each message once
     eq(await page.getByText("I wrote report.md and nothing else.").count(), 1, "answer rendered once");
-    eq(await page.getByRole("button", { name: /write_file/ }).count(), 1, "tool card rendered once");
+    eq(await page.getByRole("button", { name: /^Wrote\s*report\.md/ }).count(), 1, "tool card rendered once");
     // and the deny conversation, with its tool card and both answers
     await page.goto(`${base}/#/t/${sessionState.d}`);
     await page.reload();
     await visible(page.getByText("Understood, I did not run it."), "denied answer after reload");
     await visible(page.getByText("Hello from the fake model."), "follow-up answer after reload");
-    await page.getByRole("button", { name: /Worked/ }).first().click();
-    await visible(page.getByRole("button", { name: /execute_command/ }), "execute_command card after reload");
+    // execute_command is a command row: "$ <the command>"
+    await visible(page.locator('[data-kind="command"]').getByRole("button", { name: /node -e .*denied\.txt/ }), "execute_command card after reload");
   });
 
   // f. unknown thread id
@@ -703,7 +713,7 @@ async function main() {
     await page.goto(`${base}/#/usage`);
     await page.reload();
     await visible(page.getByRole("heading", { name: "Usage" }), "the usage page");
-    await visible(page.getByText("Scheduled tasks").locator("xpath=..").getByText(/1 runs/), "one scheduled run counted");
+    await visible(page.getByText("Scheduled tasks").locator("xpath=..").getByText(/^1 run$/), "one scheduled run counted");
     await visible(page.getByLabel("By kind of work").getByText(/^\$0\.0/).first(), "a scheduled-task cost");
     await page.goto(`${base}/#/p/${hp}?tab=usage`);
     await page.reload();
@@ -1565,8 +1575,16 @@ async function main() {
     await canvas.getByRole("button", { name: "Step Sign-off" }).click();
     const sign = page.getByRole("region", { name: "Step Sign-off" });
     await sign.getByRole("button", { name: "Take over" }).click();
-    await page.getByRole("alertdialog").getByLabel("The result").fill("Signed off by hand.");
-    await page.getByRole("alertdialog").getByRole("button", { name: "Mark as done" }).click();
+    // taking over opens a dialog with a shell in the step's workspace and the result to hand on
+    const takeover = page.getByRole("dialog", { name: "Take over Sign-off" });
+    await visible(takeover.getByRole("application", { name: "Terminal" }), "the take-over terminal");
+    // the shell answers, and xterm's styles apply under the CSP (a blocked inline <style> would be a console error)
+    const term = takeover.getByRole("application", { name: "Terminal" });
+    await term.click();
+    await page.keyboard.type("echo e2e-$((40+2))\n");
+    await visible(term.locator(".xterm-rows").getByText(/^e2e-42\s*$/), "the shell's output in the terminal");
+    await takeover.getByLabel("The result").fill("Signed off by hand.");
+    await takeover.getByRole("button", { name: "Mark as done" }).click();
     await poll(async () => (await runOf(hp, runId)).state === "done", "the run is done after the take-over");
     const s = stepOf(await runOf(hp, runId), "signoff");
     eq([s.manual, s.result], [true, "Signed off by hand."], "the taken-over step");
@@ -1823,7 +1841,9 @@ async function main() {
     await page.reload();
     await visible(composer, "composer");
     const explorer = page.getByRole("navigation", { name: "Explorer" });
-    await visible(explorer.getByText(/Personal\. Pick a project/), "the explorer is in the Personal context");
+    // (the switcher reads "Personal" and the explorer lists the personal sessions)
+    await visible(page.getByRole("button", { name: /^Switch project: Personal/ }), "the switcher says Personal");
+    await visible(explorer.getByRole("region", { name: "Personal sessions" }), "the explorer is in the Personal context");
     eq(await explorer.getByRole("link", { name: "Workflows", exact: true }).count(), 0, "no project's Workflows in the personal context");
     eq(await page.getByTestId("agent-role").count(), 0, "no role chip before a role is used");
     // My roles: same editor, caller's own roles
@@ -1956,6 +1976,7 @@ async function main() {
     eq((await api(`/projects/${pid}/digest`)).digests.length, 1, "one digest after Send anyway");
     expectStatus(since, 409);
   });
+  await runW({ problems, expectStatus, step, browser, base, post, api, visible, gone, poll, eq, watch, onboarded, T, fake });
   await runP({ step, browser, base, post, api, visible, gone, poll, eq, watch, onboarded, T, proj, tmp, fake });
 
   // Opt-in: E2E_SHOTS=<dir> saves a screenshot of every screen (shots.mjs); nothing is asserted.

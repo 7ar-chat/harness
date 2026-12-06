@@ -9,7 +9,7 @@ import type { AccessToken } from "@/api/types";
 import { Spinner } from "@/components/app/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -69,7 +69,7 @@ function Snippet({ title, hint, text }: { title: string; hint?: string; text: st
         <CopyButton text={text} label={`Copy the ${title} setup`} />
       </div>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-      <pre className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-xs whitespace-pre" aria-label={`${title} setup`}>
+      <pre tabIndex={0} className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-xs whitespace-pre focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${title} setup`}>
         {text}
       </pre>
     </div>
@@ -118,9 +118,10 @@ export function AccessTokensCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        {/* a real heading (CardTitle is a div): the snippets' h3 headings come under it, after the page's h1 */}
+        <h2 data-slot="card-title" className="flex items-center gap-2 leading-none font-semibold">
           <Plug className="size-4" /> Access tokens · Connect an MCP client
-        </CardTitle>
+        </h2>
         <CardDescription>
           Control your agents from Claude Desktop, Claude Code, Cursor or any MCP client: see what waits for you, start work and act on it. A token acts as you; approvals from a chat are limited by each project's remote-approval setting.
         </CardDescription>

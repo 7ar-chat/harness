@@ -70,8 +70,8 @@ export function OutcomeStrip({ status, running, phase, outcome, usage, model, br
           <button type="button" onClick={onShowChanges} className="inline-flex items-center gap-1.5 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${plural(changes.files.length, "file")} changed, show the changes`}>
             <FileDiff className="size-3.5" />
             <span className="text-foreground">{plural(changes.files.length, "file")}</span>
-            <DiffStat added={changes.added} removed={changes.removed} />
           </button>
+          <DiffStat added={changes.added} removed={changes.removed} className="ml-1.5" />
         </Seg>
       ) : null}
       {pr?.url || pr?.number ? (

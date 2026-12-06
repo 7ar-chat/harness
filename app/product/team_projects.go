@@ -267,6 +267,11 @@ func (s *server) patchProject(w http.ResponseWriter, r *http.Request, c Caller) 
 		}
 		body.ExtraRepos = &clean
 	}
+	// Without Slack an unchanged (typically empty) channel is not an error: the settings form always sends it, so refusing
+	// it would make every other setting (remote approvals, the name...) impossible to save.
+	if body.SlackChannel != nil && s.sk == nil && strings.TrimSpace(*body.SlackChannel) == strings.TrimSpace(p.SlackChannel) {
+		body.SlackChannel = nil
+	}
 	if body.SlackChannel != nil {
 		if s.sk == nil {
 			writeError(w, http.StatusNotImplemented, "not_configured", "Slack is not configured on this server.")

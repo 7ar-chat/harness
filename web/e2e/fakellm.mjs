@@ -32,12 +32,26 @@ export function script(body) {
   if (!body.tools?.length) return { text: ["A title"], call: null };
   if (last.role === "tool") return closing(msgs, textOf(last.content));
   const user = textOf([...msgs].reverse().find((m) => m.role === "user")?.content);
+  // The assistant's work tools (the w* scenarios): "assistant list work", "assistant start work pid=<id> title=<one word>",
+  // "assistant approve <kind> <id> pid=<project>" (act_on_work approve: confirmed in the chat first).
+  if (user.includes("assistant list work")) return { call: { name: "list_work", args: { include_closed: true } } };
+  if (user.includes("assistant start work")) {
+    const pid = /pid=(\S+)/.exec(user)?.[1] ?? "";
+    const title = /title=(\S+)/.exec(user)?.[1] ?? "Assistant task";
+    return { call: { name: "create_work", args: { project_id: pid, title, body: `Do ${title} please` } } };
+  }
+  if (user.includes("assistant cancel")) {
+    const m = /cancel (\w+) (\S+)/.exec(user);
+    return { call: { name: "act_on_work", args: { kind: m?.[1] ?? "task", id: m?.[2] ?? "", action: "cancel" } } };
+  }
   if (user.includes("write a file"))
     return { call: { name: "write_file", args: { path: "report.md", content: "# Report v1\n" } } };
   if (user.includes("edit the report")) return { call: { name: "edit_file", args: { path: "report.md", oldText: "# Report v1", newText: "# Report v2\n\nMore detail." } } };
   if (user.includes("run the risky script")) return { call: { name: "execute_command", args: { command: `node -e "require('fs').writeFileSync('denied.txt','ran')"` } } };
   if (user.includes("run the script")) return { call: { name: "execute_command", args: { command: `node -e "require('fs').writeFileSync('ran.txt','ran')"` } } };
   if (user.includes("publish the page")) return { call: { name: "write_file", args: { path: "page.html", content: "<h1>E2E page</h1><p>published by the agent</p>\n" } } };
+  // held until release() or until its own connection closes (a cancelled run); unlike "slow reply", the end of ANOTHER reply does not free it
+  if (user.includes("hang until released")) return { text: ["Hung ", "reply ", "released."], hang: true };
   if (user.includes("slow reply")) return { text: ["Slow ", "reply ", "finally ", "done."], hold: true };
   if (user.includes("queued alpha")) return { text: ["Alpha ", "answer."] };
   if (user.includes("queued beta")) return { text: ["Beta ", "answer."] };
@@ -62,6 +76,9 @@ function closing(msgs, result) {
     const denied = /den(y|ied)|reject|not approved|refus/i.test(result) && !/ran-ok/.test(result);
     return { text: denied ? ["Understood, ", "I did not run it."] : ["The script ", "finished."] };
   }
+  if (name === "list_work") return { text: ["Listed ", "your work."] };
+  if (name === "create_work") return { text: [/related|blocked|acknowledg/i.test(result) ? "Related work exists, " : "Started ", "the work."] };
+  if (name === "act_on_work") return { text: [/denied|not approved|refus|declin/i.test(result) ? "I did not do it." : "Done, ", "it is cancelled."] };
   return { text: ["Done."] };
 }
 
@@ -70,6 +87,7 @@ export async function startFakeLlm() {
   let seq = 0;
   let gate = null; // { release, held } of the reply currently held
   const waiters = [];
+  const hung = new Set(); // replies held by "hang until released"
 
   const sse = (res, obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
   const chunk = (id, delta, finish = null) => ({
@@ -116,6 +134,7 @@ export async function startFakeLlm() {
     } else {
       for (let i = 0; i < s.text.length; i++) {
         if (s.hold && i === s.text.length - 1) await holdHere();
+        if (s.hang && i === s.text.length - 1) await new Promise((r) => (hung.add(r), res.on("close", r)));
         await delay(30);
         sse(res, chunk(id, { content: s.text[i] }));
       }
@@ -162,7 +181,7 @@ export async function startFakeLlm() {
     requests,
     /** Resolves once a reply is held before its last piece. */
     held: () => (gate ? Promise.resolve() : new Promise((r) => waiters.push(r))),
-    release: () => gate?.release(),
+    release: () => (gate?.release(), hung.forEach((r) => r()), hung.clear()),
     close: () => new Promise((r) => (server.closeAllConnections?.(), server.close(r))),
   };
 }
