@@ -338,6 +338,8 @@ func FactoryFeature(o FactoryOptions) Feature {
 		// A task that ended for good has no further use for its sandbox.
 		observers = append(observers, sandboxReleaser{h: func() *Harness { return spawner.H }, st: o.Store})
 
+		// The checkout reads what a task's workspace holds beyond its base (set below, once the forge is wired).
+		var inspector *forge.Checkout
 		svc := tasks.New(tasks.Options{
 			Store: o.Store, Spawner: spawner,
 			Admit: func(ctx context.Context, taskID string) (bool, string) { return guard.Check(ctx, taskID) },
@@ -347,6 +349,20 @@ func FactoryFeature(o FactoryOptions) Feature {
 					return "", err
 				}
 				return lastAssistantText(msgs), nil
+			},
+			HasChanges: func(ctx context.Context, t factory.Task) (bool, bool) {
+				if inspector == nil || t.ThreadID == "" || t.Repo == "" {
+					return false, false
+				}
+				sb, err := b.Sandboxes.Get(ctx, t.ThreadID)
+				if err != nil {
+					return false, false // no sandbox (the agent never ran a command), or unreachable: unknown
+				}
+				ch, err := inspector.Inspect(ctx, t.ThreadID, sb)
+				if err != nil {
+					return false, false
+				}
+				return ch.Any(), true
 			},
 			Models: cfg.LLMModels, DefaultModel: cfg.LLMDefaultModel,
 			Escalator: o.Escalator, Observers: observers, Deliver: o.DeliverToSession, OnState: o.OnTaskState,
@@ -503,6 +519,7 @@ func FactoryFeature(o FactoryOptions) Feature {
 			})
 			onEvent = f.Loop.OnEvent
 			checkout := &forge.Checkout{Auth: o.Auth, Store: o.Store, Hosts: o.Hosts}
+			inspector = checkout
 			if o.AdoptSession != nil {
 				checkout.Session = func(ctx context.Context, threadID string) *factory.ThreadInfo {
 					ad, err := o.AdoptSession(ctx, threadID)

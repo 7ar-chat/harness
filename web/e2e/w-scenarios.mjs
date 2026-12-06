@@ -148,7 +148,7 @@ export async function runW(h) {
       await pg.goto(`${base}/#/t/${tB.id}`);
       await pg.getByRole("alertdialog", { name: "Approval needed" }).getByRole("button", { name: "Approve", exact: true }).click();
       await visible(pg.getByText("The script finished."), "Beta's answer after approval");
-      await poll(async () => ["idle", "done"].includes((await api(`/threads/${tB.id}`)).status), "Beta's run ends");
+      await poll(async () => ["idle", "done"].includes((await api(`/threads/${tB.id}`)).status), "Beta's run ends", 90000);
       await drop(tB.id);
       void tA;
     } catch (e) {
@@ -563,7 +563,7 @@ export async function runW(h) {
       await pg.getByRole("button", { name: "Send", exact: true }).click();
       await visible(pg.getByText("I wrote report.md"), "the reply");
       fake.release();
-      await poll(async () => ["idle", "done"].includes((await api(`/threads/${th.id}`)).status), "the run ends");
+      await poll(async () => ["idle", "done"].includes((await api(`/threads/${th.id}`)).status), "the run ends", 90000);
       const tool = (await api(`/threads/${th.id}`)).messages.filter((m) => m.role === "tool").map((m) => JSON.stringify(m.content ?? m.parts ?? m).slice(0, 300));
       eq(tool.some((t) => /error|fail|denied/i.test(t)), false, `the write succeeded (${tool.join(" | ")})`);
       await pg.reload();

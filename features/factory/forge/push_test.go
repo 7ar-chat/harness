@@ -465,3 +465,65 @@ func TestSetupAndPushRefuseAMalformedRepository(t *testing.T) {
 		t.Fatalf("notice = %q, commands = %d", notice, len(sb.cmds))
 	}
 }
+
+func TestPushRefusesCommitsThatChangeNoFile(t *testing.T) {
+	// Arrange: one empty commit ahead of the base, the trees are equal
+	c, _ := pushEnv(t, factory.ThreadInfo{ThreadID: "th1", TaskID: "t", Repo: repo, BaseBranch: "main", Branch: "har/abc"})
+	sb := gitSandbox("dirty=0\nahead=1\nchanged=0\n", "", 0)
+
+	// Act
+	_, err := c.Push(context.Background(), "th1", sb)
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "change no file") || !strings.Contains(err.Error(), "empty commit") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(sb.cmds) != 1 || strings.Contains(sb.cmds[0].Command, " push ") {
+		t.Fatalf("commands = %d, the push must not run", len(sb.cmds))
+	}
+}
+
+func TestPushWithoutAChangedLineStillFollowsTheCommitCount(t *testing.T) {
+	// Arrange: an older inspect output has no changed= line
+	c, _ := pushEnv(t, factory.ThreadInfo{ThreadID: "th1", TaskID: "t", Repo: repo, BaseBranch: "main", Branch: "har/abc"})
+	sb := gitSandbox("dirty=0\nahead=2\n", "", 0)
+
+	// Act
+	_, err := c.Push(context.Background(), "th1", sb)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestInspectSaysWhatTheCheckoutHoldsBeyondItsBase(t *testing.T) {
+	tests := []struct {
+		name, out string
+		want      forge.Changes
+		any       bool
+	}{
+		{"clean", "dirty=0\nahead=0\nchanged=0\n", forge.Changes{}, false},
+		{"uncommitted", "dirty=2\nahead=0\nchanged=0\n", forge.Changes{Dirty: 2}, true},
+		{"an empty commit", "dirty=0\nahead=1\nchanged=0\n", forge.Changes{Ahead: 1}, false},
+		{"a real commit", "dirty=0\nahead=1\nchanged=1\n", forge.Changes{Ahead: 1, Differs: true}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			c, _ := pushEnv(t, factory.ThreadInfo{ThreadID: "th1", TaskID: "t", Repo: repo, BaseBranch: "main", Branch: "har/abc"})
+			sb := gitSandbox(tc.out, "", 0)
+
+			// Act
+			got, err := c.Inspect(context.Background(), "th1", sb)
+
+			// Assert
+			if err != nil || got != tc.want || got.Any() != tc.any {
+				t.Fatalf("got %+v any=%v err=%v, want %+v any=%v", got, got.Any(), err, tc.want, tc.any)
+			}
+			if len(sb.cmds) != 1 || strings.Contains(sb.cmds[0].Command, " push ") || sb.cmds[0].Env["BASE_REF"] != "origin/main" {
+				t.Fatalf("commands = %+v", sb.cmds)
+			}
+		})
+	}
+}

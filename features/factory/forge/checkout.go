@@ -321,6 +321,7 @@ if [ -n "$st" ]; then dirty=$(printf '%s\n' "$st" | wc -l | tr -d ' '); else dir
 ahead=$(git rev-list --count "$BASE_REF..HEAD")
 echo "dirty=$dirty"
 echo "ahead=$ahead"
+if git diff --quiet "$BASE_REF" HEAD; then echo "changed=0"; else echo "changed=1"; fi
 `
 
 // pushError tails git's message after redacting it.
@@ -389,12 +390,16 @@ func (c *Checkout) Push(ctx context.Context, threadID string, sb sandbox.Sandbox
 	if res.ExitCode != 0 {
 		return PushResult{}, errors.New(pushError("inspecting the checkout failed", out, token))
 	}
-	dirty, ahead, ok := parseInspect(out)
+	dirty, ahead, changed, ok := parseInspect(out)
 	if !ok {
 		return PushResult{}, errors.New(pushError("could not read the state of the checkout", out, token))
 	}
 	if ahead == 0 {
 		return PushResult{}, errors.New("nothing to push: commit your changes first")
+	}
+	if !changed {
+		return PushResult{}, errors.New("nothing to push: your commits change no file (an empty commit publishes nothing). " +
+			"If the task needs no change to the repository, do not open a pull request: finish and say so in your answer")
 	}
 
 	// --force-with-lease is acceptable only because the branch is the
@@ -414,6 +419,52 @@ func (c *Checkout) Push(ctx context.Context, threadID string, sb sandbox.Sandbox
 		return PushResult{}, errors.New(pushError("git push failed (exit "+strconv.Itoa(res.ExitCode)+")", out, token))
 	}
 	return PushResult{Branch: branch, Ahead: ahead, Dirty: dirty}, nil
+}
+
+// Changes is what a thread's checkout holds beyond its base.
+type Changes struct {
+	// Dirty is the number of uncommitted changes.
+	Dirty int
+	// Ahead is the number of commits beyond the base.
+	Ahead int
+	// Differs is whether the committed tree differs from the base's.
+	Differs bool
+}
+
+// Any says whether there is work to publish or to lose: uncommitted changes, or commits that change a file.
+func (c Changes) Any() bool { return c.Dirty > 0 || c.Differs }
+
+// Inspect reads what the thread's checkout holds beyond its base, without any credential.
+func (c *Checkout) Inspect(ctx context.Context, threadID string, sb sandbox.Sandbox) (Changes, error) {
+	ti := c.info(ctx, threadID)
+	if ti == nil && c.Session != nil {
+		ti = c.Session(ctx, threadID)
+	}
+	if ti == nil {
+		return Changes{}, errors.New("this thread has no repository")
+	}
+	baseRef := "origin/HEAD"
+	if ti.BaseBranch != "" {
+		if !validRef(ti.BaseBranch) {
+			return Changes{}, fmt.Errorf("the base branch name %q is not valid", ti.BaseBranch)
+		}
+		baseRef = "origin/" + ti.BaseBranch
+	}
+	ictx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	out, res, err := execOut(ictx, sb, sandbox.ExecRequest{Command: inspectScript, Timeout: time.Minute,
+		Env: withIsolatedConfig(map[string]string{"REPO_DIR": c.dir(), "BASE_REF": baseRef})})
+	if err != nil {
+		return Changes{}, fmt.Errorf("inspecting the checkout: %s", Redact(err.Error()))
+	}
+	if res.ExitCode != 0 {
+		return Changes{}, errors.New(pushError("inspecting the checkout failed", out, ""))
+	}
+	dirty, ahead, changed, ok := parseInspect(out)
+	if !ok {
+		return Changes{}, errors.New(pushError("could not read the state of the checkout", out, ""))
+	}
+	return Changes{Dirty: dirty, Ahead: ahead, Differs: changed}, nil
 }
 
 // pushPrelude defines gitx for the publishing command: GitHub's own helper, or the multi-host one.
@@ -451,9 +502,10 @@ func withIsolatedConfig(env map[string]string) map[string]string {
 	return env
 }
 
-// parseInspect reads the dirty= and ahead= lines of inspectScript.
-func parseInspect(out string) (dirty, ahead int, ok bool) {
-	var gotDirty, gotAhead bool
+// parseInspect reads the dirty=, ahead= and changed= lines of inspectScript. changed is whether HEAD's tree differs
+// from the base's (commits ahead can change no file: an empty commit); when the line is missing it follows ahead.
+func parseInspect(out string) (dirty, ahead int, changed, ok bool) {
+	var gotDirty, gotAhead, gotChanged bool
 	for _, line := range strings.Split(out, "\n") {
 		k, v, found := strings.Cut(strings.TrimSpace(line), "=")
 		if !found {
@@ -468,9 +520,14 @@ func parseInspect(out string) (dirty, ahead int, ok bool) {
 			dirty, gotDirty = n, true
 		case "ahead":
 			ahead, gotAhead = n, true
+		case "changed":
+			changed, gotChanged = n > 0, true
 		}
 	}
-	return dirty, ahead, gotDirty && gotAhead
+	if !gotChanged {
+		changed = ahead > 0
+	}
+	return dirty, ahead, changed, gotDirty && gotAhead
 }
 
 // isProtected matches a branch against exact names and path.Match patterns.
