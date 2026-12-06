@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
-	"github.com/7ar-chat/harness/features/factory/policy"
 )
 
 // The remote-approval gate: what a person may decide about a project's work from a chat (the assistant, Telegram,
@@ -150,30 +150,30 @@ func (g *RemoteGate) safeCall(n *work.Need) error {
 // remoteSafeCall classifies a tool call with the factory policy and says whether it is safe to decide from a chat,
 // and otherwise why not.
 func remoteSafeCall(tool, input string, protected []string) (bool, string) {
-	a := policy.Classify(tool, toolArgs(tool, input))
+	a := harness.ClassifyToolCall(tool, toolArgs(tool, input))
 	switch a.Kind {
-	case policy.KindRead, policy.KindWriteWorkspace, policy.KindExec:
+	case "read", "write_workspace", "exec":
 		for _, p := range a.Paths {
-			if _, hit := policy.ProtectedMatch(protected, p); hit {
+			if _, hit := harness.ProtectedPath(protected, p); hit {
 				return false, "this call touches the protected path " + p
 			}
 		}
 		return true, ""
-	case policy.KindGitPush:
+	case "git_push":
 		return false, "this command pushes to a branch"
-	case policy.KindGitForcePush:
+	case "git_force_push":
 		return false, "this command force-pushes"
-	case policy.KindMerge:
+	case "merge":
 		return false, "this command merges"
-	case policy.KindSecrets:
+	case "secrets":
 		return false, "this call reads secrets"
-	case policy.KindDestructive:
+	case "destructive":
 		return false, "this command is destructive"
-	case policy.KindOutsideWorkspace:
+	case "outside_workspace":
 		return false, "this call acts outside the workspace"
-	case policy.KindPublish:
+	case "publish":
 		return false, "this command publishes"
-	case policy.KindNet:
+	case "net":
 		return false, "this call reaches the network"
 	}
 	return false, "this call is not one the policy knows to be safe"
