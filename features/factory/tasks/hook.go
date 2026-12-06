@@ -19,7 +19,8 @@ import (
 const waitingPrefix = "waiting for "
 
 // noPRFeedback is what a run that ended without a pull request is told.
-const noPRFeedback = "no pull request was opened: commit your work and call open_pr, which publishes your branch"
+const noPRFeedback = "no pull request was opened: commit your work and call open_pr, which publishes your branch. " +
+	"If the task needs no change to the repository, do not open one: finish and say so in your answer"
 
 // Hook returns the runtime hook that moves a task on when its run ends.
 func (s *Service) Hook() runtime.Hook { return endHook{s} }
@@ -148,11 +149,50 @@ func (s *Service) completedRun(ctx context.Context, t *factory.Task, intr *tools
 		}
 		return s.complete(ctx, t, answer)
 	case t.PR.Number == 0 && t.PR.URL == "":
-		return s.resume(ctx, t, noPRFeedback, 0)
+		return s.endedWithoutPR(ctx, t)
 	default:
 		// A fix pushed to the open pull request: CI and the reviewer judge it again.
 		return s.Review(ctx, t.ID, t.PR)
 	}
+}
+
+// noChangesNote is added to the answer of a task that finished with nothing to publish.
+const noChangesNote = "Done, no changes: the task changed no file, so no pull request was opened."
+
+// endedWithoutPR handles a run on a repository task that ended without a pull request. A run that left nothing to
+// publish is finished (done, no changes, no pull request, no retry): the workspace says so when the host can read
+// it, and a second run that again ends without one, after being told what to do, is judged the same way. Otherwise
+// the agent is told once to commit and call open_pr.
+func (s *Service) endedWithoutPR(ctx context.Context, t *factory.Task) error {
+	if s.opts.HasChanges != nil {
+		changed, known := s.opts.HasChanges(ctx, *t)
+		if known && !changed {
+			return s.completeNoChanges(ctx, t)
+		}
+		if known && changed {
+			return s.resume(ctx, t, noPRFeedback, 0)
+		}
+	}
+	if t.Feedback == noPRFeedback {
+		return s.completeNoChanges(ctx, t) // told once already: it is not going to publish anything
+	}
+	return s.resume(ctx, t, noPRFeedback, 0)
+}
+
+func (s *Service) completeNoChanges(ctx context.Context, t *factory.Task) error {
+	var answer string
+	if s.opts.Messages != nil {
+		var err error
+		if answer, err = s.opts.Messages(ctx, t.ThreadID); err != nil {
+			slog.Warn("tasks: reading the run's answer failed", "task", t.ID, "error", err)
+		}
+	}
+	if answer = strings.TrimSpace(answer); answer != "" {
+		answer = noChangesNote + "\n\n" + answer
+	} else {
+		answer = noChangesNote
+	}
+	return s.complete(ctx, t, answer)
 }
 
 func (s *Service) complete(ctx context.Context, t *factory.Task, result string) error {

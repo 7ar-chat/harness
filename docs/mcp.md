@@ -22,8 +22,8 @@ the person's project roles and each project's remote-approval setting.
 |---|---|---|
 | `list_work` | `project_id`, `kinds` (session, task, requirement, run), `states` (queued, running, needs_you, in_review, idle, done, failed, cancelled), `owner`, `query`, `include_closed`, `limit` (1-200) | One line per item, the ones waiting for a person first: kind, id, state and what it waits for, title, project, who is on it (owner, and where it was started from), how long it has been going ("started 2h ago", or when it ended), pull request, link |
 | `get_work` | `kind`, `id` | The detail: state, owner, when it started and its last activity, pull request, what it waits for (the pending tool call and its input, the question, the gate) and whether that can be answered from a chat, what was asked, the recent activity, sub-items, and the actions available from here |
-| `check_work` | `project_id`, `title`, `body`, `kind` (task, session, requirement), `role`, `parent_id` | The verdict (clear, related, duplicate, already_done, decided_against) and the related work: in progress, done, decisions against it. Creates nothing |
-| `create_work` | as `check_work`, plus `acknowledged` | The created item and its link; or, when the check blocks, **nothing created**: the related work and an acknowledgement token. The model must show the related work to the person and resubmit with `acknowledged` only after the person confirms |
+| `check_work` | `project_id`, `title`, `body`, `kind` (task, session, requirement), `role`, `parent_id`, `policy` | The verdict (clear, related, duplicate, already_done, decided_against) and the related work: in progress, done, decisions against it. Creates nothing |
+| `create_work` | as `check_work`, plus `acknowledged`; `policy` (tasks only): `sandboxed` (default) or `supervised` | The created item and its link; or, when the check blocks, **nothing created**: the related work and an acknowledgement token. The model must show the related work to the person and resubmit with `acknowledged` only after the person confirms |
 | `act_on_work` | `kind`, `id`, `action` (approve, deny, answer, steer, retry, raise_budget, gate_approve, gate_reject, merge, cancel), `text`, `budget_usd`, `budget_tokens` | What was done and the item's new state; or, when the action must be taken in the web app, a plain result saying so with the item's link |
 | `list_projects` | none | The projects the person is a member of, with their role and ids |
 | `whats_waiting` | `project_id`, `mine_only` | Everything waiting for a person (approvals, questions, gates, merges, budgets, repeated failures), grouped by project |
@@ -32,6 +32,13 @@ Argument schemas are closed (unknown arguments are refused) and validated on the
 back as tool results a model can read (`isError: true`), never as protocol errors: an unknown item ("Not found"), a role
 that does not allow it ("Not allowed"), invalid arguments ("Invalid request: ..."). A refusal of the remote-approval
 gatekeeper (`work.ErrWebOnly`) is not an error: the result says the action was not done and gives the link.
+A task is unattended. Under the default policy (`sandboxed`) its agent runs commands inside its sandbox **without asking
+anyone**; only pushes to protected branches, secrets, force-pushes, merges and the like are blocked. To approve what the
+agent does, create the task with `policy: supervised`: every command, file write and network call then waits for an
+approval, which shows up as work that needs the person (and, from the assistant, as a Confirm / Cancel prompt in
+Telegram or Slack where the project's remote-approval setting allows it). A chat cannot ask for `autonomous`.
+In the assistant, starting work, cancelling it and every other action are confirmed on a button; the confirmation says
+what will happen (for a task: whether it will ask before each command; for a cancel: where the task stands).
 Approvals are once: approving a tool "always" (for the rest of a run) is web-only in every setting, so no tool offers it.
 
 ## Authentication: personal access tokens

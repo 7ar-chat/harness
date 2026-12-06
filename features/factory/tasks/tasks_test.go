@@ -1078,3 +1078,69 @@ func TestPromptMarksAGitHubSourcedSpecAsOutsideDataButNotAManualOne(t *testing.T
 		})
 	}
 }
+
+func TestARepoTaskThatChangesNoFileIsDoneWithoutAPullRequestOrARetry(t *testing.T) {
+	// Arrange: the workspace is known to hold nothing to publish
+	e := newEnv(t, func(o *tasks.Options) {
+		o.HasChanges = func(context.Context, factory.Task) (bool, bool) { return false, true }
+	})
+	task := e.create(t, factory.Task{Title: "run echo hi", Repo: "acme/app"})
+	e.dispatch(t)
+
+	// Act
+	e.finish(t, task.ID, store.StatusCompleted, "", nil)
+
+	// Assert
+	got := e.task(t, task.ID)
+	if got.State != factory.StateDone {
+		t.Fatalf("state = %s, want done", got.State)
+	}
+	if !strings.Contains(got.Result, "no changes") || !strings.Contains(got.Result, "answer of thread-1") {
+		t.Errorf("result = %q, want the no-changes note and the answer", got.Result)
+	}
+	if got.Attempts != 1 || got.PR.Number != 0 {
+		t.Errorf("attempts=%d pr=%d, want 1 attempt and no pull request", got.Attempts, got.PR.Number)
+	}
+}
+
+func TestARepoTaskWithWorkToPublishIsToldToOpenThePullRequest(t *testing.T) {
+	// Arrange: the workspace holds a change
+	e := newEnv(t, func(o *tasks.Options) {
+		o.HasChanges = func(context.Context, factory.Task) (bool, bool) { return true, true }
+	})
+	task := e.create(t, factory.Task{Title: "fix", Repo: "acme/app"})
+	e.dispatch(t)
+
+	// Act
+	e.finish(t, task.ID, store.StatusCompleted, "", nil)
+
+	// Assert
+	got := e.task(t, task.ID)
+	if got.State != factory.StateReady || !strings.Contains(got.Feedback, "open_pr") {
+		t.Errorf("state=%s feedback=%q, want ready with the open_pr reminder", got.State, got.Feedback)
+	}
+}
+
+func TestWhenTheWorkspaceCannotBeReadTheAgentIsToldOnceThenTheTaskIsDoneWithNoChanges(t *testing.T) {
+	// Arrange: the host cannot tell what the workspace holds
+	e := newEnv(t, func(o *tasks.Options) {
+		o.HasChanges = func(context.Context, factory.Task) (bool, bool) { return false, false }
+	})
+	task := e.create(t, factory.Task{Title: "run echo hi", Repo: "acme/app"})
+	e.dispatch(t)
+	e.finish(t, task.ID, store.StatusCompleted, "", nil)
+	if got := e.state(t, task.ID); got != factory.StateReady {
+		t.Fatalf("after the first run state = %s, want ready (told once)", got)
+	}
+	e.clk.Advance(time.Hour)
+	e.dispatch(t)
+
+	// Act: the second run again ends without a pull request
+	e.finish(t, task.ID, store.StatusCompleted, "", nil)
+
+	// Assert: no third attempt
+	got := e.task(t, task.ID)
+	if got.State != factory.StateDone || got.Attempts != 2 {
+		t.Errorf("state=%s attempts=%d, want done after 2 attempts", got.State, got.Attempts)
+	}
+}

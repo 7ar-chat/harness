@@ -115,8 +115,8 @@ func (s *server) getThreadTeam(w http.ResponseWriter, r *http.Request, c Caller)
 		v.Status = "waiting_approval"
 	case th.PendingQuestion != nil:
 		v.Status = "waiting_input"
-	case th.ActiveRun != nil:
-		v.Status = th.ActiveRun.Status
+	case th.ActiveRun != nil && !store.IsTerminal(th.ActiveRun.Status):
+		v.Status = th.ActiveRun.Status // the same reading as statusOf: a run that already ended is not running
 	default:
 		v.Status = "idle"
 	}

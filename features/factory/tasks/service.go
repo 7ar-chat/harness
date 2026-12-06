@@ -40,6 +40,11 @@ type Options struct {
 	// that needs no pull request.
 	Messages func(ctx context.Context, threadID string) (lastAssistantText string, err error)
 
+	// HasChanges says whether the task's workspace holds work to publish (uncommitted changes, or commits that change
+	// a file). known false: the host cannot tell (nil: it never can). A run that ends without a pull request on a
+	// workspace known to hold none is finished as "done, no changes" instead of being retried.
+	HasChanges func(ctx context.Context, t factory.Task) (changed, known bool)
+
 	// Models, when not empty, lists the models a task may name; DefaultModel is
 	// used when it names none ("" lets the spawner choose).
 	Models       []string

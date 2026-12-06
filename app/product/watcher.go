@@ -29,6 +29,10 @@ import (
 // as a reminder when it still waits after Remind (default 24 h). With a FeedBus every replica scans, and the first to
 // claim an announcement makes it.
 //
+// There is no delay between noticing an item and telling the user beyond the scan (a minute, or the feed event) and the
+// digest they chose: with "immediate" the first batch goes at the next 15 s tick and later ones at most every Cooldown (2
+// minutes); the same need is never announced twice, and an item answered before its batch went out is dropped from it.
+//
 // Batches follow the user's digest preference (immediate, at most every Cooldown; hourly, on the hour; daily, at their
 // hour, in their time zone) and quiet hours. A batch is grouped by project, one line per item: what it is, whose it
 // is, what it needs, and whether it can be answered from the chat or needs the web (with the link). It goes
@@ -334,6 +338,20 @@ func (sv *Supervisor) forget(u string, seen map[string]bool) {
 	for k := range sv.told[u] {
 		if !strings.HasPrefix(k, "session:") && !seen[k] {
 			delete(sv.told[u], k)
+		}
+	}
+	// What was queued for the next batch but was answered, retried or cancelled meanwhile is not announced either.
+	if list := sv.pending[u]; len(list) > 0 {
+		kept := list[:0:0]
+		for _, e := range list {
+			if strings.HasPrefix(e.Key, "session:") || seen[e.Key] {
+				kept = append(kept, e)
+			}
+		}
+		if len(kept) == 0 {
+			delete(sv.pending, u)
+		} else {
+			sv.pending[u] = kept
 		}
 	}
 }

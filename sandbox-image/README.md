@@ -6,7 +6,7 @@ container per thread, created by the harness (`sandbox.OpenSandbox`, selected by
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | The sandbox images (`OPENSANDBOX_IMAGE`), two targets sharing layers: `base` (what every sandbox needs) and `office` (base plus the Office/PDF/data toolchain, Python and Node; the default build). Optional extra CA certificates in `certs/`, mirrors through build args (see the header of the file). |
+| `Dockerfile` | The sandbox images (`OPENSANDBOX_IMAGE`), three targets sharing layers: `base` (what every sandbox needs), `dev` (base plus Go, Node, make and a C compiler, for coding tasks: without it `gofmt` is missing and a task's pull request fails CI) and `office` (base plus the Office/PDF/data toolchain, Python and Node; the default build). Optional extra CA certificates in `certs/`, mirrors through build args (see the header of the file). |
 | `browser/` | The browser service (`harness-browser`): headless Chromium behind the Playwright MCP server, run by `docker-compose.prod.yml` next to `harness-web`. See [../docs/browser.md](../docs/browser.md). |
 | `browser-sandbox/` | The browser of a browser sandbox (`BROWSER_BACKEND=daytona\|e2b\|opensandbox`): Steel's Chromium with the Playwright MCP server attached to it, started on demand with `browser-up`. Steel's session viewer shows what the agent does. See [browser-sandbox/README.md](browser-sandbox/README.md). |
 | `steel/` | The Steel browser image (`harness-steel`) and its compose file: a Chromium the agent drives over a session API and CDP. Not a sandbox profile: it runs as its own service. See [steel/README.md](steel/README.md). |
@@ -16,6 +16,7 @@ Build and run locally:
 
 ```sh
 docker build --target base   -t harness-sandbox:base .     # 393 MB unpacked
+docker build --target dev    -t harness-sandbox:dev .      # for factory/coding tasks; Daytona: `daytona snapshot create harness-dev --image harness-sandbox:dev`, then DAYTONA_SNAPSHOT=harness-dev
 docker build --target office -t harness-sandbox:office .   # 2.79 GB unpacked (also what a plain `docker build .` makes)
 # run the OpenSandbox lifecycle server with opensandbox.toml (see its docs), then:
 export OPENSANDBOX_URL=http://127.0.0.1:18090

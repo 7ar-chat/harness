@@ -151,10 +151,10 @@ func sessionState(th *store.Thread) (work.State, *work.Need) {
 		return work.StateNeedsYou, &work.Need{Kind: work.NeedBlocked, Reason: "the last run failed"}
 	case store.StatusQueued:
 		return work.StateQueued, nil
-	case "idle":
-		return work.StateIdle, nil
-	default:
+	case store.StatusRunning:
 		return work.StateRunning, nil
+	default:
+		return work.StateIdle, nil // anything else is not a live run: never "running"
 	}
 }
 
@@ -271,6 +271,12 @@ func (s *server) taskEntry(t factory.Task, projectName, role string, th *store.T
 		it.Summary = t.Result
 	}
 	it.Summary = oneLine(it.Summary, 300)
+	if t.Attempts > 0 {
+		it.Progress = fmt.Sprintf("attempt %d", t.Attempts)
+		if t.MaxAttempts > 0 {
+			it.Progress += fmt.Sprintf(" of %d", t.MaxAttempts)
+		}
+	}
 	return workEntry{item: it, spec: t.Spec, task: &t, role: role}
 }
 

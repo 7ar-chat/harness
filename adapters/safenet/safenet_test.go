@@ -1,8 +1,7 @@
-package mcptools
+package safenet
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -11,11 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/7ar-chat/harness/config"
 )
-
-func cfgFor(url string) config.MCPServer { return config.MCPServer{Name: "x", URL: url} }
 
 func TestBlockedCoversEveryNonPublicRange(t *testing.T) {
 	cases := []struct {
@@ -208,21 +203,5 @@ func TestRedirectsAreLimitedAndNeverDowngradeToPlainHTTP(t *testing.T) {
 	plain := httptest.NewRequest("GET", "http://x.example/", nil)
 	if err := SafeCheckRedirect(httptest.NewRequest("GET", "http://y.example/", nil), []*http.Request{plain}); err != nil {
 		t.Errorf("http to http was refused: %v", err)
-	}
-}
-
-func TestListToolsReportsRejectedCredentialsAndHidesTheBody(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "bad key sk-secret-body", http.StatusUnauthorized)
-	}))
-	defer srv.Close()
-
-	_, err := listTools(context.Background(), cfgFor(srv.URL), "t", 5e9, http.DefaultTransport)
-
-	if !errors.Is(err, ErrRejected) {
-		t.Fatalf("error %v", err)
-	}
-	if strings.Contains(err.Error(), "sk-secret-body") {
-		t.Fatalf("the response body leaked: %v", err)
 	}
 }

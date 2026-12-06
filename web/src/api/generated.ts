@@ -1601,6 +1601,7 @@ export interface WorkDraft {
   body: string;
   role?: string;
   parentId?: string;
+  policy?: string;
   acknowledged?: string;
 }
 
@@ -1618,6 +1619,7 @@ export interface WorkItem {
   pr?: WorkPR;
   parentId?: string;
   summary?: string;
+  progress?: string;
   url: string;
   createdAt: string;
   updatedAt: string;

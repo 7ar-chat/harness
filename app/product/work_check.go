@@ -829,6 +829,11 @@ func (w *workService) create(ctx context.Context, actor work.Actor, d work.Draft
 		if d.Title == "" || d.Body == "" {
 			return work.Item{}, fmt.Errorf("%w: a task needs a title and a spec", work.ErrInvalid)
 		}
+		switch d.Policy {
+		case "", factory.PolicySandboxed, factory.PolicySupervised:
+		default:
+			return work.Item{}, fmt.Errorf("%w: a task's policy is sandboxed or supervised", work.ErrInvalid)
+		}
 	case work.KindSession:
 		if d.Body == "" && d.Title == "" {
 			return work.Item{}, fmt.Errorf("%w: a session needs a first message", work.ErrInvalid)
@@ -875,7 +880,7 @@ func (w *workService) create(ctx context.Context, actor work.Actor, d work.Draft
 	case work.KindTask:
 		f := s.factory()
 		t, _, err := f.Tasks.Create(ctx, factory.Task{
-			ProjectID: p.ID, Owner: actor.Login, Title: d.Title, Spec: d.Body, Role: d.Role,
+			ProjectID: p.ID, Owner: actor.Login, Title: d.Title, Spec: d.Body, Role: d.Role, Policy: d.Policy,
 			Repo: projectRepo(p), BaseBranch: p.DefaultBranch, Source: factory.Source{Kind: sourceOfChannel(actor.Channel)},
 		})
 		if err != nil {
