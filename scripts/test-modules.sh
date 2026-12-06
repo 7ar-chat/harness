@@ -10,8 +10,10 @@ root=$PWD
 PREFIX=github.com/7ar-chat/harness
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for m in "$@"; do
-  echo "== $m"
+# Each module is vetted and tested in its own process, all at once (go shares the build cache); the output of each
+# is printed whole when it ends, and the script fails when any module did.
+one() {
+  local m=$1 mf dep p
   mf="$tmp/$(echo "$m" | tr / _).mod"
   cp "$m/go.mod" "$mf"
   [ -f "$m/go.sum" ] && cp "$m/go.sum" "${mf%.mod}.sum"
@@ -24,4 +26,19 @@ for m in "$@"; do
     fi
   done
   (cd "$m" && GOWORK=off GOFLAGS=-mod=mod go vet -modfile="$mf" ./... && GOWORK=off GOFLAGS=-mod=mod go test -modfile="$mf" ./...)
+}
+pids=()
+for m in "$@"; do
+  # the modules are passed along so each one knows its siblings
+  ( one "$m" "${@}" ) >"$tmp/$(echo "$m" | tr / _).log" 2>&1 &
+  pids+=($!)
 done
+fail=0
+i=0
+for m in "$@"; do
+  wait "${pids[$i]}" || fail=1
+  echo "== $m"
+  cat "$tmp/$(echo "$m" | tr / _).log"
+  i=$((i + 1))
+done
+exit $fail
