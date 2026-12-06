@@ -156,3 +156,68 @@ func TestWorkOfAGoneProjectAndOddIDs(t *testing.T) {
 		t.Errorf("whats_waiting after a project is gone: %s", s)
 	}
 }
+
+// Hostile request bodies to /mcp and the work API answer with a 4xx, never a 5xx or a hang.
+func TestHostileBodies(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	secret := e.token("alice")
+	mcpPost := func(body string) int {
+		resp := e.do("", "POST", "/mcp", body, "Authorization", "Bearer "+secret, "Accept", "application/json, text/event-stream")
+		return resp.StatusCode
+	}
+	for name, body := range map[string]string{
+		"empty":      "",
+		"not json":   "{{{",
+		"array":      "[1,2,3]",
+		"huge":       `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"pad":"` + strings.Repeat("a", 2<<20) + `"}}`,
+		"unknown":    `{"jsonrpc":"2.0","id":1,"method":"nope","params":{}}`,
+		"bad params": `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_work","arguments":"x"}}`,
+		"no tool":    `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"drop_everything","arguments":{}}}`,
+	} {
+		if code := mcpPost(body); code >= 500 {
+			t.Errorf("mcp %s: %d", name, code)
+		}
+	}
+	for name, body := range map[string]string{
+		"empty": "", "array": "[]", "huge": `{"projectId":"` + e.project + `","title":"` + strings.Repeat("a", 3<<20) + `"}`,
+		"wrong types": `{"projectId":5,"title":[],"body":{}}`, "null": "null",
+	} {
+		for _, path := range []string{"/api/work", "/api/work/check"} {
+			if code, _ := e.api("alice", "POST", path, body); code >= 500 {
+				t.Errorf("%s %s: %d", path, name, code)
+			}
+		}
+	}
+	if code := e.mcpStatus("Bearer " + secret); code != 200 {
+		t.Errorf("the endpoint no longer answers after hostile bodies: %d", code)
+	}
+}
+
+// The web's own task route is serialized too (it checks and creates in two steps).
+func TestConcurrentWebTasksOfTheSameWorkMakeOne(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	var wg sync.WaitGroup
+	codes := make([]int, 8)
+	for i := range codes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes[i], _ = e.api([]string{"alice", "bob"}[i%2], "POST", "/api/projects/"+e.project+"/tasks",
+				`{"title":"Translate the onboarding emails","spec":"Translate every onboarding email into Spanish and German."}`)
+		}()
+	}
+	wg.Wait()
+	created := 0
+	for _, c := range codes {
+		if c == 201 {
+			created++
+		} else if c != 409 {
+			t.Fatalf("statuses %v", codes)
+		}
+	}
+	if created != 1 {
+		t.Fatalf("created %d tasks (statuses %v), want 1", created, codes)
+	}
+}
