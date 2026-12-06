@@ -64,9 +64,10 @@ func TestAssistantFromTelegramFollowsTheProjectsRemoteApprovals(t *testing.T) {
 	}
 	e.tg.press(111, kb[0].(map[string]any)["callback_data"].(string))
 	e.eventually("the greeting session to be approved", func() bool { return e.pending(echo, "alice") == nil })
-	if a := e.audit(); !strings.Contains(a, `"action":"work.approve"`) || !strings.Contains(a, `"via":"telegram"`) {
-		t.Fatalf("audit = %s", a)
-	}
+	e.eventually("the approval in the audit log", func() bool {
+		a := e.audit()
+		return strings.Contains(a, `"action":"work.approve"`) && strings.Contains(a, `"via":"telegram"`)
+	})
 }
 
 func TestAssistantFromTelegramCancelledConfirmationDoesNothing(t *testing.T) {
@@ -136,9 +137,8 @@ func TestAssistantFromSlackActsFromSlackAndConfirmsWithButtons(t *testing.T) {
 	}
 	e.slackPress(post, "U1", "Confirm")
 	e.eventually("the session to be approved", func() bool { return e.pending(echo, "alice") == nil })
-	if a := e.audit(); !strings.Contains(a, `"via":"slack"`) {
-		t.Fatalf("audit = %s", a)
-	}
+	// The audit entry is written just after the approval takes effect.
+	e.eventually("the approval in the audit log", func() bool { return strings.Contains(e.audit(), `"via":"slack"`) })
 
 	// The push is refused from Slack as well.
 	e.slackDM("U1", "approve push")

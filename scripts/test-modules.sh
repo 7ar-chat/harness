@@ -15,7 +15,7 @@ for m in "$@"; do
   mf="$tmp/$(echo "$m" | tr / _).mod"
   cp "$m/go.mod" "$mf"
   [ -f "$m/go.sum" ] && cp "$m/go.sum" "${mf%.mod}.sum"
-  for dep in "$@"; do
+  for dep in "$@" .; do
     [ "$dep" = "$m" ] && continue
     p=$PREFIX/$dep
     [ "$dep" = . ] && p=$PREFIX

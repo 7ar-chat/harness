@@ -154,7 +154,7 @@ func draftProps() map[string]*jsonschema.Schema {
 		"role":       str("Optional agent role of the project to run it with.", 100),
 		"parent_id":  str("Optional requirement id this work belongs to.", 200),
 		"policy": enum("Tasks only. sandboxed (default): the agent runs unattended and runs commands inside its sandbox WITHOUT asking anyone. "+
-			"supervised: every command, file write and network call of the task waits for a person's approval (it shows up as work that needs the person). "+
+			"supervised: every command that is not read-only, file write and network call of the task waits for a person's approval (it shows up as work that needs the person). "+
 			"Use supervised only when the person asks to approve what the agent does.", "sandboxed", "supervised"),
 	}
 }
