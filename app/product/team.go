@@ -194,8 +194,10 @@ func statusOf(t *store.Thread) string {
 		return "waiting_approval"
 	case t.PendingQuestion != nil:
 		return "waiting_input"
-	case t.ActiveRun != nil:
-		return t.ActiveRun.Status
+	case t.ActiveRun != nil && !store.IsTerminal(t.ActiveRun.Status):
+		return t.ActiveRun.Status // queued or running: the only statuses of a live run
+	case t.ActiveRun != nil && (t.ActiveRun.Status == store.StatusFailed || t.ActiveRun.Status == store.StatusInterrupted):
+		return "failed" // the reference to a run that already ended is not cleared yet: it ended badly
 	case t.LastRun != nil && (t.LastRun.Status == store.StatusFailed || t.LastRun.Status == store.StatusInterrupted):
 		return "failed"
 	}
