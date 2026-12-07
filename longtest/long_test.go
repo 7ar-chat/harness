@@ -211,6 +211,7 @@ func TestLongSessionWithoutMaskingCompactsRepeatedly(t *testing.T) {
 
 	// Assert
 	checkLongSession(t, o, 60000, 2)
+	checkResources(t, o)
 }
 
 func TestLongSessionInATightWindowMasksAndCompacts(t *testing.T) {

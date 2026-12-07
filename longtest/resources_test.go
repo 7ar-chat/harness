@@ -26,11 +26,10 @@ const (
 
 func mib(b uint64) float64 { return float64(b) / (1 << 20) }
 
-func TestLongSessionResourcesStayBounded(t *testing.T) {
-	// Arrange / Act
-	o := longtest.Run(t, longtest.Scenario{Steps: 150, Window: 60000, NoMask: true, Sample: true})
-
-	// Assert
+// checkResources asserts that a finished long session left the process bounded: its heap, its peak and its goroutines.
+// TestLongSessionWithoutMaskingCompactsRepeatedly runs it (the same 150 steps, window and masking: one run serves both).
+func checkResources(t *testing.T, o *longtest.Outcome) {
+	t.Helper()
 	if o.Status != "finished" {
 		t.Fatalf("status %q", o.Status)
 	}

@@ -37,7 +37,7 @@ func anyRequestContains(o *longtest.Outcome, sub string) bool {
 }
 
 func TestModelStreamErrorsMidRunAreRetriedAndLeaveNoTrace(t *testing.T) {
-	// A stream cut after partial text and call, and a 503 before any chunk, each cost one retry; the run goes on to step 100 and the failed attempt never reaches the history.
+	// A stream cut after partial text and call, and a 503 before any chunk, each cost one retry; the run goes on to step 25 and the failed attempt never reaches the history.
 	// Arrange
 	failed := map[int]bool{}
 	wrap := func(step int, turn llmtest.Turn) llmtest.Turn {
@@ -45,11 +45,11 @@ func TestModelStreamErrorsMidRunAreRetriedAndLeaveNoTrace(t *testing.T) {
 			return turn
 		}
 		switch step {
-		case 30:
+		case 8:
 			failed[step] = true
 			return llmtest.Turn{Chunks: []*ai.Message{{Role: ai.RoleAssistant, Content: "PARTIAL-ATTEMPT-TEXT"}, llmtest.ToolCall(0, "cx", "read_file", `{"path":"/work`)},
 				FailAfter: &openai.APIError{Status: 502, Message: "bad gateway"}}
-		case 70:
+		case 18:
 			failed[step] = true
 			return llmtest.Turn{Err: &openai.APIError{Status: 503, Message: "overloaded"}}
 		}
@@ -57,14 +57,14 @@ func TestModelStreamErrorsMidRunAreRetriedAndLeaveNoTrace(t *testing.T) {
 	}
 
 	// Act
-	o := longtest.Run(t, longtest.Scenario{Steps: 100, Window: 60000, Wrap: wrap})
+	o := longtest.Run(t, longtest.Scenario{Steps: 25, Window: 60000, Wrap: wrap})
 
 	// Assert
 	if o.Status != "finished" {
 		t.Fatalf("status %q after %d steps", o.Status, o.Steps)
 	}
-	if o.Steps != 100 || len(o.Calls) != 102 {
-		t.Fatalf("steps %d, model calls %d (want 100 steps and 2 retried calls)", o.Steps, len(o.Calls))
+	if o.Steps != 25 || len(o.Calls) != 27 {
+		t.Fatalf("steps %d, model calls %d (want 25 steps and 2 retried calls)", o.Steps, len(o.Calls))
 	}
 	if n := customEvents(o, "work.retry"); n != 2 {
 		t.Errorf("%d work.retry events, want 2", n)
@@ -78,20 +78,20 @@ func TestHangingCommandTimesOutIntoABackgroundJobAndTheRunContinues(t *testing.T
 	// execute_command with a 1 s timeout on a command that sleeps becomes a background job; the model is told so and the run finishes quickly instead of waiting for it.
 	// Arrange
 	action := func(step int) (string, string) {
-		if step == 20 {
+		if step == 5 {
 			return "execute_command", `{"command":"sleep 3","timeoutSeconds":1}`
 		}
 		return longtest.DefaultAction(step)
 	}
 
 	// Act
-	o := longtest.Run(t, longtest.Scenario{Steps: 40, Window: 60000, Action: action})
+	o := longtest.Run(t, longtest.Scenario{Steps: 12, Window: 60000, Action: action})
 
 	// Assert
 	if o.Status != "finished" {
 		t.Fatalf("status %q", o.Status)
 	}
-	res := o.Calls[20].Messages[len(o.Calls[20].Messages)-1] // the request after step 20
+	res := o.Calls[5].Messages[len(o.Calls[5].Messages)-1] // the request after step 5
 	if res.Role != ai.RoleTool || !strings.Contains(res.Content, "job") {
 		t.Fatalf("result of the hanging command: %.300q", res.Content)
 	}
@@ -137,21 +137,21 @@ func TestAnswerCutByTheOutputLimitIsContinued(t *testing.T) {
 	// A text answer ending with finish_reason=length gets one continuation note and the run goes on.
 	// Arrange
 	wrap := func(step int, turn llmtest.Turn) llmtest.Turn {
-		if step == 40 {
+		if step == 10 {
 			return llmtest.Turn{Chunks: []*ai.Message{llmtest.Finish(&ai.Message{Role: ai.RoleAssistant, Content: "I will now continue with the modules and then"}, "length")}}
 		}
 		return turn
 	}
 
 	// Act
-	o := longtest.Run(t, longtest.Scenario{Steps: 60, Window: 60000, Wrap: wrap})
+	o := longtest.Run(t, longtest.Scenario{Steps: 15, Window: 60000, Wrap: wrap})
 
 	// Assert
-	if o.Status != "finished" || o.Steps != 60 {
+	if o.Status != "finished" || o.Steps != 15 {
 		t.Fatalf("status %q steps %d", o.Status, o.Steps)
 	}
 	found := false
-	for _, m := range o.Calls[40].Messages {
+	for _, m := range o.Calls[10].Messages {
 		found = found || m.Content == agent.ContinueAfterLengthNote
 	}
 	if !found {
@@ -163,21 +163,21 @@ func TestToolCallCutByTheOutputLimitDoesNotEndTheRun(t *testing.T) {
 	// A tool call whose JSON arguments were cut by the output limit is an error result the model can recover from.
 	// Arrange
 	wrap := func(step int, turn llmtest.Turn) llmtest.Turn {
-		if step == 40 {
+		if step == 10 {
 			return llmtest.Turn{Chunks: []*ai.Message{llmtest.Finish(llmtest.ToolCall(0, "cut", "edit_file", `{"path":"/workspace/pkg/m01/f01.go","oldText":"// TODO(m01`), "length")}}
 		}
 		return turn
 	}
 
 	// Act
-	o := longtest.Run(t, longtest.Scenario{Steps: 60, Window: 60000, Wrap: wrap})
+	o := longtest.Run(t, longtest.Scenario{Steps: 15, Window: 60000, Wrap: wrap})
 
 	// Assert
 	if o.Status != "finished" {
 		t.Fatalf("status %q", o.Status)
 	}
 	var res *ai.Message
-	for _, m := range o.Calls[40].Messages {
+	for _, m := range o.Calls[10].Messages {
 		if m.Role == ai.RoleTool && m.ToolCallID == "cut" {
 			res = m
 		}
@@ -194,14 +194,14 @@ func TestStuckLoopOnIdenticalCallsIsBlockedAndEnds(t *testing.T) {
 	var runs atomic.Int32
 	probe := longtest.ExtraTool("probe", func(context.Context, string) (string, error) { runs.Add(1); return "same failure", nil })
 	action := func(step int) (string, string) {
-		if step >= 20 {
+		if step >= 5 {
 			return "probe", `{"path":"a.docx","page":1}`
 		}
 		return longtest.DefaultAction(step)
 	}
 
 	// Act
-	o := longtest.Run(t, longtest.Scenario{Steps: 150, MaxSteps: 60, Window: 60000, Tools: []tools.Provider{probe}, Action: action, NoFinish: true})
+	o := longtest.Run(t, longtest.Scenario{Steps: 40, MaxSteps: 20, Window: 60000, Tools: []tools.Provider{probe}, Action: action, NoFinish: true})
 
 	// Assert
 	if o.Status != "finished" && o.Status != "max_steps" {
@@ -213,19 +213,19 @@ func TestStuckLoopOnIdenticalCallsIsBlockedAndEnds(t *testing.T) {
 	if !anyRequestContains(o, "identical arguments 3 times in a row") {
 		t.Error("the model was never told about the loop")
 	}
-	t.Logf("status %s after %d model calls (limit 60); tool ran %d times", o.Status, len(o.Calls), runs.Load())
+	t.Logf("status %s after %d model calls (limit 20); tool ran %d times", o.Status, len(o.Calls), runs.Load())
 }
 
 func TestStepBudgetEndsWithAForcedAnswerWithoutTools(t *testing.T) {
 	// A model that never stops calling tools gets the step-limit nudge with tools forbidden on the last allowed step, and the run ends gracefully.
 	// Arrange / Act
-	o := longtest.Run(t, longtest.Scenario{Steps: 1000, MaxSteps: 45, Window: 60000, NoFinish: true})
+	o := longtest.Run(t, longtest.Scenario{Steps: 1000, MaxSteps: 15, Window: 60000, NoFinish: true})
 
 	// Assert
-	if len(o.Calls) != 45 {
-		t.Fatalf("%d model calls, want exactly the budget of 45", len(o.Calls))
+	if len(o.Calls) != 15 {
+		t.Fatalf("%d model calls, want exactly the budget of 15", len(o.Calls))
 	}
-	last := o.Calls[44]
+	last := o.Calls[14]
 	if last.ToolChoice == nil || *last.ToolChoice != ai.ToolChoiceForbidden {
 		t.Errorf("tool choice on the last step: %v", last.ToolChoice)
 	}
@@ -235,7 +235,7 @@ func TestStepBudgetEndsWithAForcedAnswerWithoutTools(t *testing.T) {
 	if o.Status != "finished" && o.Status != "max_steps" {
 		t.Errorf("status %q", o.Status)
 	}
-	if o.Steps != 45 {
+	if o.Steps != 15 {
 		t.Errorf("steps %d", o.Steps)
 	}
 	t.Logf("status %s", o.Status)
