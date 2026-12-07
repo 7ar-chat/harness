@@ -50,9 +50,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Caller is an authenticated user.

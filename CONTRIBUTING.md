@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking. The project is a Go monorepo (several Go modules joined by `go.work`) with a React web UI in `web/`.
+Thanks for looking. The project is a Go monorepo (two Go modules joined by `go.work`: the SDK at the root and the product in `app/`) with a React web UI in `web/`.
 `README.md` explains what it is; `docs/architecture.md` explains how it is layered.
 
 ## Setup

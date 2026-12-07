@@ -57,7 +57,7 @@ package main
 import (
 	"log"
 
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"github.com/7ar-chat/harness/ai/llm"
 	"github.com/7ar-chat/harness/config"
 )

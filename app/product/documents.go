@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // The user's document library (a CV, templates...): files every conversation of the user, and the agents in it, can use.

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/blobs/s3blobs"
 	"github.com/7ar-chat/harness/adapters/redisx"
 	"github.com/7ar-chat/harness/adapters/store/capstore"
@@ -51,6 +50,7 @@ import (
 	"github.com/7ar-chat/harness/features/usageledger"
 	"github.com/7ar-chat/harness/modelinfo"
 	"github.com/7ar-chat/harness/redisinfra"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // buildHarness is the only place this command constructs the harness; the rest of

@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/capstore"
 	"github.com/7ar-chat/harness/adapters/store/executorstore"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
@@ -25,6 +24,7 @@ import (
 	"github.com/7ar-chat/harness/core/workflows"
 	"github.com/7ar-chat/harness/features/artifacts"
 	"github.com/7ar-chat/harness/features/chatqueue"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // cleanRig has a store of every kind a project or a thread owns something in.

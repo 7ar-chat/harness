@@ -20,12 +20,12 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/approvals"
 	"github.com/7ar-chat/harness/engine/tools"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Skill connections: a skill that needs an account (a Dokploy server, a Cloudflare zone...) declares what it needs

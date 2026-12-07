@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/roles"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Roles: named agent configurations (a prompt, a model, tool limits, skills) of a project or of a user. The five

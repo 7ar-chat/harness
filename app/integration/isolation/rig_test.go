@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/hosts/httpapi"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // hold is a model turn that stays inside the model call until the test releases it, so a run can be observed (and

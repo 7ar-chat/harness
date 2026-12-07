@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/capstore"
 	"github.com/7ar-chat/harness/adapters/store/executorstore"
 	"github.com/7ar-chat/harness/adapters/store/rolestore"
@@ -16,6 +15,7 @@ import (
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/executors"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 type execRig struct {

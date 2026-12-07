@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/blobs"
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/githost"
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/agent"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // RepoCheckout gives the threads of a project its repository: when a thread's

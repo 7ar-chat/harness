@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/capstore"
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 var msKey = []byte("marketplace-test-secret-key-0123")

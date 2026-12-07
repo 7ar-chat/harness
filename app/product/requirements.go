@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/requirements"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/hosts/client"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Requirements tracking: what a project wants done, followed from the idea to the merged pull request

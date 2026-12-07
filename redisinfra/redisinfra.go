@@ -11,9 +11,9 @@ package redisinfra
 import (
 	"github.com/redis/go-redis/v9"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/redisx"
 	"github.com/7ar-chat/harness/config"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // NewClient builds the Redis client of the configuration (REDIS_*, USE_SENTINEL): a Sentinel failover client or a

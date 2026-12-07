@@ -1,9 +1,9 @@
 ---
 title: "Package index"
-description: "One line per Go package of the repository and its eight modules, grouped by layer, with the module that ships each."
+description: "One line per Go package of the repository and its two modules, grouped by layer, with the module that ships each."
 ---
 
-The repository is a root Go module plus seven standalone modules joined by `go.work`. This index lists the 77 packages that `go list ./...` reports in each of the eight modules (test-only helpers are included only where they are importable packages, such as `llmtest`, `sandboxtest` and `clienttest`). A package imports only packages of its own layer or a lower one; the enforced rules are in [Architecture](/docs/introduction/architecture/) and the choice of module in [Module map](/docs/introduction/modules/).
+The repository is two Go modules (the SDK at the root and the product in `app/`) joined by `go.work`. This index lists the 77 packages that `go list ./...` reports in the two modules (test-only helpers are included only where they are importable packages, such as `llmtest`, `sandboxtest` and `clienttest`). A package imports only packages of its own layer or a lower one; the enforced rules are in [Architecture](/docs/introduction/architecture/) and the choice of module in [Module map](/docs/introduction/modules/).
 
 ## Modules
 

@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
@@ -23,6 +22,7 @@ import (
 	"github.com/7ar-chat/harness/features/factory/forge"
 	"github.com/7ar-chat/harness/features/factory/learning"
 	"github.com/7ar-chat/harness/modelinfo"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Wiring is what FACTORY_* turns into: the facade's options and the escalator and hooks the product binds to.

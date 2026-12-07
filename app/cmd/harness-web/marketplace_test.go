@@ -7,13 +7,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/capstore"
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/capabilities"
 	mcptools "github.com/7ar-chat/harness/features/mcp"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func TestTeamModeSeedsTheCatalogAndKeepsTheMarketplaceInTheStateDirectory(t *testing.T) {

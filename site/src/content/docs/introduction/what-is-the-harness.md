@@ -42,4 +42,4 @@ The `local` sandbox backend runs commands on the host with only path confinement
 2. [Module map](/docs/introduction/modules/) tells you which Go module to import.
 3. [Install](/docs/quickstart/install/) and [Smallest embedding](/docs/quickstart/embed/) get a conversation running in a few minutes.
 
-The code is MIT licensed; the standalone modules (`ai`, `core`, `modelinfo`, `hosts/client`, `hosts/tui`, `adapters/sandbox`) carry the same license. The source is at [github.com/7ar-chat/harness](https://github.com/7ar-chat/harness).
+The code is MIT licensed; the whole repository carries the same license. The source is at [github.com/7ar-chat/harness](https://github.com/7ar-chat/harness).

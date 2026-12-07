@@ -9,13 +9,13 @@ import (
 	"os"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/agui"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // ask is a whole front end: it sends one message and prints the answer as it streams. It only knows

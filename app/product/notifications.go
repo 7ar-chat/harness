@@ -13,12 +13,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/notify"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/core/workflows"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Notifications: one place per project and one per person that says what is told to whom, where. The engine is

@@ -1,6 +1,6 @@
 # Architecture
 
-The repository is a root Go module plus seven standalone modules (`go.work`), arranged in layers. A package imports
+The repository is two Go modules: the root one (the SDK: everything you can embed) and `app/` (the product and the commands), arranged in layers. A package imports
 only packages of its own layer or a lower one, and a few groups are further restricted. `layers_test.go` fails the
 build when a rule is broken, so this page describes what the test enforces.
 
@@ -31,23 +31,16 @@ build when a rule is broken, so this page describes what the test enforces.
 
 ## The modules
 
-Seven directories are Go modules of their own, so a program can use one without the rest. Each builds and tests alone
-(`GOWORK=off`, `make test-modules`), and `TestTheStandaloneModulesRequireOnlyTheirDeclaredModules` pins which modules
-each may require.
+Two Go modules, joined by `go.work` for local work.
 
-| Module | Requires | What a user gets |
-|---|---|---|
-| `ai` | – | `ai.Message`, `ai.Model`, tools (`InferTool`), the OpenAI Chat, Responses and Anthropic clients, `ai/agent` (a loop with no store, plus the streaming/retry/scheduling pieces the run loop uses), compaction |
-| `core` | – | AG-UI events, the `store` and `blobs` ports, the sandbox contract and its manager |
-| `modelinfo` | – | prices and context windows by model id |
-| `hosts/client` | core, modelinfo | the `Client` contract and its HTTP implementation |
-| `hosts/tui` | hosts/client, core, modelinfo | the terminal UI |
-| `adapters/sandbox` | core | local and OpenSandbox backends |
-| `app` | the root and all of the above | the team product (`app/product`: OIDC, projects, audit, connectors, the assistant) and the commands (`app/cmd`: `harness`, `harness-web`, `harness-worker`, `bench`, `gen-ts`). It is an application, not a library; nothing imports it |
+| Module | What it is |
+|---|---|
+| root (`github.com/7ar-chat/harness`) | the SDK: `sdk` (the facade you import: `harness.New`, `Send`, `Steer`, `Cancel`), the model clients (`ai`), the vocabulary and ports (`core`, `modelinfo`), the engine, features, adapters, the client contract and the terminal and HTTP hosts. Layered as described above; `layers_test.go` (in `sdk/`) enforces it |
+| `app` (`github.com/7ar-chat/harness/app`) | the team product (`app/product`: OIDC, projects, audit, connectors, the assistant) and the commands (`app/cmd`: `harness`, `harness-web`, `harness-worker`, `bench`, `gen-ts`). An application, not a library: nothing imports it |
 
-What stays in the root module is what needs the engine and is meant to be embedded: `hosts/inproc` (a `Client` over a `Harness`),
-`hosts/clienttest`, the HTTP server, features, the stores. The product and the commands are in `app`, so an application that embeds the root does not inherit their dependencies (OIDC, JOSE and the terminal UI libraries). Tests that join a standalone module to the engine live in
-`integration/`.
+`app/go.mod` replaces the root with the checkout (`replace github.com/7ar-chat/harness => ../`), so the product always builds
+against the SDK next to it and a change to the SDK never waits for a tag. The SDK carries the dependencies of everything in
+it (the terminal UI, the sandbox SDKs); the product's own (OIDC, JOSE) stay in `app`.
 
 Host rules on top of the layers:
 

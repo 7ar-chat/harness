@@ -326,7 +326,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"github.com/7ar-chat/harness/config"
 
 	_ "example.com/mysandbox" // registers "mysandbox"

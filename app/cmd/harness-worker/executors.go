@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/capstore"
 	"github.com/7ar-chat/harness/adapters/store/executorstore"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
@@ -13,6 +12,7 @@ import (
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // withExecutors adds the run_executor tool to a worker that runs against Postgres: the CLI runs in the process that

@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"
@@ -19,6 +18,7 @@ import (
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/hosts/inproc"
 	"github.com/7ar-chat/harness/hosts/tui"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func newBackend(t *testing.T, interactive bool, turns ...llmtest.Turn) (*tui.ClientBackend, context.Context) {

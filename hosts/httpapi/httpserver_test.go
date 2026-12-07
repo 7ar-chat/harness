@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/hosts/httpapi"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func newServer(t *testing.T) *httptest.Server {

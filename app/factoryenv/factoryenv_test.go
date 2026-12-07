@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // TestMain keeps the tests from downloading the model price table.

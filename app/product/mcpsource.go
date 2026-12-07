@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // capabilitiesDomain separates the key of the marketplace credentials from the one of the connector tokens: both

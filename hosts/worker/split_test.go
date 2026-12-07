@@ -11,7 +11,6 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/memstore"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"
@@ -20,6 +19,7 @@ import (
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/hosts/worker"
 	"github.com/7ar-chat/harness/redisinfra"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // split is the two-process deployment inside one test binary: one shared store and one shared Redis,

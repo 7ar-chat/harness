@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/schedstore"
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
 	"github.com/7ar-chat/harness/adapters/store/usagestore"
@@ -19,6 +18,7 @@ import (
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/features/usageledger"
 	"github.com/7ar-chat/harness/modelinfo"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // schedRig is a team rig with scheduled tasks and the usage ledger: alice owns the project, bob is a member, vic a

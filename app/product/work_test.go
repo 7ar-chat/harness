@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
 	"github.com/7ar-chat/harness/adapters/store/reqstore"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
@@ -21,6 +20,7 @@ import (
 	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/core/workflows"
 	"github.com/7ar-chat/harness/features/factory/forge"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // ---- state mapping ----

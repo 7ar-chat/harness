@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 min=${1:-${COVERAGE_MIN:-80}}
 out=${COVERAGE_OUT:-coverage.out}
-modules="${COVERAGE_MODULES:-. ai core modelinfo hosts/client hosts/tui adapters/sandbox app}"
+modules="${COVERAGE_MODULES:-. app}"
 # Not production code: fakes and conformance suites used by tests, runnable examples, generators and the benchmark/long-run drivers.
 skip='/(clienttest|llmtest|sandboxtest|conformance|testdata)(/|$)|/examples/|/cmd/gen-ts|/cmd/bench|/longtest(/|$)'
 

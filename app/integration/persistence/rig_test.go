@@ -17,12 +17,12 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/hosts/httpapi"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // failAfter only bounds how long a broken test waits; it never decides a pass.

@@ -10,12 +10,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/executors"
 	"github.com/7ar-chat/harness/core/roles"
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // External coding-agent executors (Claude Code, Codex, OpenCode, or a command a project defined) that agents run in

@@ -14,13 +14,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/engine/tools"
 	_ "github.com/7ar-chat/harness/mcpfeature"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func TestImportingThePackageGivesTheModelTheToolsOfTheConfiguredServer(t *testing.T) {

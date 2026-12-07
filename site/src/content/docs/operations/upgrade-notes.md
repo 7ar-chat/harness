@@ -21,6 +21,16 @@ Upgrade one minor version at a time and let the compiler find what moved. This p
 
 </div>
 
+## Next release (v0.9.0): two modules, facade at `/sdk`
+
+The six sub-modules (`ai`, `core`, `modelinfo`, `hosts/client`, `hosts/tui`, `adapters/sandbox`) are folded into the root module, and their import paths do not change. The facade moved from the repository root to `sdk/`:
+
+```go
+import harness "github.com/7ar-chat/harness/sdk" // was "github.com/7ar-chat/harness/sdk"
+```
+
+Drop any `require` of the sub-modules from your `go.mod`; `go mod tidy` does it.
+
 ## v0.3.0: Redis, MCP and OpenSandbox are opt-in
 
 Package `harness` no longer imports go-redis, the MCP SDK or the OpenSandbox SDK, so an application that does not use them does not link them. `TestTheFacadeLinksNoOptionalSDKs` keeps it that way. The minimal embedding built by `make check-embed` went from 22.1 MB and 28 linked modules to 16.5 MB and 14 (`docs/embedding.md`, measured on the published `v0.3.0`).
@@ -107,7 +117,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"github.com/7ar-chat/harness/adapters/store/memstore"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/redisinfra"
@@ -158,20 +168,7 @@ In a checkout, build with `cd app && go build ./cmd/harness-web` (the Makefile a
 
 ## Module tags
 
-The latest tag of each module at HEAD (`git tag`, and `scripts/release-modules.sh check`):
-
-| Module | Import path | Latest tag |
-|---|---|---|
-| root (engine, features, facade, HTTP API, stores) | `github.com/7ar-chat/harness` | `v0.3.1` |
-| `ai` | `github.com/7ar-chat/harness/ai` | `ai/v0.1.1` (`ai/v0.1.0` is retracted) |
-| `core` | `github.com/7ar-chat/harness/core` | `core/v0.1.0` |
-| `modelinfo` | `github.com/7ar-chat/harness/modelinfo` | `modelinfo/v0.1.0` |
-| `hosts/client` | `github.com/7ar-chat/harness/hosts/client` | `hosts/client/v0.1.0` |
-| `hosts/tui` | `github.com/7ar-chat/harness/hosts/tui` | `hosts/tui/v0.1.0` |
-| `adapters/sandbox` | `github.com/7ar-chat/harness/adapters/sandbox` | `adapters/sandbox/v0.1.0` |
-| `app` (product and commands) | `github.com/7ar-chat/harness/app` | `app/v0.2.0` (requires root `v0.3.0`) |
-
-`go list -m -versions github.com/7ar-chat/harness` lists `v0.1.0 v0.2.0 v0.2.1 v0.3.0 v0.3.1`. The module map is in [Module map](/docs/introduction/modules/).
+From v0.9.0 the SDK is the single tagged module, `github.com/7ar-chat/harness`; `app` is built from the checkout and is not tagged. Earlier tags of the sub-modules (`core/v0.1.0` and so on) still exist but are no longer updated. See [Module map](/docs/introduction/modules/).
 
 ## How to upgrade
 

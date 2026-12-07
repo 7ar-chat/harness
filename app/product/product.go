@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/apitoken"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/recipes"
@@ -26,6 +25,7 @@ import (
 	"github.com/7ar-chat/harness/core/workflows"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/httpapi"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Options configures the product.

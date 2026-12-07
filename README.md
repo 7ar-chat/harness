@@ -69,8 +69,8 @@ memory and activity of the thread.
 
 <p align="center"><img src="docs/assets/architecture.svg" alt="Architecture: front ends, the team layer, the engine, sandbox backends, state and integrations" width="100%"></p>
 
-The layers are strict: a lower layer never imports a higher one, and each of `ai`, `core`, `modelinfo`, `hosts/client`,
-`hosts/tui` and `adapters/sandbox` is a module you can use on its own ([architecture](docs/architecture.md)).
+The layers are strict: a lower layer never imports a higher one, and a test fails the build when one does
+([architecture](docs/architecture.md)).
 
 ## Sandboxes
 
@@ -141,8 +141,8 @@ More ways to use it:
 
 ## Packages
 
-The repository is a root Go module plus seven standalone modules (listed in `go.work`), in strict layers: a lower layer
-never imports a higher one. Each standalone module can be used on its own.
+The repository is two Go modules in strict layers: the root one is the SDK (what you embed) and `app/` is the product and
+the commands. A lower layer never imports a higher one.
 
 | Package | What it is | Docs |
 |---|---|---|
@@ -189,4 +189,4 @@ Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a vuln
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The standalone modules (`ai`, `core`, `modelinfo`, `hosts/client`, `hosts/tui`, `adapters/sandbox`) carry the same license.
+MIT, see [LICENSE](LICENSE).

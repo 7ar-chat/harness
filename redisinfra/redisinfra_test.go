@@ -10,7 +10,6 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/redisx"
 	"github.com/7ar-chat/harness/adapters/store/memstore"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
@@ -19,6 +18,7 @@ import (
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/engine/queue"
 	"github.com/7ar-chat/harness/redisinfra"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func TestInfraGivesTheHarnessAQueueAndEventLogThatLiveInRedis(t *testing.T) {

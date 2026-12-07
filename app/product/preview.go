@@ -17,13 +17,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/engine/tools"
 	"github.com/7ar-chat/harness/hosts/httpapi"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Preview runs a project's app in the sandbox its thread works in and shows it to the people of the project.

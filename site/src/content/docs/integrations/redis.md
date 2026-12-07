@@ -24,7 +24,7 @@ import (
 	"context"
 	"log"
 
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"github.com/7ar-chat/harness/adapters/store/pgstore"
 	"github.com/7ar-chat/harness/adapters/store/pgstore/migrate"
 	"github.com/7ar-chat/harness/config"

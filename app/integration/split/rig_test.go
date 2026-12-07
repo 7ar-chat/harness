@@ -28,13 +28,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
 	"github.com/7ar-chat/harness/adapters/store/pgstore"
 	"github.com/7ar-chat/harness/adapters/store/pgstore/migrate"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/hosts/httpapi"
 	"github.com/7ar-chat/harness/redisinfra"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // The web tier and the workers share one Postgres database (own per test), one miniredis and one fake LLM; the

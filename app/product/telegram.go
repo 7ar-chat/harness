@@ -16,10 +16,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Telegram lets a user talk to their assistant from Telegram, and tells them

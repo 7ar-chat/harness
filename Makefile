@@ -1,33 +1,26 @@
 # Small, stripped binaries: -s -w drops the symbol table and DWARF (44 MB -> 30 MB for app/cmd/harness).
 GOFLAGS_BUILD = -trimpath -ldflags='-s -w'
 
-# The standalone Go modules next to the root one (see go.work); each is also built and tested alone, with GOWORK=off.
-MODULES = ai core modelinfo hosts/client hosts/tui adapters/sandbox app
-
-.PHONY: build test test-modules coverage e2e e2e-stack check-embed bench-offline vet web ci gen
+# Two Go modules: the root one (the SDK: engine, features, adapters, hosts) and app/ (the product and the commands),
+# which uses the root through a replace directive, so it always builds against this checkout.
+.PHONY: build test coverage e2e e2e-stack check-embed bench-offline vet web ci gen
 build:
 	cd app && go build $(GOFLAGS_BUILD) -o ../bin/harness ./cmd/harness
 	cd app && go build $(GOFLAGS_BUILD) -o ../bin/harness-web ./cmd/harness-web
 	cd app && go build $(GOFLAGS_BUILD) -o ../bin/bench ./cmd/bench
 
 vet:
-	gofmt -l . | (! grep .) && go vet ./... && for m in $(MODULES); do (cd $$m && go vet ./...) || exit 1; done
+	gofmt -l . | (! grep .) && go vet ./... && (cd app && go vet ./...)
 
 test:
 	go test ./...
-	$(MAKE) test-modules   # includes app/ (the product, the commands), run alone
-
-# Every module on its own, workspace off: proves it builds with only the modules it declares (sibling modules of this
-# repository are replaced by the checkout, see scripts/test-modules.sh; the published tags are checked by `verify` in
-# scripts/release-modules.sh at release time).
-test-modules:
-	scripts/test-modules.sh $(MODULES)
+	cd app && go test ./...   # the product and the commands, a module of their own
 
 # What .github/workflows/ci.yml runs; pgstore tests run when HARNESS_TEST_DATABASE_URL points at a Postgres.
 ci: vet test
 	cd web && npm ci && npm run typecheck && npm test && npm run build
 
-# Statement coverage of the production code over every module, failing below COVERAGE_MIN (default 80). Postgres tests count
+# Statement coverage of the production code over both modules, failing below COVERAGE_MIN (default 80). Postgres tests count
 # when HARNESS_TEST_DATABASE_URL is set (CI sets it). Writes coverage.out; `go tool cover -html=coverage.out` shows the gaps.
 coverage:
 	bash scripts/coverage.sh $(COVERAGE_MIN)

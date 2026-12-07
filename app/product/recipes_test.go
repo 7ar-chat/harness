@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
 	"github.com/7ar-chat/harness/adapters/store/recipestore"
 	"github.com/7ar-chat/harness/adapters/store/schedstore"
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // recipeRig is a team server with schedules, the factory and recipes: alice owns "api" and is an administrator, bob is

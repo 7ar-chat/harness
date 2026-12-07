@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/usage"
 	"github.com/7ar-chat/harness/engine/queue"
 	"github.com/7ar-chat/harness/hosts/client"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func TestMapErrTranslatesEngineErrorsToTheAPIErrorsFrontEndsTest(t *testing.T) {

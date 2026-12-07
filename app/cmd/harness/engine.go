@@ -10,12 +10,12 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai/llm"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
 	"github.com/7ar-chat/harness/hosts/tui"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // engine is the in-process harness the terminal UI talks to. Its configuration

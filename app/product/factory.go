@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/githost"
 	"github.com/7ar-chat/harness/core/store"
@@ -21,6 +20,7 @@ import (
 	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // The agent factory over HTTP. Tasks and triggers belong to a project; a

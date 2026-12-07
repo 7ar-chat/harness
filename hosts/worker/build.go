@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/blobs/s3blobs"
 	"github.com/7ar-chat/harness/adapters/store/memstore"
 	"github.com/7ar-chat/harness/adapters/store/pgstore"
@@ -15,6 +14,7 @@ import (
 	"github.com/7ar-chat/harness/engine/queue"
 	"github.com/7ar-chat/harness/features/artifacts"
 	"github.com/7ar-chat/harness/redisinfra"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Wiring says what the harness of a worker is connected to.

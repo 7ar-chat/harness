@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/factory"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // The factory over the split: the web tier dispatches a task (its factory runs the dispatcher), a harness-worker

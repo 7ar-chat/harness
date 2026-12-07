@@ -36,7 +36,6 @@ import (
 	"os/signal"
 	"strings"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/filestore"
 	"github.com/7ar-chat/harness/coding/gitsafe"
 	"github.com/7ar-chat/harness/config"
@@ -44,6 +43,7 @@ import (
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/tui"
 	"github.com/7ar-chat/harness/modelinfo"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func main() {

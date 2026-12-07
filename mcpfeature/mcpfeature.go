@@ -12,12 +12,12 @@ package mcpfeature
 import (
 	"context"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/engine/approvals"
 	"github.com/7ar-chat/harness/features/mcp"
 	"github.com/7ar-chat/harness/features/permissions"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func init() { harness.RegisterMCP(install) }

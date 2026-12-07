@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/projdatastore"
 	"github.com/7ar-chat/harness/adapters/store/schedstore"
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
@@ -18,6 +17,7 @@ import (
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/features/usageledger"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 type fakeClock struct {

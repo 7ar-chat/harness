@@ -26,7 +26,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/compaction"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
@@ -34,6 +33,7 @@ import (
 	"github.com/7ar-chat/harness/core/agui"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/tools"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Markers the assertions look for after compaction.

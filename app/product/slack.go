@@ -21,10 +21,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // connectorSlack is the Connector kind of a linked Slack user (Account is the Slack user id).

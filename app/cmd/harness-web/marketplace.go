@@ -7,12 +7,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/capabilities"
 	"github.com/7ar-chat/harness/core/store"
 	mcptools "github.com/7ar-chat/harness/features/mcp"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // installMarketplace seeds the shipped catalog into caps and makes the harness read the MCP servers of the run's

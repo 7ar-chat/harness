@@ -6,12 +6,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/engine/tools"
 	"github.com/7ar-chat/harness/hosts/client"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // The supervisor is the user's assistant ("My assistant"): a personal thread

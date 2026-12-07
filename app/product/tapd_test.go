@@ -13,10 +13,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/projdatastore"
 	"github.com/7ar-chat/harness/adapters/store/reqstore"
 	"github.com/7ar-chat/harness/core/requirements"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 type fakeTapd struct {

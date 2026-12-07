@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/requirements"
 	"github.com/7ar-chat/harness/core/store"
@@ -19,6 +18,7 @@ import (
 	"github.com/7ar-chat/harness/core/workflows"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // The work layer: core/work's Service over the product's carriers. A session is a store thread linked to a project

@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/agui"
 	"github.com/7ar-chat/harness/core/notify"
 	"github.com/7ar-chat/harness/core/schedule"
@@ -20,6 +19,7 @@ import (
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/inproc"
 	"github.com/7ar-chat/harness/modelinfo"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Scheduled agent tasks: a prompt the agent runs by itself on a cron or interval schedule, in a project (or for one

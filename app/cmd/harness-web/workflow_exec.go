@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/core/sandbox"
 	core "github.com/7ar-chat/harness/core/workflows"
 	wfengine "github.com/7ar-chat/harness/features/workflows"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // workflowSandbox gives the command steps of a run their sandbox (one per run and repository, the repository checked

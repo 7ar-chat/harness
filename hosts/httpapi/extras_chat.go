@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/hosts/client"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // routeChat registers the chat workbench routes: the queue of messages sent while a reply runs, the runtime

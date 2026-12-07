@@ -16,7 +16,7 @@ package shop
 import (
 	"context"
 
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm"
 	"github.com/7ar-chat/harness/config"
@@ -75,7 +75,7 @@ import (
 	"time"
 
 	"example.com/guides-testing/shop"
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"

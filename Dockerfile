@@ -9,14 +9,8 @@ RUN mkdir -p hosts/httpapi && cd web && npm run build
 
 FROM golang:1.26-bookworm AS build
 WORKDIR /src
-# The module and the standalone modules it replaces (go.mod: replace ... => ./ai, ./core, ...) are needed to resolve dependencies.
+# The two modules (the root one and app/, which replaces the root with the checkout) are needed to resolve dependencies.
 COPY go.mod go.sum go.work go.work.sum ./
-COPY ai/go.mod ai/go.sum* ai/
-COPY core/go.mod core/go.sum* core/
-COPY modelinfo/go.mod modelinfo/go.sum* modelinfo/
-COPY hosts/client/go.mod hosts/client/go.sum* hosts/client/
-COPY hosts/tui/go.mod hosts/tui/go.sum* hosts/tui/
-COPY adapters/sandbox/go.mod adapters/sandbox/go.sum* adapters/sandbox/
 COPY app/go.mod app/go.sum* app/
 RUN go mod download
 COPY . .

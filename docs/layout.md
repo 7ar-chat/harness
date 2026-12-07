@@ -1,29 +1,22 @@
 # Layout
 
-The repository is a root Go module plus seven standalone modules (listed in `go.work`), in strict layers; a lower
-layer never imports a higher one (`layers_test.go` enforces it, and that each standalone module requires only the
-modules it declares; the reasoning is in [docs/architecture.md](architecture.md)).
+The repository is two Go modules, in strict layers; a lower layer never imports a higher one (`sdk/layers_test.go`
+enforces it; the reasoning is in [docs/architecture.md](architecture.md)).
 
-| Module | Holds | Needs |
-|---|---|---|
-| [`ai`](../ai) | messages, tools, model contract, the OpenAI / Anthropic / Responses clients, a tool-calling loop (`ai/agent`), context compaction. A library on its own: see its [README](../ai/README.md) | the standard library, a JSON-schema reflector |
-| `core` | AG-UI events, domain types and ports (`store`, `sandbox`, `blobs`) | uuid |
-| `modelinfo` | the model price and context-window table | nothing |
-| `hosts/client` | the `Client` contract front ends are written against, with its HTTP implementation | `core`, `modelinfo` |
-| `hosts/tui` | the terminal UI | `hosts/client`, `core`, charm libraries |
-| `adapters/sandbox` | local and OpenSandbox backends, the `SANDBOX_BACKEND` registry | `core`, the OpenSandbox SDK |
-| root | the engine, features, facade, HTTP API, stores: what you embed | all of the above |
-| `app` | the team product (`app/product`) and the commands (`app/cmd`); an application, nothing imports it | the root and all of the above |
+| Module | Holds |
+|---|---|
+| root | the SDK: the facade in `sdk/`, `ai`, `core`, `modelinfo`, `engine`, `features`, `adapters`, `coding`, `hosts` and the other packages below |
+| `app` | the team product (`app/product`) and the commands (`app/cmd`); an application, nothing imports it. It replaces the root with the checkout |
 
-`make test-modules` builds and tests each one alone (`GOWORK=off`).
+`make test` runs both.
 
 ```
-ai/                            module ai: how the agent talks to models and tools
+ai/                            ai: how the agent talks to models and tools
   (root)      Message, ToolInfo, Model, options, streams, InferTool, ConcatMessages
   agent/      the one agent loop (Loop + Policy; Run = a policy over a slice) + Caller (stream, watchdog, retry), Schedule, Parallel   openai/  Chat Completions client
   llm/        provider factory, OpenAI Responses + Anthropic Messages clients, retry, test doubles (llm/llmtest)
   compaction/ context estimation and summarisation
-core/                          module core: the vocabulary, no dependencies on the rest
+core/                          core: the vocabulary, no dependencies on the rest
   agui/       AG-UI events           store/     domain types + persistence ports (Store, Full, TeamStore…)   factory/   factory tasks, triggers and ports   requirements/   requirements tracking (docs/requirements.md)   workflows/   workflows and runs (docs/workflows.md)   recipes/   the recipe gallery: parameterized schedules, tasks and triggers with a strict {{param}} templater (builtins are code)   githost/   code hosts besides GitHub: repository ids, registered hosts, credential lookup (docs/team.md)
   sandbox/    sandbox contract, manager, background-job port, sandboxtest (fake)   blobs/   content-store port
 config/ modelinfo/ engine/syncx prompts    settings, model table (module modelinfo), small helpers, prompt text

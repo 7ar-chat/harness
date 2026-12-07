@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/factory"
 	"github.com/7ar-chat/harness/core/githost"
 	"github.com/7ar-chat/harness/core/intake"
@@ -22,6 +21,7 @@ import (
 	"github.com/7ar-chat/harness/core/requirements"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Intake: the open issues of everything a project tracks work in, in one list, each with an Investigate button that

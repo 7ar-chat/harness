@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
 	"github.com/7ar-chat/harness/adapters/store/githoststore"
 	"github.com/7ar-chat/harness/adapters/store/pgstore"
@@ -14,6 +13,7 @@ import (
 	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/factory"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // factoryFeatures is worker.Options.Features when FACTORY=1, nil otherwise (the worker then builds the profile of

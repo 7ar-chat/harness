@@ -3,7 +3,7 @@ package product
 import (
 	"context"
 	"errors"
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"net/http"
 	"strings"
 	"time"

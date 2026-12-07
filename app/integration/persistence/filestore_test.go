@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/filestore"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // startFileProcess is a process over the durable local store of dir: what a CLI, a desktop app or a single-user web

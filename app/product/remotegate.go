@@ -8,9 +8,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/core/work"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // The remote-approval gate: what a person may decide about a project's work from a chat (the assistant, Telegram,

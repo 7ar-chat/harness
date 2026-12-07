@@ -3,7 +3,7 @@ title: Architecture
 description: The layers of the repository, what each may import, the seams that keep them apart, and how one run flows through them.
 ---
 
-The harness is a root Go module plus seven standalone modules, arranged in layers. A package imports only packages of its own layer or a lower one, and `layers_test.go` fails the build when a rule is broken, so this page describes what a test enforces rather than an intention. Read it before you decide where your own code plugs in.
+The harness is two Go modules (the SDK at the root and the product in `app/`), arranged in layers. A package imports only packages of its own layer or a lower one, and `layers_test.go` fails the build when a rule is broken, so this page describes what a test enforces rather than an intention. Read it before you decide where your own code plugs in.
 
 ## The layers
 

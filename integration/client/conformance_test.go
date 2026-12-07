@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/hosts/client"
 	"github.com/7ar-chat/harness/hosts/clienttest"
 	"github.com/7ar-chat/harness/hosts/httpapi"
 	"github.com/7ar-chat/harness/hosts/inproc"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func TestInProcessConformance(t *testing.T) {

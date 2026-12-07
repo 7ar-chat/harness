@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
 	"github.com/7ar-chat/harness/adapters/store/pgstore"
 	"github.com/7ar-chat/harness/adapters/store/schedstore"
@@ -15,6 +14,7 @@ import (
 	"github.com/7ar-chat/harness/app/usageenv"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/features/usageledger"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 type featuresFunc = func(ctx context.Context, cfg *config.Config, st harness.Store) ([]harness.Feature, func(), error)

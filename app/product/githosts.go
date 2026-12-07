@@ -18,10 +18,10 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/core/githost"
 	"github.com/7ar-chat/harness/core/requirements"
 	"github.com/7ar-chat/harness/core/store"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Code hosts besides GitHub.com: GitLab, Gitea and Forgejo, and plain git over HTTPS or SSH. An administrator

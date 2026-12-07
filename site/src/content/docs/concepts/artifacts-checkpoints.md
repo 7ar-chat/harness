@@ -18,7 +18,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"
@@ -109,7 +109,7 @@ The default blob store keeps contents in the main store (`artifacts.PGBlobs` ove
 
 ```go
 import (
-	"github.com/7ar-chat/harness"
+	"github.com/7ar-chat/harness/sdk"
 	"github.com/7ar-chat/harness/adapters/blobs/s3blobs"
 )
 

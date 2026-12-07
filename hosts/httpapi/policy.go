@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/hosts/client"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // ResourceKind says what {id} names in a route path.

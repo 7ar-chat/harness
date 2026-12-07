@@ -16,10 +16,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/7ar-chat/harness"
 	"github.com/7ar-chat/harness/ai/llm"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/agui"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 // Missing returns the programs of t that are not on PATH.
