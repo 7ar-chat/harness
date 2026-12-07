@@ -1,40 +1,34 @@
-<p align="center"><img src="docs/assets/avatar.png" alt="harness" width="120"></p>
+<p align="center"><img src="docs/assets/banner.svg" alt="7ar harness: the control room for coding agents" width="100%"></p>
 
-# harness
+<p align="center">
+  <a href="https://github.com/7ar-chat/harness/actions/workflows/ci.yml"><img src="https://github.com/7ar-chat/harness/actions/workflows/ci.yml/badge.svg?branch=main" alt="ci"></a>
+  <a href="https://pkg.go.dev/github.com/7ar-chat/harness"><img src="https://pkg.go.dev/badge/github.com/7ar-chat/harness.svg" alt="Go Reference"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license: MIT"></a>
+</p>
 
-[![ci](https://github.com/7ar-chat/harness/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/7ar-chat/harness/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/7ar-chat/harness.svg)](https://pkg.go.dev/github.com/7ar-chat/harness)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-you-can-automate">What it automates</a> ·
+  <a href="#how-it-runs">How it runs</a> ·
+  <a href="#sandboxes">Sandboxes</a> ·
+  <a href="#documentation">Docs</a>
+</p>
 
-An open, embeddable agent harness written in Go: a ReAct loop whose tools run in a **sandbox** (a local directory or a remote
-[OpenSandbox](https://github.com/alibaba/OpenSandbox) container), streaming
-[AG-UI](https://docs.ag-ui.com) events. The Go loop drives the model (OpenAI-compatible or Anthropic) and the
-sandbox only executes; nothing spawns another agent CLI. It ships tools (files, shell, search, document
-rendering), skills, memory, goals and plans, tool approvals and permissions, context compaction and
-verification of produced documents.
+# 7ar harness
 
-It is meant to sit behind any front end: a web server, a TUI, a worker, a desktop app. The repository contains
-a terminal client, a `net/http` + SSE server package and a benchmark runner; product-specific HTTP APIs
-(authentication, multi-tenant routing) are left to the embedding application.
+**Run coding agents like a team runs engineers: with a queue, approvals, budgets and an audit trail, on your own infrastructure.**
 
-```
-        web UI ──► product ► hosts/httpapi (net/http, SSE) ──┐
-        TUI    ──► app/cmd/harness (reference)  ───┤
-        your app ──────────────────────────────┤
-                                               ▼
-                                    harness.Harness  (Send / Events / Cancel / Steer)
-                                               │
-        ┌───────────── runtime (claim, heartbeat, hooks) ─────────────┐
-        │  agent loop ── llm (OpenAI chat / Responses, Anthropic)│
-        │      │         compaction · steering · approvals · goals    │
-        │      ▼                                                      │
-        │  tools ── sandboxtools (exec, read, edit, search, view…)    │
-        │           skilltools · memorytools · harnesstools · mcptools│
-        └──────────────┬───────────────────────────┬──────────────────┘
-                       ▼                           ▼
-              sandbox.Manager ──► Backend    store.Store · eventlog.Log · queue
-              (OpenSandbox | your own)       (memory | Postgres+Redis)
-```
+Point it at a repository and a ticket. An agent works in a sandbox, opens a pull request, and fixes CI and review comments.
+You stay in control: approve or deny what it runs, answer its questions, cap what it spends, and merge. It tells you when it
+needs you, on the web, in Telegram or in Slack.
+
+* **Control, not just chat.** Per-call approvals, supervised or sandboxed task policies, spend caps, a duplicate check before
+  work starts, and an inbox of what needs a person.
+* **Any model.** OpenAI-compatible endpoints and Anthropic out of the box. Nothing spawns another agent CLI: the Go loop drives
+  the model and the sandbox only executes.
+* **Your infrastructure.** One `./start.sh` runs the whole team app (Postgres, Redis, sign-in, web) in Docker. Commands run in
+  OpenSandbox, Daytona, E2B or a local directory.
+* **An engine you can embed.** The same agent loop is a Go library behind any front end: web, terminal, worker, your own app.
 
 ## See it work
 
@@ -46,13 +40,61 @@ memory and activity of the thread.
 <table>
 <tr>
 <td width="50%" valign="top"><img src="site/src/assets/ui-approval.webp" alt="An approval card asking to run go test"><br><b>Approvals.</b> Risky commands pause the run until you approve or deny them; <a href="docs/permissions.md">permissions</a> decide what asks.</td>
-<td width="50%" valign="top"><img src="site/src/assets/chart.webp" alt="A line chart the agent produced"><br><b>Documents and charts.</b> The sandbox renders charts, decks, memos and spreadsheets, and the harness verifies what it produced.</td>
+<td width="50%" valign="top"><img src="site/src/assets/budget.webp" alt="Spend against a monthly cap"><br><b>Budgets.</b> Caps per task and per month; a run over the cap is refused with the reason.</td>
+</tr>
+<tr>
+<td valign="top"><img src="site/src/assets/chart.webp" alt="A line chart the agent produced"><br><b>Documents and charts.</b> The sandbox renders charts, decks, memos and spreadsheets, and the harness verifies what it produced.</td>
+<td valign="top"><img src="site/src/assets/ui-memory.webp" alt="The memory panel" height="260"><br><b>Memory.</b> The agent keeps notes across threads, with review and scopes.</td>
 </tr>
 <tr>
 <td valign="top"><img src="site/src/assets/deck-revenue.webp" alt="A board-update slide the agent produced"><br><b>Decks.</b> PowerPoint, Word, Excel and PDF through built-in <a href="docs/features.md">skills</a>.</td>
-<td valign="top"><img src="site/src/assets/ui-memory.webp" alt="The memory panel" height="260"><br><b>Memory.</b> The agent keeps notes across threads, with review and scopes.</td>
+<td valign="top"><img src="site/src/assets/memo.webp" alt="A memo the agent produced"><br><b>Memos and reports.</b> Weekly digests and status reports, scheduled or on request.</td>
 </tr>
 </table>
+
+## What you can automate
+
+| Work | How |
+|---|---|
+| **Fixes, bumps and refactors that end in a pull request** | A [task](docs/factory.md) from a ticket (Linear, Jira, TAPD) or a chat message: branch, pull request, CI and review loop. You review and merge. |
+| **Recurring jobs** | [Schedules and recipes](docs/workflows.md): a weekly project digest, reports, maintenance runs. |
+| **Reviews with a human gate** | [Workflows](docs/workflows.md) where an agent drafts and a person approves before the next step. |
+| **Business documents** | Decks, memos and spreadsheets built from data the agent can reach. |
+| **Triage from your phone** | "What needs me?" in Telegram or Slack: approve, deny, cancel or answer with buttons. |
+| **Your own tools** | An [MCP server](docs/mcp.md) exposes the work tools to Claude Code, Cursor or Claude Desktop; embed the [engine](docs/embedding.md) in a Go product. |
+
+## How it runs
+
+<p align="center"><img src="docs/assets/task-flow.svg" alt="A ticket becomes a task with a policy, an agent works in a sandbox, a pull request goes through CI and review, and a person approves, answers or merges" width="100%"></p>
+
+<p align="center"><img src="docs/assets/architecture.svg" alt="Architecture: front ends, the team layer, the engine, sandbox backends, state and integrations" width="100%"></p>
+
+The layers are strict: a lower layer never imports a higher one, and each of `ai`, `core`, `modelinfo`, `hosts/client`,
+`hosts/tui` and `adapters/sandbox` is a module you can use on its own ([architecture](docs/architecture.md)).
+
+## Sandboxes
+
+<p align="center"><img src="docs/assets/sandboxes.svg" alt="The agent loop talks to sandbox.Backend, implemented by OpenSandbox, Daytona, E2B and a local directory" width="100%"></p>
+
+| Backend | Where it runs | Isolation |
+|---|---|---|
+| [OpenSandbox](adapters/sandbox/opensandbox) | a container per conversation on your own server | resource limits, an egress allow-list, optional credential proxying |
+| [Daytona](adapters/sandbox/daytona) | a managed sandbox per conversation | provider isolation; conformance suite passes against the live service |
+| [E2B](adapters/sandbox/e2b) | a micro-VM per conversation | VM isolation, an egress allow-list; conformance suite passes against the live service |
+| [Local](adapters/sandbox/local) | a directory on this machine | none: for a trusted developer machine |
+
+Select one with `SANDBOX_BACKEND`, or write your own by implementing `sandbox.Backend` and running the conformance suite
+([docs/sandbox-adapters.md](docs/sandbox-adapters.md)).
+
+## How it differs
+
+| | Hosted coding agents | 7ar harness |
+|---|---|---|
+| Where it runs | the vendor's cloud | your servers, or your sandbox account |
+| Model | the vendor's | any OpenAI-compatible endpoint or Anthropic |
+| Team controls | varies | approvals, policies, budgets, audit, roles, built in |
+| Where you talk to it | its own app | web, terminal, Telegram, Slack, MCP |
+| Extend it | its plugin points | embed the Go engine, add tools, features and sandbox backends |
 
 ## Quick start
 

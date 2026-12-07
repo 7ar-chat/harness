@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760" role="img" aria-label="Architecture of 7ar harness">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0c0e"/><stop offset="1" stop-color="#110909"/></linearGradient>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L9 5L0 9z" fill="#ef4444"/></marker>
+</defs>
+<rect width="1280" height="760" rx="18" fill="url(#bg)"/>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<text x="52" y="48" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="1.4">REACH IT FROM ANYWHERE</text>
+<rect x="52.0" y="60" width="184.33333333333334" height="64" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="144.16666666666669" y="91.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Web app</text>
+<text x="144.16666666666669" y="113.0" text-anchor="middle" font-size="13" fill="#8a8f98">teams, approvals, inbox</text>
+<rect x="250.33333333333334" y="60" width="184.33333333333334" height="64" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="342.5" y="91.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Terminal UI</text>
+<text x="342.5" y="113.0" text-anchor="middle" font-size="13" fill="#8a8f98">harness</text>
+<rect x="448.6666666666667" y="60" width="184.33333333333334" height="64" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="540.8333333333334" y="91.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Telegram</text>
+<text x="540.8333333333334" y="113.0" text-anchor="middle" font-size="13" fill="#8a8f98">assistant + buttons</text>
+<rect x="647.0" y="60" width="184.33333333333334" height="64" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="739.1666666666666" y="91.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Slack</text>
+<text x="739.1666666666666" y="113.0" text-anchor="middle" font-size="13" fill="#8a8f98">DMs + channels</text>
+<rect x="845.3333333333334" y="60" width="184.33333333333334" height="64" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="937.5" y="91.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">MCP clients</text>
+<text x="937.5" y="113.0" text-anchor="middle" font-size="13" fill="#8a8f98">Claude Code, Cursor</text>
+<rect x="1043.6666666666667" y="60" width="184.33333333333334" height="64" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="1135.8333333333335" y="91.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Your Go app</text>
+<text x="1135.8333333333335" y="113.0" text-anchor="middle" font-size="13" fill="#8a8f98">embed the engine</text>
+<line x1="640" y1="128" x2="640" y2="160" stroke="#ef4444" stroke-opacity=".7" stroke-width="2" marker-end="url(#ar)"/>
+<text x="52" y="186" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="1.4">TEAM LAYER  ·  harness-web</text>
+<rect x="52.0" y="198" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="164.0" y="229.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Projects & roles</text>
+<text x="164.0" y="251.0" text-anchor="middle" font-size="13" fill="#8a8f98">OIDC, tokens</text>
+<rect x="290.0" y="198" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="402.0" y="229.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Task factory</text>
+<text x="402.0" y="251.0" text-anchor="middle" font-size="13" fill="#8a8f98">issue → branch → PR</text>
+<rect x="528.0" y="198" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="640.0" y="229.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Workflows</text>
+<text x="640.0" y="251.0" text-anchor="middle" font-size="13" fill="#8a8f98">gates, sub-runs</text>
+<rect x="766.0" y="198" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="878.0" y="229.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Schedules</text>
+<text x="878.0" y="251.0" text-anchor="middle" font-size="13" fill="#8a8f98">recipes, triggers</text>
+<rect x="1004.0" y="198" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="1116.0" y="229.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Assistant</text>
+<text x="1116.0" y="251.0" text-anchor="middle" font-size="13" fill="#8a8f98">watcher, digests</text>
+<rect x="52.0" y="272" width="224.0" height="58" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="164.0" y="300.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Approvals</text>
+<text x="164.0" y="322.0" text-anchor="middle" font-size="13" fill="#8a8f98">per call, per policy</text>
+<rect x="290.0" y="272" width="224.0" height="58" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="402.0" y="300.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Budgets</text>
+<text x="402.0" y="322.0" text-anchor="middle" font-size="13" fill="#8a8f98">caps, spend</text>
+<rect x="528.0" y="272" width="224.0" height="58" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="640.0" y="300.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Audit</text>
+<text x="640.0" y="322.0" text-anchor="middle" font-size="13" fill="#8a8f98">who did what</text>
+<rect x="766.0" y="272" width="224.0" height="58" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="878.0" y="300.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Notifications</text>
+<text x="878.0" y="322.0" text-anchor="middle" font-size="13" fill="#8a8f98">chat, mail, webhooks</text>
+<rect x="1004.0" y="272" width="224.0" height="58" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="1116.0" y="300.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Insights</text>
+<text x="1116.0" y="322.0" text-anchor="middle" font-size="13" fill="#8a8f98">merged rate, cost</text>
+<line x1="640" y1="336" x2="640" y2="368" stroke="#ef4444" stroke-opacity=".7" stroke-width="2" marker-end="url(#ar)"/>
+<text x="52" y="394" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="1.4">ENGINE  ·  embeddable Go library</text>
+<rect x="52.0" y="406" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="164.0" y="437.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Agent loop</text>
+<text x="164.0" y="459.0" text-anchor="middle" font-size="13" fill="#8a8f98">ReAct, steering, cancel</text>
+<rect x="290.0" y="406" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="402.0" y="437.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Model providers</text>
+<text x="402.0" y="459.0" text-anchor="middle" font-size="13" fill="#8a8f98">OpenAI-compatible, Anthropic</text>
+<rect x="528.0" y="406" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="640.0" y="437.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Tools</text>
+<text x="640.0" y="459.0" text-anchor="middle" font-size="13" fill="#8a8f98">files, shell, search, docs</text>
+<rect x="766.0" y="406" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="878.0" y="437.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Skills & memory</text>
+<text x="878.0" y="459.0" text-anchor="middle" font-size="13" fill="#8a8f98">scoped, reviewed</text>
+<rect x="1004.0" y="406" width="224.0" height="64" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="1116.0" y="437.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Context</text>
+<text x="1116.0" y="459.0" text-anchor="middle" font-size="13" fill="#8a8f98">compaction, masking</text>
+<line x1="400" y1="470" x2="400" y2="508" stroke="#ef4444" stroke-opacity=".7" stroke-width="2" marker-end="url(#ar)"/>
+<line x1="960" y1="470" x2="960" y2="508" stroke="#ef4444" stroke-opacity=".7" stroke-width="2" marker-end="url(#ar)"/>
+<text x="52" y="534" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="1.4">SANDBOX  ·  where commands run</text>
+<text x="716" y="534" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="1.4">STATE & INTEGRATIONS</text>
+<rect x="52.0" y="546" width="144.0" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="124.0" y="580.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">OpenSandbox</text>
+<text x="124.0" y="602.0" text-anchor="middle" font-size="13" fill="#8a8f98">containers</text>
+<rect x="208.0" y="546" width="144.0" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="280.0" y="580.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Daytona</text>
+<text x="280.0" y="602.0" text-anchor="middle" font-size="13" fill="#8a8f98">managed</text>
+<rect x="364.0" y="546" width="144.0" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="436.0" y="580.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">E2B</text>
+<text x="436.0" y="602.0" text-anchor="middle" font-size="13" fill="#8a8f98">micro-VMs</text>
+<rect x="520.0" y="546" width="144.0" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="592.0" y="580.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Local</text>
+<text x="592.0" y="602.0" text-anchor="middle" font-size="13" fill="#8a8f98">dev machine</text>
+<rect x="716" y="546" width="230" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="831.0" y="580.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Postgres + Redis</text>
+<text x="831.0" y="602.0" text-anchor="middle" font-size="13" fill="#8a8f98">teams, replicas</text>
+<rect x="962" y="546" width="266" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="1095.0" y="580.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Memory / files</text>
+<text x="1095.0" y="602.0" text-anchor="middle" font-size="13" fill="#8a8f98">one process, no setup</text>
+<rect x="716" y="632" width="230" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="831.0" y="666.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">GitHub · GitLab</text>
+<text x="831.0" y="688.0" text-anchor="middle" font-size="13" fill="#8a8f98">branches, PRs, CI</text>
+<rect x="962" y="632" width="266" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="1095.0" y="666.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Linear · Jira · TAPD</text>
+<text x="1095.0" y="688.0" text-anchor="middle" font-size="13" fill="#8a8f98">intake</text>
+<rect x="52" y="632" width="612" height="70" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="358.0" y="666.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Bring your own backend</text>
+<text x="358.0" y="688.0" text-anchor="middle" font-size="13" fill="#8a8f98">implement sandbox.Backend, run the conformance suite</text>
+</g></svg>

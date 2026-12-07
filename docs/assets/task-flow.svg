@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="How a task runs">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0c0e"/><stop offset="1" stop-color="#110909"/></linearGradient>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L9 5L0 9z" fill="#ef4444"/></marker>
+</defs>
+<rect width="1280" height="420" rx="18" fill="url(#bg)"/>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<text x="52" y="48" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="1.4">FROM TICKET TO MERGED PULL REQUEST</text>
+<rect x="52.0" y="70" width="208.0" height="104" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="156.0" y="121.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Ticket or chat</text>
+<text x="156.0" y="143.0" text-anchor="middle" font-size="13" fill="#8a8f98">Linear, Jira, Slack, Telegram</text>
+<circle cx="70.0" cy="88" r="11" fill="#ef4444"/><text x="70.0" y="93" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">1</text>
+<line x1="264.0" y1="122" x2="290.0" y2="122" stroke="#ef4444" stroke-opacity=".7" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="294.0" y="70" width="208.0" height="104" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="398.0" y="121.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Duplicate check</text>
+<text x="398.0" y="143.0" text-anchor="middle" font-size="13" fill="#8a8f98">already done? in progress?</text>
+<circle cx="312.0" cy="88" r="11" fill="#ef4444"/><text x="312.0" y="93" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">2</text>
+<line x1="506.0" y1="122" x2="532.0" y2="122" stroke="#ef4444" stroke-opacity=".7" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="536.0" y="70" width="208.0" height="104" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="640.0" y="121.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Task + policy</text>
+<text x="640.0" y="143.0" text-anchor="middle" font-size="13" fill="#8a8f98">supervised or sandboxed, budget</text>
+<circle cx="554.0" cy="88" r="11" fill="#ef4444"/><text x="554.0" y="93" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">3</text>
+<line x1="748.0" y1="122" x2="774.0" y2="122" stroke="#ef4444" stroke-opacity=".7" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="778.0" y="70" width="208.0" height="104" rx="12" fill="#ef4444" fill-opacity=".10" stroke="#ef4444" stroke-opacity=".55"/>
+<text x="882.0" y="121.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Agent in a sandbox</text>
+<text x="882.0" y="143.0" text-anchor="middle" font-size="13" fill="#8a8f98">branch factory/&lt;id&gt;<id></text>
+<circle cx="796.0" cy="88" r="11" fill="#ef4444"/><text x="796.0" y="93" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">4</text>
+<line x1="990.0" y1="122" x2="1016.0" y2="122" stroke="#ef4444" stroke-opacity=".7" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="1020.0" y="70" width="208.0" height="104" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="1124.0" y="121.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Pull request</text>
+<text x="1124.0" y="143.0" text-anchor="middle" font-size="13" fill="#8a8f98">CI and review loop</text>
+<circle cx="1038.0" cy="88" r="11" fill="#ef4444"/><text x="1038.0" y="93" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">5</text>
+<text x="52" y="236" font-size="13" font-weight="700" fill="#ef4444" letter-spacing="1.4">A PERSON STAYS IN CONTROL</text>
+<rect x="52.0" y="250" width="282.0" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="193.0" y="284.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Approve or deny</text>
+<text x="193.0" y="306.0" text-anchor="middle" font-size="13" fill="#8a8f98">a command, a write, a push</text>
+<rect x="350.0" y="250" width="282.0" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="491.0" y="284.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Answer a question</text>
+<text x="491.0" y="306.0" text-anchor="middle" font-size="13" fill="#8a8f98">from the web or a chat</text>
+<rect x="648.0" y="250" width="282.0" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="789.0" y="284.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Raise a budget</text>
+<text x="789.0" y="306.0" text-anchor="middle" font-size="13" fill="#8a8f98">or retry with a hint</text>
+<rect x="946.0" y="250" width="282.0" height="70" rx="12" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".14"/>
+<text x="1087.0" y="284.0" text-anchor="middle" font-size="17" font-weight="650" fill="#f7f8f8">Merge</text>
+<text x="1087.0" y="306.0" text-anchor="middle" font-size="13" fill="#8a8f98">always a human, in the web app</text>
+<text x="640" y="372" text-anchor="middle" font-size="15" fill="#8a8f98">The watcher tells you when something needs you: once, batched by your digest and quiet hours.</text>
+</g></svg>
