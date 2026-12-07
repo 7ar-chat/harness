@@ -22,6 +22,8 @@ const (
 	defaultStreamIdle   = 90 * time.Second
 	defaultCallCeiling  = 20 * time.Minute
 	defaultStepRetries  = 3
+	// defaultRateLimitRetries is the retry budget of a rate-limited call (backoff caps at 30 s, Retry-After is honoured).
+	defaultRateLimitRetries = 10
 
 	// StreamRetriedResult is the TOOL_CALL_RESULT of a call announced by an attempt that is retried.
 	StreamRetriedResult = "(stream interrupted, retrying)"
@@ -112,7 +114,7 @@ func (st *runState) callModel(ctx context.Context, m ai.Model, msgs []*ai.Messag
 	var t *translator
 	caller := &aiagent.Caller{
 		FirstChunk: st.firstChunkBudget(), Idle: st.a.streamIdle(), Ceiling: st.callCeiling(),
-		Retries: st.a.stepRetries(), Backoff: st.a.RetryBackoff, Sleep: st.a.Sleep,
+		Retries: st.a.stepRetries(), RateLimitRetries: defaultRateLimitRetries, Backoff: st.a.RetryBackoff, Sleep: st.a.Sleep,
 		OnRetry: func(ctx context.Context, attempt int, class llm.ErrorClass, err error) error {
 			slog.Warn("agent: model call failed, retrying the step", "run_id", st.in.Run.ID, "attempt", attempt, "class", class, "error", err)
 			return st.emit(ctx, agui.CustomEvent(agui.CustomRetry, map[string]any{"attempt": attempt + 1, "reason": string(class)}))

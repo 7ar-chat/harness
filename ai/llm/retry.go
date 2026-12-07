@@ -39,7 +39,9 @@ const maxBackoff = 30 * time.Second
 var (
 	overflowRe = regexp.MustCompile(`(?i)context_length_exceeded|maximum context length|prompt is too long|too many tokens|exceeds the context window|input is too long|request too large`)
 	// rateRe marks throughput limits (TPM/RPM), which also say "request too large" or "too many tokens".
-	rateRe      = regexp.MustCompile(`(?i)per min|rate.?limit|\bTPM\b|\bRPM\b|status code: 429`)
+	rateRe = regexp.MustCompile(`(?i)per min|rate.?limit|\bTPM\b|\bRPM\b|status code: 429`)
+	// throttledRe marks a 429 or a rate-limit error relayed inside a 5xx body.
+	throttledRe = regexp.MustCompile(`(?i)rate.?limit|\[429\]|status code: 429`)
 	transientRe = regexp.MustCompile(`(?i)status code: 5\d\d|connection reset|connection refused|broken pipe|unexpected EOF|server sent GOAWAY|stream error|INTERNAL_ERROR|http2: client connection lost`)
 )
 
@@ -82,6 +84,10 @@ func Classify(err error) ErrorClass {
 		}
 		return ClassFatal
 	case code == http.StatusRequestTimeout || code >= 500:
+		// Routers answer a throttled upstream with a 5xx that carries its 429 in the body.
+		if throttledRe.MatchString(msg) {
+			return ClassRateLimited
+		}
 		return ClassTransient
 	case code > 0:
 		return ClassFatal

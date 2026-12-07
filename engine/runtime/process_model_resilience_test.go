@@ -155,10 +155,14 @@ func TestProcessHonoursRetryAfterOnRateLimits(t *testing.T) {
 }
 
 func TestProcessFailsWithRateLimitedWhenRetriesRunOut(t *testing.T) {
-	// 429 on every attempt ends the run with RUN_ERROR rate_limited after LLM_STEP_RETRIES retries with growing, jittered delays.
+	// 429 on every attempt ends the run with RUN_ERROR rate_limited after the rate-limit budget (10 retries) with growing, jittered delays.
 	// Arrange
 	limited := llmtest.Turn{Err: &openai.APIError{Status: 429, Message: "slow down"}}
-	r := newRig(t, limited, limited, limited, limited)
+	turns := make([]llmtest.Turn, 11)
+	for i := range turns {
+		turns[i] = limited
+	}
+	r := newRig(t, turns...)
 	delays := recordSleeps(r)
 	_, run := r.queued("q")
 
@@ -169,7 +173,7 @@ func TestProcessFailsWithRateLimitedWhenRetriesRunOut(t *testing.T) {
 	evs := r.events(run.ID)
 	checkStrictOrder(t, evs)
 	d := *delays
-	if got.Status != store.StatusFailed || last(evs)["code"] != "rate_limited" || len(r.model.Calls()) != 4 || len(d) != 3 ||
+	if got.Status != store.StatusFailed || last(evs)["code"] != "rate_limited" || len(r.model.Calls()) != 11 || len(d) != 10 ||
 		d[0] < r.agent.RetryBackoff/2 || d[2] < 2*r.agent.RetryBackoff {
 		t.Fatalf("status %s last %v calls %d delays %v", got.Status, last(evs), len(r.model.Calls()), d)
 	}

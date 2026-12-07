@@ -215,7 +215,7 @@ The built-in default is dropped (no slider; the reason is logged) when `LLM_MODE
 | `LLM_TIMEOUT_SECONDS` | `300` | Connecting and the response headers (transport level); also the wait for the first chunk of a stream. Doubled at `high` reasoning effort and tripled at `xhigh`, for reasoning models. |
 | `LLM_STREAM_IDLE_SECONDS` | `90` | The gap between two chunks of a stream. |
 | `LLM_CALL_MAX_SECONDS` | `1200` | One whole model call, whatever the stream sends (scaled by effort like the first-chunk wait). |
-| `LLM_STEP_RETRIES` | `3` | How often a failed call is re-issued with the same request. `0` disables retries. |
+| `LLM_STEP_RETRIES` | `3` | How often a failed call is re-issued with the same request (rate limits get at least 10). `0` disables retries. |
 
 Only timeouts, `429`, `5xx` and connection resets are retried (`llm.Classify` sorts errors into `transient`, `rate_limited`, `timeout`, `overflow`, `fatal`). The delay starts at 1 s, doubles up to 30 s with jitter, and never falls below the provider's `Retry-After` (capped at 120 s). A context overflow is not retried: the run compacts instead, see [Compaction](/docs/concepts/compaction/). Each retry emits a `work.retry` custom event.
 

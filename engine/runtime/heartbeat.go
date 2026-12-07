@@ -69,6 +69,14 @@ func (r *Runtime) clearHeartbeat(runID string) {
 // liveness cannot be checked: never interrupt on a Redis error).
 func (r *Runtime) aliveInRedis(ctx context.Context) func(*store.Run) bool {
 	return func(run *store.Run) bool {
+		// A run this process is executing is alive, however old its heartbeat looks: after the machine slept, every
+		// heartbeat is stale by the wall clock before the heartbeat timer has fired again.
+		r.mu.Lock()
+		_, mine := r.inflight[run.ID]
+		r.mu.Unlock()
+		if mine {
+			return true
+		}
 		if r.locks == nil {
 			return false
 		}

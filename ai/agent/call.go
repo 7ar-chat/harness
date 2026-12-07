@@ -65,6 +65,9 @@ type Caller struct {
 	FirstChunk, Idle, Ceiling time.Duration
 	// Retries is how often a failed call is re-issued (0: never).
 	Retries int
+	// RateLimitRetries is the retry budget of a rate-limited call when it is larger than Retries: a throttling
+	// provider recovers on its own, so giving up after a few seconds fails work that waiting would finish.
+	RateLimitRetries int
 	// Backoff is the first retry delay (llm.Backoff doubles it, with jitter, and never goes below Retry-After).
 	Backoff time.Duration
 	// Sleep waits between retries (nil: a timer).
@@ -99,7 +102,11 @@ func (c *Caller) Call(ctx context.Context, m ai.ChatModel, msgs []*ai.Message, o
 		case ctx.Err() != nil:
 			return res.out, ctx.Err()
 		}
-		retry := res.class.Retryable() && attempt <= c.Retries
+		budget := c.Retries
+		if res.class == llm.ClassRateLimited && c.Retries > 0 {
+			budget = max(budget, c.RateLimitRetries)
+		}
+		retry := res.class.Retryable() && attempt <= budget
 		if res.at != nil {
 			if err := res.at.Abort(ctx, retry); err != nil {
 				return nil, err

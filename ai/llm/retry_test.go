@@ -87,3 +87,16 @@ func TestBackoffGrowsWithJitterAndHonoursRetryAfter(t *testing.T) {
 		t.Errorf("retry-after: hinted %v capped %v", hinted, capped)
 	}
 }
+
+func TestARateLimitRelayedInsideA5xxIsRateLimited(t *testing.T) {
+	// Arrange: the router's 503 carries the upstream 429 in its body.
+	err := fmt.Errorf("openai: status code: 503, message: [x] [429]: {\"error\":{\"type\":\"rate_limit_error\"}}")
+
+	// Act
+	got := llm.Classify(err)
+
+	// Assert
+	if got != llm.ClassRateLimited {
+		t.Fatalf("got %q", got)
+	}
+}

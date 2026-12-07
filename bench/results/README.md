@@ -31,9 +31,20 @@ the harness's are not comparable; Claude Code ran in `--bare` mode (no hooks, me
 
 Saturated: it does not separate agents.
 
+## Re-run after the fixes (harness only)
+
+Default settings (no retry override): **22/24**, unresolved `sympy-13437` and `sympy-18199`; hard tier 27/27.
+Six instances disturbed by the machine sleeping were re-run under `caffeinate`
+(`swebench-lite-v2/hx-with-sleep-interrupts.jsonl` is the first pass). `sympy-13437` passed in the first run and failed
+here, `sympy-11400` the reverse: one run per instance is noisy.
+
+Fixed:
+- A rate-limited model call is retried at least 10 times (was 3), including a 429 relayed inside a 5xx.
+- The sweeper no longer interrupts runs its own process is executing (after the machine slept, every heartbeat looked
+  stale). The earlier "stdin hang" was this: the Mac slept. Stdin was not the cause.
+
 ## What to improve
 
-- Rate limits: the harness gives up after 3 step retries (about 20 s); other agents keep retrying. Retry longer and honour Retry-After.
-- `harness -p` with the prompt piped on stdin as well hung for 10+ minutes; close stdin or reject the combination.
-- Missed: `sympy-11400`, `sympy-18199` (omp solves the latter). Read those two transcripts first.
-- Not yet measured: tokens and cost for the other agents, a second run for variance, Terminal-Bench, Aider polyglot, the other 276 Lite instances.
+- Read the `sympy-18199` transcript: it failed both runs and omp solves it.
+- Not yet measured: tokens and cost for the other agents, repeated runs for variance, Terminal-Bench, Aider polyglot,
+  the other 276 Lite instances. Run long benchmarks under `caffeinate`.

@@ -93,7 +93,7 @@ All of these are environment variables read by `config.Load()`; each also has a 
 | `LLM_TIMEOUT_SECONDS` | `300` | The wait for the first chunk of a model call. |
 | `LLM_STREAM_IDLE_SECONDS` | `90` | The gap between two chunks of a stream. |
 | `LLM_CALL_MAX_SECONDS` | `1200` | One model call, whatever the stream sends. |
-| `LLM_STEP_RETRIES` | `3` | How often a failed model call is re-issued. `0` never retries. |
+| `LLM_STEP_RETRIES` | `3` | How often a failed model call is re-issued (rate limits get at least 10). `0` never retries. |
 | `AGENT_MAX_TOOL_OUTPUT_CHARS` | `30000` | The most characters of one tool result the model reads. |
 | `AGENT_TOOL_OUTPUT_SPILL_CHARS` | `20000` | A longer tool output is written to a file instead. Must not exceed the cap above. |
 
@@ -106,7 +106,7 @@ The last step is not an error by itself: if the model answers in text on it, the
 A model call is a stream under `ai/agent.Caller`:
 
 - **Watchdog.** It cancels an attempt whose first chunk takes longer than `LLM_TIMEOUT_SECONDS`, whose chunks come further apart than `LLM_STREAM_IDLE_SECONDS`, or that lasts longer than `LLM_CALL_MAX_SECONDS`. A provider event that is not a chunk (silent reasoning) restarts the budget; an SSE keep-alive comment does not.
-- **Retry.** A retryable failure (timeout, 429, 5xx, connection reset) is re-issued with the same request, up to `LLM_STEP_RETRIES` times, with exponential backoff and jitter that never goes below the provider's `Retry-After`. The failed attempt's events are closed (its tool calls get the result `(stream interrupted, retrying)`), nothing of it is persisted, and a `work.retry` event (`{attempt, reason}`) precedes the new attempt.
+- **Retry.** A retryable failure (timeout, 429, 5xx, connection reset) is re-issued with the same request, up to `LLM_STEP_RETRIES` times (a rate-limited call at least 10 times, unless retries are 0), with exponential backoff and jitter that never goes below the provider's `Retry-After`. The failed attempt's events are closed (its tool calls get the result `(stream interrupted, retrying)`), nothing of it is persisted, and a `work.retry` event (`{attempt, reason}`) precedes the new attempt.
 - **Failure codes.** When retries run out the run ends with `RUN_ERROR` code `model_timeout`, `rate_limited` or `model_error`. A provider that stops the answer with `finish_reason=content_filter` gives `content_filter`; a model that returns neither text nor tool call twice in a row (after one nudge) gives `empty_answer`.
 - **Cut answers.** `finish_reason=length` on a text answer makes the model continue where it stopped (at most twice per run). Tool calls cut by the output limit are never run; each gets an error result asking the model to re-issue them in smaller pieces.
 - **Context overflow.** One `Recover` per step: the history is compacted and the step retried once.

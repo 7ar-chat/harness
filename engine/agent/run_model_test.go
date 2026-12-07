@@ -83,14 +83,14 @@ func TestRunMapsExhaustedRetriesToUserFacingErrors(t *testing.T) {
 		msg  string
 		n    int
 	}{
-		"rate limited":    {statusErr{429, "status code: 429"}, agui.CodeRateLimited, MsgRateLimited, 4},
+		"rate limited":    {statusErr{429, "status code: 429"}, agui.CodeRateLimited, MsgRateLimited, 11},
 		"server errors":   {statusErr{500, "status code: 500"}, agui.CodeModelError, MsgModelError, 4},
 		"fatal, no retry": {statusErr{401, "status code: 401 bad key sk-secret"}, agui.CodeModelError, MsgModelError, 1},
 		"timeout":         {context.DeadlineExceeded, agui.CodeModelTimeout, MsgModelTimeout, 4},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
-			turns := make([]llmtest.Turn, 6)
+			turns := make([]llmtest.Turn, 14)
 			for i := range turns {
 				turns[i] = llmtest.Turn{Err: tc.err}
 			}
