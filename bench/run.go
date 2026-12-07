@@ -76,6 +76,9 @@ func Check(ctx context.Context, t Task, dir, answer string) (ok bool, output str
 // result. base supplies the model configuration (config.Load); models, when non-nil, replaces the
 // real model client (offline tests). The run's working directory is a fresh temporary one.
 func Run(ctx context.Context, base *config.Config, models llm.Factory, t Task, o Options) Result {
+	if o.External != "" {
+		return runExternal(ctx, base.LLMDefaultModel, t, o)
+	}
 	res := Result{Task: t.Name, Model: base.LLMDefaultModel, Status: "not started", Tools: map[string]int{}}
 	if o.Timeout <= 0 {
 		o.Timeout = 10 * time.Minute

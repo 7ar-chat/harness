@@ -64,6 +64,8 @@ type Options struct {
 	Keep bool
 	// NoCacheKey sends no prompt_cache_key (some routers route on it).
 	NoCacheKey bool
+	// External, when set, runs another agent instead of the harness (see runExternal).
+	External string
 }
 
 // Result is what one run of one task cost and achieved.

@@ -42,6 +42,7 @@ func main() {
 	sweFile := flag.String("swebench", "", "run the instances of this SWE-bench style JSONL file (cloned from GitHub) instead of the built-in tasks")
 	sweIDs := flag.String("swebench-ids", "", "with -swebench: only these instance ids (comma-separated)")
 	pprofAddr := flag.String("pprof", "", "serve net/http/pprof on this address (e.g. 127.0.0.1:6060) to profile memory and CPU of a run")
+	external := flag.String("agent", "", "run another agent instead of the harness: a bash command run in the task repository with the prompt in $BENCH_PROMPT and on stdin")
 	flag.Parse()
 	if *pprofAddr != "" {
 		go func() { fmt.Fprintln(os.Stderr, "pprof:", http.ListenAndServe(*pprofAddr, nil)) }()
@@ -122,7 +123,7 @@ func main() {
 	prices := bench.Prices{In: *priceIn, Cached: *priceCached, Out: *priceOut}
 	suite := bench.Suite{
 		Config:   cfg,
-		Options:  bench.Options{Timeout: *timeout, MaxSteps: *steps, Keep: *keep, NoCacheKey: *noKey},
+		Options:  bench.Options{Timeout: *timeout, MaxSteps: *steps, Keep: *keep, NoCacheKey: *noKey, External: *external},
 		Parallel: *parallel,
 		Skip:     func(t bench.Task, m []string) { fmt.Fprintf(os.Stderr, "skip %s: needs %v on PATH\n", t.Name, m) },
 		Progress: func(t bench.Task, run, n int, r bench.Result) {
