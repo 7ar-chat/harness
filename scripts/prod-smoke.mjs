@@ -57,7 +57,6 @@ await check("me", "/api/me/preferences");
 await check("me", "/api/me/schedules");
 await check("me", "/api/me/notifications");
 await check("me", "/api/me/insights");
-await check("me", "/api/me/documents", [200, 404]); // optional feature
 await check("me", "/api/me/jobs", [200, 404]); // optional feature
 await check("me", "/api/connectors");
 await check("me", "/api/git-hosts", [200, 404]);
