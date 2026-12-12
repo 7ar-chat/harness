@@ -452,7 +452,7 @@ func (r *rig) startWorkerEnv(id string, extraEnv ...string) *worker {
 		"POSTGRES_PASSWORD=" + pw, "POSTGRES_SSLMODE=disable", "POSTGRES_SCHEMA=" + schema,
 		"REDIS_HOST=" + rhost, "REDIS_PORT=" + rport,
 		"SANDBOX_BACKEND=local", "LOCAL_WORKSPACE=" + w.workspace, "LOCAL_STATE_DIR=" + t.TempDir(),
-		"AGENT_PERMISSIONS=auto-edit",
+		"AGENT_PERMISSIONS=auto-edit", "AGENT_TOOLS=+write_file",
 		"RUNTIME_SHUTDOWN_GRACE_SECONDS=1",
 		"HARNESS_WORKER_ADDR=" + w.admin,
 	}

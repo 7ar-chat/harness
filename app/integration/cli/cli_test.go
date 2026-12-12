@@ -98,6 +98,7 @@ func (e *env) environ() []string {
 		"LLM_DEFAULT_MODEL=gpt-test",
 		"LLM_STEP_RETRIES=0",
 		"SANDBOX_BACKEND=local",
+		"AGENT_TOOLS=+write_file", // the scripted runs write files with it
 		"LOCAL_WORKSPACE=" + e.workspace,
 		"LOCAL_STATE_DIR=" + e.state,
 	}

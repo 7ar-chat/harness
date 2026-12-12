@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { axeScan, describe } from "./axe.mjs";
 
-const TOP = ["/", "/supervisor", "/inbox", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin", "/help"];
+const TOP = ["/", "/supervisor", "/inbox", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin", "/help"];
 // the project tabs of the h5 route sweep
 export const TABS = ["board", "overview", "members", "memory", "capabilities", "roles", "schedules", "recipes", "usage", "insights", "notifications", "audit", "tasks", "requirements", "workflows", "settings"];
 
@@ -356,7 +356,7 @@ export async function runP(h) {
       await visible(main.getByRole("tab", { name: "Members", selected: true }), "the Members view in Settings");
       eq(await areas.getByRole("link", { name: "Settings", exact: true }).getAttribute("aria-current"), "page", "the area is highlighted");
       // Me
-      await pg.goto(`${base}/#/references`);
+      await pg.goto(`${base}/#/connectors`);
       await visible(main.getByRole("tablist", { name: "Me views" }), "the Me views");
     } finally {
       await c.close();
@@ -397,7 +397,7 @@ export async function runP(h) {
           [`/p/${pid}?tab=workflows`, "Automation views", "automation"],
           [`/p/${pid}?tab=insights`, "Insights views", "insights"],
           [`/p/${pid}?tab=members`, "Settings views", "settings-members"],
-          [`/references`, "Me views", "me"],
+          [`/connectors`, "Me views", "me"],
         ]) {
           await at(hash, views(list));
           await shot(what);
