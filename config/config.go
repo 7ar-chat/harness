@@ -158,8 +158,6 @@ type Config struct {
 	// MaxConcurrentUploadsPerUser bounds one user's uploads per api process (429 too_many_uploads beyond).
 	// Default 4: the composer uploads 4 files in parallel.
 	MaxConcurrentUploadsPerUser int `env:"HARNESS_MAX_CONCURRENT_UPLOADS_PER_USER" envDefault:"4"`
-	// PreviewMaxConcurrency bounds the Office → PDF conversions per api process.
-	PreviewMaxConcurrency int `env:"PREVIEW_MAX_CONCURRENCY" envDefault:"2"`
 	// PurgeAfterDays: deleted threads are hard-deleted (with their artifacts and
 	// unreferenced blobs) this many days after deletion (≤ 0 disables the purge).
 	PurgeAfterDays int `env:"HARNESS_PURGE_AFTER_DAYS" envDefault:"30"`
@@ -209,10 +207,6 @@ type Config struct {
 	// a fetched page) becomes trusted memory without a human looking at it.
 	MemoryExtractAutoConfirm bool   `env:"HARNESS_MEMORY_EXTRACT_AUTOCONFIRM"`
 	MemoryEmbeddingURL       string `env:"HARNESS_MEMORY_EMBEDDING_URL"`
-	// DocumentsDir is where the users' document libraries are stored (HARNESS_DOCUMENTS_DIR). Empty: the feature is off.
-	// DocumentsBrowserRoot is where the browser service sees that directory (HARNESS_DOCUMENTS_BROWSER_ROOT), so the
-	// agent can attach a document to a web form.
-	DocumentsDir string `env:"HARNESS_DOCUMENTS_DIR"`
 	// BrowserURL is the MCP endpoint of the browser service (HARNESS_BROWSER_URL, e.g. http://browser:8931/mcp). It adds
 	// an MCP server named "browser" limited to BrowserTools, unless MCP_SERVERS already defines one.
 	BrowserURL string `env:"HARNESS_BROWSER_URL"`
@@ -225,7 +219,6 @@ type Config struct {
 	BrowserImage string `env:"BROWSER_IMAGE" envDefault:"harness-browser"`
 	// BrowserIdleMinutes is how long a conversation's browser sandbox is kept after its last use (BROWSER_IDLE_MINUTES).
 	BrowserIdleMinutes   int    `env:"BROWSER_IDLE_MINUTES" envDefault:"20"`
-	DocumentsBrowserRoot string `env:"HARNESS_DOCUMENTS_BROWSER_ROOT"`
 	MemoryEmbeddingKey   string `env:"HARNESS_MEMORY_EMBEDDING_KEY"`
 	MemoryEmbeddingModel string `env:"HARNESS_MEMORY_EMBEDDING_MODEL"`
 	// Harness v2 §4–§9 (context windows, reasoning/vision models — LLM_VISION_MODELS

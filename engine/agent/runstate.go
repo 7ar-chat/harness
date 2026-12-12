@@ -8,8 +8,6 @@ import (
 
 // toolRunState is the per-run state of the tool-side features.
 type toolRunState struct {
-	// verify is the turn's deliverable verification state.
-	verify verifyState
 	// summarizer is the name of the model that summarizes (set with it).
 	summarizer string
 }
@@ -27,10 +25,9 @@ func turnMessages(msgs []*store.Message) []*store.Message {
 }
 
 // resumeTurn restores the turn's state kept by earlier runs of the same turn
-// (A-21): deliverable verification, loop and stuck guards.
+// (A-21): the files it wrote, loop and stuck guards.
 func (st *runState) resumeTurn(msgs []*store.Message) {
 	turn := turnMessages(msgs)
-	st.seedVerification(turn)
 	st.seedGuards(turn)
 }
 

@@ -216,7 +216,7 @@ describe("app shell", () => {
     await waitFor(() => expect(hidden()).toBe(1));
     expect(screen.getAllByRole("main")).toHaveLength(1); // only the shown tab is the landmark
     // the personal views are one tab ("Me"), so eight more places that differ
-    const more = ["/references", "/profile", "/inbox", "/supervisor", "/help", "/p/pr?tab=board", "/p/pr?tab=insights", "/p/pr?tab=settings"];
+    const more = ["/connectors", "/profile", "/inbox", "/supervisor", "/help", "/p/pr?tab=board", "/p/pr?tab=insights", "/p/pr?tab=settings"];
     for (const [i, to] of more.entries()) {
       await router.navigate({ href: to });
       await waitFor(() => expect(hidden()).toBe(Math.min(i + 2, 7))); // eight are kept: seven hidden plus the shown one

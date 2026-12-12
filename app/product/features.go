@@ -9,5 +9,5 @@ import "github.com/7ar-chat/harness/sdk"
 func Features() []harness.Feature {
 	return append(harness.ProfileCoding(),
 		harness.Explore(), harness.Skills(), harness.Plan(), harness.Artifacts(), harness.Workspace(),
-		harness.Titles(), harness.Memory(), harness.Browser(), harness.Roles(), harness.Documents())
+		harness.Titles(), harness.Memory(), harness.Browser(), harness.Roles())
 }

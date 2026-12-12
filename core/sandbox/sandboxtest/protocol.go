@@ -25,8 +25,6 @@ const (
 	markJobWait   = "# work:job-wait"
 	markJobStatus = "# work:job-status"
 	markJobKill   = "# work:job-kill"
-	markExtract   = "# work:extract"
-	markRender    = "# work:render"
 	markSearch    = "# work:search"
 	markSweep     = "# work:sweep"
 )
@@ -36,44 +34,12 @@ const (
 // context is cancelled by job_kill.
 type JobFunc func(ctx context.Context, command string, out func(stream, text string)) int
 
-// Doc is the content the fake markitdown/LibreOffice see in a document: its
-// pages (PDF), slides (PPTX) or sheets (XLSX, with Names), or one part (DOCX).
-type Doc struct {
-	Parts []string
-	Names []string
-}
-
 // SetJobs scripts the commands of execute_command (default: the ExecFunc set
 // with SetExec runs them, as plain commands).
 func (s *Sandbox) SetJobs(f JobFunc) {
 	s.mu.Lock()
 	s.jobFn = f
 	s.mu.Unlock()
-}
-
-// PutDoc stores a binary document file at p whose extracted text is d.
-func (s *Sandbox) PutDoc(p string, d Doc) {
-	s.Put(p, "%DOC\x00"+strings.Join(d.Parts, "\f"))
-	s.mu.Lock()
-	if s.docs == nil {
-		s.docs = map[string]Doc{}
-	}
-	s.docs[p] = d
-	s.mu.Unlock()
-}
-
-// Renders lists the paths of the page images written by the fake renderer.
-func (s *Sandbox) Renders() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var out []string
-	for p := range s.files {
-		if strings.HasPrefix(p, "/workspace/.work/renders/") {
-			out = append(out, p)
-		}
-	}
-	sort.Strings(out)
-	return out
 }
 
 type fakeJob struct {
@@ -115,10 +81,6 @@ func (s *Sandbox) intercept(req sandbox.ExecRequest) func(context.Context, sandb
 		return s.jobStatus
 	case markJobKill:
 		return s.jobKill
-	case markExtract:
-		return s.extract
-	case markRender:
-		return s.render
 	case markSearch:
 		return s.search
 	case sandbox.RealPathMarker:
@@ -446,86 +408,12 @@ func selectParts(spec string, n int) ([]int, bool) {
 	return out, true
 }
 
-func (s *Sandbox) doc(p string) (Doc, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	d, ok := s.docs[p]
-	return d, ok
-}
-
 func reply(req sandbox.ExecRequest, v any) (sandbox.ExecResult, error) {
 	data, _ := json.Marshal(v)
 	if req.OnStdout != nil {
 		req.OnStdout(string(data) + "\n")
 	}
 	return sandbox.ExecResult{}, nil
-}
-
-// extract emulates the markitdown extraction script.
-func (s *Sandbox) extract(_ context.Context, req sandbox.ExecRequest) (sandbox.ExecResult, error) {
-	p := req.Env["HARNESS_PATH"]
-	d, ok := s.doc(p)
-	if !ok {
-		return reply(req, map[string]any{"error": "cannot extract text from " + p})
-	}
-	ext := strings.TrimPrefix(path.Ext(p), ".")
-	unit := map[string]string{"pdf": "pages", "pptx": "slides", "xlsx": "sheets"}[ext]
-	out := map[string]any{"kind": ext, "unit": unit, "total": len(d.Parts)}
-	if sheet := req.Env["HARNESS_SHEET"]; sheet != "" {
-		for i, n := range d.Names {
-			if n == sheet {
-				out["shown"], out["text"] = "sheet "+n, "## "+n+"\n"+d.Parts[i]
-				return reply(req, out)
-			}
-		}
-		return reply(req, map[string]any{"error": fmt.Sprintf("no sheet %q (sheets: %s)", sheet, strings.Join(d.Names, ", "))})
-	}
-	pages, ok := selectParts(req.Env["HARNESS_PAGES"], len(d.Parts))
-	if !ok || (unit == "" && req.Env["HARNESS_PAGES"] != "") {
-		return reply(req, map[string]any{"error": "invalid pages " + req.Env["HARNESS_PAGES"]})
-	}
-	var parts []string
-	var shown []string
-	for _, pg := range pages {
-		head := ""
-		switch unit {
-		case "pages":
-			head = fmt.Sprintf("## Page %d\n", pg)
-		case "slides":
-			head = fmt.Sprintf("## Slide %d\n", pg)
-		case "sheets":
-			head = "## " + d.Names[pg-1] + "\n"
-		}
-		parts = append(parts, head+d.Parts[pg-1])
-		shown = append(shown, strconv.Itoa(pg))
-	}
-	out["shown"], out["text"] = strings.Join(shown, ","), strings.Join(parts, "\n\n")
-	return reply(req, out)
-}
-
-// render emulates the page renderer: one fake PNG per selected page.
-func (s *Sandbox) render(_ context.Context, req sandbox.ExecRequest) (sandbox.ExecResult, error) {
-	p := req.Env["HARNESS_PATH"]
-	d, ok := s.doc(p)
-	if !ok {
-		return reply(req, map[string]any{"error": "cannot render " + p})
-	}
-	pages, ok := selectParts(req.Env["HARNESS_PAGES"], len(d.Parts))
-	if !ok {
-		return reply(req, map[string]any{"error": "invalid pages " + req.Env["HARNESS_PAGES"]})
-	}
-	max := atoiEnv(req.Env, "HARNESS_MAX")
-	if max > 0 && len(pages) > max {
-		pages = pages[:max]
-	}
-	out := req.Env["HARNESS_OUT"]
-	var list []map[string]any
-	for _, pg := range pages {
-		img := fmt.Sprintf("%s/p%d.png", out, pg)
-		s.Put(img, "\x89PNG\r\n\x1a\nfake page "+strconv.Itoa(pg))
-		list = append(list, map[string]any{"page": pg, "imagePath": img})
-	}
-	return reply(req, map[string]any{"totalPages": len(d.Parts), "pages": list})
 }
 
 // search emulates `rg --json` over the in-memory files (match lines only).

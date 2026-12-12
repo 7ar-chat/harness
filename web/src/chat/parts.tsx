@@ -198,7 +198,7 @@ function EditRow({ toolName, argsText, result, isError }: ToolRowProps) {
   );
 }
 
-const READ_VERB: Record<string, string> = { read_file: "Read", view_file: "Viewed", list_files: "Listed", ls: "Listed", search_files: "Searched", grep: "Searched", glob: "Searched", search: "Searched", find_files: "Searched" };
+const READ_VERB: Record<string, string> = { read_file: "Read", list_files: "Listed", ls: "Listed", search_files: "Searched", grep: "Searched", glob: "Searched", search: "Searched", find_files: "Searched" };
 const isSearch = (name: string) => READ_VERB[name] === "Searched";
 
 /** A read, listing or search: small and muted, it is context gathering rather than an outcome. */

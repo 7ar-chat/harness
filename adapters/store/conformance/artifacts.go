@@ -27,7 +27,6 @@ func Artifacts(t *testing.T, f Factory) {
 	t.Run("Clock", func(t *testing.T) { artSuiteClock(t, f) })
 	t.Run("Skills", func(t *testing.T) { artSuiteSkills(t, f) })
 	t.Run("RunArtifacts", func(t *testing.T) { artSuiteRunArtifacts(t, f) })
-	t.Run("ToolVerification", func(t *testing.T) { artSuiteToolVerification(t, f) })
 	t.Run("WorkspaceGit", func(t *testing.T) { artSuiteWorkspaceGit(t, f) })
 	t.Run("WorkspaceGitIssue", func(t *testing.T) { artSuiteWorkspaceGitIssue(t, f) })
 	t.Run("Sanitize", func(t *testing.T) { artSuiteSanitize(t, f) })

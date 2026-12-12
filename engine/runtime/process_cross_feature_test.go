@@ -13,7 +13,7 @@ import (
 	"github.com/7ar-chat/harness/engine/agent"
 )
 
-// Cross-feature behaviour of the merged harness v2 (artifacts × goals, compaction, ask_user).
+// Cross-feature behaviour of the merged harness v2 (artifacts, compaction, ask_user).
 
 // commandWrites makes execute_command create the given file in the sandbox.
 func commandWrites(r *scriptedRig, path, content string) {
@@ -22,47 +22,6 @@ func commandWrites(r *scriptedRig, path, content string) {
 			s.Put(path, content)
 			return sandbox.ExecResult{}, nil
 		}))
-	}
-}
-
-func TestGoalJudgeSeesTheArtifactsOfTheRun(t *testing.T) {
-	// Files produced by a command and found by the end-of-run snapshot are listed for the goal judge; their events precede work.goal.
-	// Arrange
-	var sb *sandboxtest.Sandbox
-	r := newScriptedRig(t, false,
-		llmtest.Turn{Chunks: streamedCall("call_1", "execute_command", `{"command":"python build.py"}`)},
-		llmtest.Turn{Chunks: llmtest.Text("The report is ready."), OnCall: func() { sb.Put("/workspace/chart.png", "png") }},
-		llmtest.Turn{Chunks: llmtest.Text(`{"met": true, "reason": "report.pdf exists"}`)},
-	)
-	r.backend.OnCreate = func(s *sandboxtest.Sandbox) {
-		sb = s
-		s.SetExec(sandboxtest.FindExec(s, func(context.Context, sandbox.ExecRequest) (sandbox.ExecResult, error) {
-			s.Put("/workspace/report.pdf", "%PDF")
-			return sandbox.ExecResult{}, nil
-		}))
-	}
-	th, _, run := r.goalRun(3)
-
-	// Act
-	r.process(run)
-
-	// Assert
-	calls := r.model.Calls()
-	if len(calls) != 3 {
-		t.Fatalf("%d model calls", len(calls))
-	}
-	judge := calls[2].Messages[1].Content
-	if !strings.Contains(judge, "FILES PRODUCED IN THIS CONVERSATION:\n- /workspace/") ||
-		!strings.Contains(judge, "/workspace/report.pdf") || !strings.Contains(judge, "/workspace/chart.png") {
-		t.Fatalf("judge input %q", judge)
-	}
-	ts := types(r.events(run.ID))
-	n := len(ts)
-	if ts[n-1] != "RUN_FINISHED" || ts[n-2] != "CUSTOM:work.goal" || ts[n-3] != "CUSTOM:work.artifact" {
-		t.Fatalf("types %v", ts)
-	}
-	if g := r.goal(th.ID); g.Status != store.GoalMet {
-		t.Fatalf("goal %+v", g)
 	}
 }
 

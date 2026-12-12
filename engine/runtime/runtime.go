@@ -76,7 +76,7 @@ type Options struct {
 	// that long while it has free slots (default 60 s, at least 5 × ReadBlock).
 	StuckAfter time.Duration
 	// Hooks run at the end of each run, in order, before its terminal event
-	// (end-of-run artifact snapshot first, then titles, goals).
+	// (end-of-run artifact snapshot first, then titles).
 	Hooks []Hook
 	// Purger enforces the retention (purge of deleted threads and their blobs),
 	// run by the sweeper at most every PurgeEvery (default 1 h) across runtimes.

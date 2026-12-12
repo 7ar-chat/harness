@@ -3,14 +3,10 @@ package sandboxtools_test
 import (
 	"context"
 	"encoding/json"
-	"path"
-	"slices"
 	"strings"
 	"testing"
 
-	"github.com/7ar-chat/harness/coding/sandboxtools"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
-	"github.com/7ar-chat/harness/engine/tools"
 )
 
 type viewResult struct {
@@ -21,87 +17,6 @@ type viewResult struct {
 	} `json:"pages"`
 	TotalPages int    `json:"totalPages"`
 	Note       string `json:"note"`
-}
-
-func TestViewFileRendersPagesAndShowsThemToTheModel(t *testing.T) {
-	// view_file renders the requested pages to PNGs under /workspace/.work/renders/ and attaches each one as an image.
-	// Arrange
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) {
-		sb.PutDoc("/workspace/outputs/deck.pptx", sandboxtest.Doc{Parts: []string{"Title", "Agenda", "Results"}})
-	})
-	rec := &recorder{vision: true}
-
-	// Act
-	out, err := f.call(tools.WithCall(context.Background(), "v1", rec), "view_file", `{"path":"outputs/deck.pptx","pages":"2-3"}`)
-
-	// Assert
-	var r viewResult
-	_ = json.Unmarshal([]byte(out), &r)
-	if err != nil || r.Path != "/workspace/outputs/deck.pptx" || r.TotalPages != 3 || len(r.Pages) != 2 || r.Pages[0].Page != 2 ||
-		!strings.HasPrefix(r.Pages[0].ImagePath, "/workspace/.work/renders/deck-") {
-		t.Fatalf("err %v out %s", err, out)
-	}
-	if len(rec.images) != 2 || rec.images[1].Path != r.Pages[1].ImagePath || rec.images[1].MIMEType != "image/png" {
-		t.Fatalf("images %+v", rec.images)
-	}
-}
-
-func TestViewFileCreatesItsRenderDirectoryBeforeRendering(t *testing.T) {
-	// view_file creates the file's render directory under /workspace/.work/renders/ itself, before the render runs.
-	// Arrange
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) {
-		sb.PutDoc("/workspace/outputs/memo.docx", sandboxtest.Doc{Parts: []string{"Page"}})
-	})
-	rec := &recorder{vision: true}
-
-	// Act
-	out, err := f.call(tools.WithCall(context.Background(), "v1", rec), "view_file", `{"path":"outputs/memo.docx"}`)
-
-	// Assert
-	var r viewResult
-	_ = json.Unmarshal([]byte(out), &r)
-	if err != nil || len(r.Pages) != 1 {
-		t.Fatalf("err %v out %s", err, out)
-	}
-	dir := path.Dir(r.Pages[0].ImagePath)
-	if !strings.HasPrefix(dir, "/workspace/.work/renders/memo-") || !slices.Contains(f.sb.Mkdirs(), dir) {
-		t.Fatalf("render dir %s not created by view_file (mkdirs %v)", dir, f.sb.Mkdirs())
-	}
-}
-
-func TestViewFileShowsAtMostSixPages(t *testing.T) {
-	// Without pages, the first six pages are rendered and a note says how to see the others.
-	// Arrange
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) {
-		sb.PutDoc("/workspace/outputs/report.pdf", sandboxtest.Doc{Parts: []string{"1", "2", "3", "4", "5", "6", "7", "8"}})
-	})
-	rec := &recorder{vision: true}
-
-	// Act
-	out, err := f.call(tools.WithCall(context.Background(), "v1", rec), "view_file", `{"path":"outputs/report.pdf"}`)
-
-	// Assert
-	var r viewResult
-	_ = json.Unmarshal([]byte(out), &r)
-	if err != nil || len(r.Pages) != 6 || r.TotalPages != 8 || !strings.Contains(r.Note, "1-6 of 8") || len(rec.images) != 6 {
-		t.Fatalf("err %v out %s", err, out)
-	}
-}
-
-func TestViewFileRefusesModelsWithoutVision(t *testing.T) {
-	// A model that cannot see images gets an error pointing to read_file and the inspect script; nothing is rendered.
-	// Arrange
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) {
-		sb.PutDoc("/workspace/outputs/report.pdf", sandboxtest.Doc{Parts: []string{"1"}})
-	})
-
-	// Act
-	_, err := f.call(tools.WithCall(context.Background(), "v1", &recorder{}), "view_file", `{"path":"outputs/report.pdf"}`)
-
-	// Assert
-	if err == nil || !strings.Contains(err.Error(), sandboxtools.NoVisionError) || len(f.backend.Created()) != 0 {
-		t.Fatalf("err %v sandboxes %d", err, len(f.backend.Created()))
-	}
 }
 
 type searchResult struct {

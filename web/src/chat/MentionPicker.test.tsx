@@ -5,7 +5,6 @@ import { addChip, applyMention, filterMentions, findMention, MentionChips, Menti
 const role = (id: string, detail?: string): MentionItem => ({ kind: "role", id, label: id, detail });
 const skill = (id: string): MentionItem => ({ kind: "skill", id, label: id });
 const req: MentionItem = { kind: "requirement", id: "REQ-7", label: "Login must be rate limited", detail: "REQ-7" };
-const doc: MentionItem = { kind: "document", id: "cv.pdf", label: "cv.pdf" };
 
 describe("findMention", () => {
   it("finds the @token the text ends with", () => {
@@ -24,10 +23,10 @@ describe("findMention", () => {
 });
 
 describe("filterMentions", () => {
-  const items = [doc, skill("review"), role("reviewer", "reads a diff"), role("coder"), req];
+  const items = [skill("review"), role("reviewer", "reads a diff"), role("coder"), req];
 
-  it("lists everything for a bare @, roles first, in the order roles, skills, requirements, documents", () => {
-    expect(filterMentions(items, "").map((i) => i.kind)).toEqual(["role", "role", "skill", "requirement", "document"]);
+  it("lists everything for a bare @, roles first, in the order roles, skills, requirements", () => {
+    expect(filterMentions(items, "").map((i) => i.kind)).toEqual(["role", "role", "skill", "requirement"]);
   });
 
   it("puts names that start with the query before names that merely contain it", () => {
@@ -52,9 +51,8 @@ describe("applyMention and addChip", () => {
     expect(applyMention("@", { start: 0 }, skill("review"))).toBe("");
   });
 
-  it("writes a reference to a requirement or a document into the message", () => {
+  it("writes a reference to a requirement into the message", () => {
     expect(applyMention("check @log", { start: 6 }, req)).toBe("check Requirement REQ-7 (Login must be rate limited) ");
-    expect(applyMention("read @cv", { start: 5 }, doc)).toBe("read /workspace/documents/cv.pdf ");
   });
 
   it("keeps one role (the last picked) and each skill once", () => {
@@ -67,7 +65,7 @@ describe("applyMention and addChip", () => {
 });
 
 describe("MentionPicker", () => {
-  const items = [role("coder", "implements a change"), role("reviewer"), skill("review"), req, doc];
+  const items = [role("coder", "implements a change"), role("reviewer"), skill("review"), req];
 
   it("groups the items under headings and marks the active one", () => {
     render(<MentionPicker items={items} active={2} onPick={() => undefined} />);
@@ -75,10 +73,9 @@ describe("MentionPicker", () => {
     expect(within(list).getByRole("group", { name: "Roles" })).toBeTruthy();
     expect(within(list).getByRole("group", { name: "Skills" })).toBeTruthy();
     expect(within(list).getByRole("group", { name: "Requirements" })).toBeTruthy();
-    expect(within(list).getByRole("group", { name: "Documents" })).toBeTruthy();
     const options = within(list).getAllByRole("option");
-    expect(options).toHaveLength(5);
-    expect(options.map((o) => o.getAttribute("aria-selected"))).toEqual(["false", "false", "true", "false", "false"]);
+    expect(options).toHaveLength(4);
+    expect(options.map((o) => o.getAttribute("aria-selected"))).toEqual(["false", "false", "true", "false"]);
     expect(within(list).getByText("@coder")).toBeTruthy();
     expect(within(list).getByText("implements a change")).toBeTruthy();
   });

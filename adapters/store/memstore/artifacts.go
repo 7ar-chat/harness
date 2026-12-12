@@ -375,32 +375,3 @@ func (s *Store) AppendRunArtifacts(_ context.Context, runID string, items []any)
 	s.insertLocked(&store.Message{ThreadID: r.ThreadID, RunID: runID, Role: store.RoleAssistant, Metadata: map[string]any{"artifacts": merge(nil)}})
 	return nil
 }
-
-// AppendToolVerification implements store.HarnessStore.
-func (s *Store) AppendToolVerification(_ context.Context, threadID, toolCallID string, items []any) error {
-	if toolCallID == "" || len(items) == 0 {
-		return nil
-	}
-	items = store.CleanValue(items).([]any) // like Postgres: NUL and invalid UTF-8 are replaced
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.h.init()
-	for i := len(s.messages) - 1; i >= 0; i-- {
-		m := s.messages[i]
-		if m.ThreadID != threadID || m.ToolCallID != toolCallID || m.Role != store.RoleTool || s.h.superseded[msgKey(m.ThreadID, m.ID)] {
-			continue
-		}
-		md := map[string]any{}
-		for k, v := range m.Metadata {
-			md[k] = v
-		}
-		prev, _ := md["verification"].([]any)
-		b, _ := json.Marshal(append(append([]any{}, prev...), items...)) // like a jsonb column
-		var merged []any
-		_ = json.Unmarshal(b, &merged)
-		md["verification"] = merged
-		m.Metadata = md
-		return nil
-	}
-	return nil
-}

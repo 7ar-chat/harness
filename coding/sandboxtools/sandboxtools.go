@@ -1,6 +1,6 @@
 // Package sandboxtools exposes the thread sandbox to the model:
 // execute_command (with background jobs: job_output, job_kill), read_file
-// (text, documents, images), view_file (rendered pages), search_files,
+// (text and images), search_files,
 // write_file, edit_file and list_files.
 package sandboxtools
 
@@ -142,7 +142,6 @@ func (p *Provider) Tools(_ context.Context, rc tools.RunContext) ([]ai.BaseTool,
 		ro(ai.InferTool("job_output", jobOutputDesc, b.jobOutput)),
 		rw(ai.InferTool("job_kill", jobKillDesc, b.jobKill)),
 		ro(ai.InferTool("read_file", readDesc, withRecreateNotice(b.readFile, readNotice))),
-		ro(ai.InferTool("view_file", viewDesc, withRecreateNotice(b.view, func(o *viewOutput, n string) *viewOutput { o.Notice = n; return o }))),
 		ro(ai.InferTool("search_files", searchDesc, withRecreateNotice(b.search, func(o *searchOutput, n string) *searchOutput { o.Notice = n; return o }))),
 		rw(ai.InferTool("write_file", writeDesc, withRecreateNotice(b.write, func(o *writeOutput, n string) *writeOutput { o.Notice = n; return o }))),
 		rw(ai.InferTool("edit_file", editDesc, withRecreateNotice(b.edit, func(o *editOutput, n string) *editOutput { o.Notice = n; return o }))),

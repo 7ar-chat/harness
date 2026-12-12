@@ -4,13 +4,12 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/core/store"
-	skillsfs "github.com/7ar-chat/harness/features/skills/skillsfs"
-	"github.com/7ar-chat/harness/features/verify"
 )
 
 // Lazy skills: skill text never needs a sandbox, and a sandbox only gets the
@@ -19,10 +18,21 @@ import (
 
 var builtinNames = []string{"charts", "docx", "pdf", "pptx", "xlsx"}
 
-// newLazyRig is the v2 rig with the real built-in skills.
+// fixtureSkills are skills with one script each, under the names the tests use.
+func fixtureSkills() fstest.MapFS {
+	m := fstest.MapFS{}
+	for name, script := range map[string]string{"charts": "make_chart.py", "docx": "new_document.py", "pdf": "make_pdf.py",
+		"pptx": "new_deck.py", "xlsx": "recalc.py"} {
+		m[name+"/SKILL.md"] = &fstest.MapFile{Data: []byte("---\nname: " + name + "\ndescription: The " + name + " skill.\n---\n\n# Skill: " + name + "\n")}
+		m[name+"/scripts/"+script] = &fstest.MapFile{Data: []byte("print('ok')\n")}
+	}
+	return m
+}
+
+// newLazyRig is the scripted rig with the fixture skills as built-ins.
 func newLazyRig(t *testing.T, turns ...llmtest.Turn) *scriptedRig {
 	t.Helper()
-	return newScriptedRigWith(t, skillsfs.Builtin(), false, turns...)
+	return newScriptedRigWith(t, fixtureSkills(), false, turns...)
 }
 
 // installedSkills lists the built-ins installed in sb.
@@ -154,30 +164,6 @@ func TestACommandUsingASkillPathInstallsThatSkillFirst(t *testing.T) {
 	install, command := execAt(sb, "a-w /skills/xlsx"), execAt(sb, "python3 /skills/xlsx/scripts/recalc.py")
 	if install < 0 || command < install {
 		t.Fatalf("install at %d, command at %d", install, command)
-	}
-}
-
-func TestPostWriteVerificationInstallsOnlyItsCheckerSkill(t *testing.T) {
-	// The runtime's checker of a written .docx finds the docx skill installed before it runs, though no skill was loaded, and no unrelated skill is installed.
-	// Arrange
-	r := newLazyRig(t,
-		llmtest.Turn{Chunks: streamedCall("call_1", "write_file", `{"path":"/workspace/outputs/memo.docx","content":"not really a docx"}`)},
-		llmtest.Turn{Chunks: llmtest.Text("Done")},
-	)
-	r.agent.Harness.Checker = verify.New(verify.Options{Sandbox: r.mgr, Messages: r.st, EnsureSkill: r.inst.EnsureSkill})
-	_, run := r.queued("write a memo")
-
-	// Act
-	r.process(run)
-
-	// Assert
-	sb := r.sandbox()
-	install, check := execAt(sb, "a-w /skills/docx"), execAt(sb, "python3 /skills/docx/scripts/inspect_docx.py --check")
-	if install < 0 || check < install {
-		t.Fatalf("install at %d, checker at %d", install, check)
-	}
-	if got := installedSkills(sb); !equal(got, []string{"docx"}) {
-		t.Fatalf("installed %v, want docx", got)
 	}
 }
 

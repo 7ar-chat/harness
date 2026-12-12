@@ -1,12 +1,12 @@
 // The map of the interface: a handful of areas, each with a few views. A project page draws its areas as a top row of tabs (at most
-// six), the editor shows one tab per area and the page chrome draws the area's views as a sub-navigation. Every old tab id (?tab=members) and every old personal route (/references) is
+// six), the editor shows one tab per area and the page chrome draws the area's views as a sub-navigation. Every old tab id (?tab=members) and every old personal route (/connectors) is
 // the id of exactly one view, so deep links, notifications and help links keep working unchanged.
 import { readJSON, writeJSON } from "@/lib/persist";
 
 export type AreaScope = "project" | "me";
 
 export interface AreaView {
-  /** A project tab id (?tab=...) for the project areas; the route path (/references) for the Me area. */
+  /** A project tab id (?tab=...) for the project areas; the route path (/connectors) for the Me area. */
   id: string;
   label: string;
   /** Other words people look for (the palette finds the view by them). */
@@ -53,8 +53,8 @@ export const AREAS: Area[] = [
     id: "memory",
     label: "Memory",
     scope: "project",
-    hint: "What the agents remember about this project, and its documents",
-    views: [{ id: "memory", label: "Memory", aliases: ["documents", "docs"] }],
+    hint: "What the agents remember about this project",
+    views: [{ id: "memory", label: "Memory", aliases: ["docs"] }],
   },
   {
     id: "usage",
@@ -85,9 +85,8 @@ export const AREAS: Area[] = [
     id: "me",
     label: "Me",
     scope: "me",
-    hint: "Your own library, connectors, memory, roles, schedules, tools and numbers, in every project",
+    hint: "Your own connectors, memory, roles, schedules, tools and numbers, in every project",
     views: [
-      { id: "/references", label: "Library", aliases: ["references", "documents"] },
       { id: "/connectors", label: "Connectors" },
       { id: "/memory", label: "Memory", aliases: ["my memory"] },
       { id: "/roles", label: "My roles", aliases: ["roles"] },

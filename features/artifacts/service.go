@@ -12,10 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
-
-	"github.com/google/uuid"
 
 	"github.com/7ar-chat/harness/core/agui"
 	"github.com/7ar-chat/harness/core/sandbox"
@@ -34,7 +31,6 @@ const CustomArtifactSkipped = "work.artifact_skipped"
 // Errors mapped to HTTP codes by the API.
 var (
 	ErrNotPreviewable  = errors.New("this file type cannot be previewed")
-	ErrPreviewFailed   = errors.New("the preview could not be generated")
 	ErrTypeMismatch    = errors.New("file extension, declared type and content disagree")
 	ErrTooLarge        = errors.New("the file exceeds the storage limit")
 	ErrSandboxDisabled = errors.New("no sandbox is configured")
@@ -42,13 +38,10 @@ var (
 
 // Options are the limits of the contract (§2).
 type Options struct {
-	MaxFileBytes    int64         // snapshot: files above are skipped (default 50 MiB)
-	MaxFiles        int           // snapshot: at most this many files (default 500, newest first)
-	RestoreMaxFiles int           // workspace restore (default 200)
-	RestoreMaxBytes int64         // workspace restore (default 500 MiB)
-	PreviewTimeout  time.Duration // soffice conversion (default 120 s)
-	// PreviewConcurrency bounds the soffice conversions of this process (default 2).
-	PreviewConcurrency int
+	MaxFileBytes    int64 // snapshot: files above are skipped (default 50 MiB)
+	MaxFiles        int   // snapshot: at most this many files (default 500, newest first)
+	RestoreMaxFiles int   // workspace restore (default 200)
+	RestoreMaxBytes int64 // workspace restore (default 500 MiB)
 	// LockWait bounds the wait for a thread's artifact lock (default 2 min).
 	LockWait time.Duration
 	// BlobGCGrace is how long a content blob must have had no reference before
@@ -66,9 +59,7 @@ type Service struct {
 	Sandbox sandbox.Manager
 	Opts    Options
 
-	locks   syncx.KeyedMutex
-	semOnce sync.Once
-	convert chan struct{} // process-wide soffice slots
+	locks syncx.KeyedMutex
 	// skippedSeen remembers the too-large files already announced (thread, path, size, mtime).
 	skippedSeen syncx.LRU[string, struct{}]
 }
@@ -106,12 +97,6 @@ func New(st store.ArtifactStore, blobs Blobs, mgr sandbox.Manager, o Options) *S
 	if o.RestoreMaxBytes <= 0 {
 		o.RestoreMaxBytes = 500 << 20
 	}
-	if o.PreviewTimeout <= 0 {
-		o.PreviewTimeout = 120 * time.Second
-	}
-	if o.PreviewConcurrency <= 0 {
-		o.PreviewConcurrency = 2
-	}
 	if o.LockWait <= 0 {
 		o.LockWait = 2 * time.Minute
 	}
@@ -143,23 +128,6 @@ func (s *Service) lockAll(ctx context.Context, name string, wait time.Duration) 
 		return nil, fmt.Errorf("artifact lock %s: %w", name, err)
 	}
 	return func() { unlock(); release() }, nil
-}
-
-// conversionSlot takes one of the process-wide soffice slots.
-func (s *Service) conversionSlot(ctx context.Context) (func(), error) {
-	s.semOnce.Do(func() {
-		n := s.Opts.PreviewConcurrency
-		if n <= 0 {
-			n = 2
-		}
-		s.convert = make(chan struct{}, n)
-	})
-	select {
-	case s.convert <- struct{}{}:
-		return func() { <-s.convert }, nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
 }
 
 // Event builds the CUSTOM work.artifact event; toolCallID is the call whose
@@ -683,27 +651,18 @@ func (s *Service) Deliver(_ context.Context, name string, data []byte) (*Deliver
 	return &Delivery{Data: data, ContentType: MimeType(name)}, nil
 }
 
-// previewKey is the cached preview of content sum rendered for owner: the PDF
-// is produced in the owner's own sandbox (which the owner and the agent
-// control), so it is only ever served back to that owner (C-03). Preview keys
-// are queued for the blob GC and refreshed on every hit (an idle cache).
-func previewKey(owner, sum string) string {
-	return "preview/" + sandbox.UserTag(owner) + "/" + sum + ".pdf"
-}
-
 // legacyPreviewKey is the global preview cache key of earlier versions
 // (deleted with its content blob).
 func legacyPreviewKey(sum string) string { return "preview/" + sum + ".pdf" }
 
-// Preview returns the preview of a version: PDF (Office files converted in the
-// sandbox, cached per source sha256), images
-// as-is and text/html as text/plain.
+// Preview returns the preview of a version: PDFs and images as-is and
+// text/html as text/plain.
 func (s *Service) Preview(ctx context.Context, a *store.Artifact, version int) (*Delivery, error) {
 	kind := PreviewableAs(a.Name, a.MimeType)
 	if kind == "none" {
 		return nil, ErrNotPreviewable
 	}
-	data, v, err := s.Content(ctx, a, version)
+	data, _, err := s.Content(ctx, a, version)
 	if err != nil {
 		return nil, err
 	}
@@ -718,125 +677,7 @@ func (s *Service) Preview(ctx context.Context, a *store.Artifact, version int) (
 	case "text", "html":
 		return &Delivery{Data: data, ContentType: "text/plain; charset=utf-8"}, nil
 	}
-	pdf := data
-	if isOffice(a.Name) {
-		if pdf, err = s.officePDF(ctx, a, v.SHA256, data); err != nil {
-			return nil, err
-		}
-	}
-	return s.Deliver(ctx, strings.TrimSuffix(a.Name, path.Ext(a.Name))+".pdf", pdf)
-}
-
-func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-
-const previewDir = "/workspace/.work/previews"
-
-// officePDF converts an Office file with LibreOffice in the thread's sandbox
-// (acquiring one when needed); conversions of a thread are serialized. The
-// order bounds what a waiting preview holds (C-24): a process-wide soffice
-// slot first (in memory), then the sandbox, and only then the per-thread
-// conversion lock (an advisory-lock connection), so at most
-// PreviewConcurrency previews per process hold one.
-func (s *Service) officePDF(ctx context.Context, a *store.Artifact, sum string, data []byte) ([]byte, error) {
-	key := previewKey(a.UserLogin, sum)
-	if pdf, ok := s.cachedPreview(ctx, key); ok {
-		return pdf, nil
-	}
-	if s.Sandbox == nil || !s.Sandbox.Enabled() {
-		return nil, ErrSandboxDisabled
-	}
-	release, err := s.conversionSlot(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
-	var pdf []byte
-	err = sandbox.Retry(ctx, s.Sandbox, a.ThreadID, func(ctx context.Context) (sandbox.Sandbox, error) {
-		// Quiet: a restore notice of a sandbox created here goes to the agent's next call (C-18).
-		return s.Sandbox.Acquire(sandbox.Quiet(ctx), a.ThreadID, a.UserLogin)
-	}, func(sb sandbox.Sandbox) error {
-		// One conversion per thread sandbox at a time, across api replicas.
-		unlock, err := s.lockAll(ctx, "work:convert:"+a.ThreadID, s.Opts.PreviewTimeout+30*time.Second)
-		if err != nil {
-			slog.Warn("artifacts: conversion lock unavailable", "artifact_id", a.ID, "error", err)
-			return ErrPreviewFailed
-		}
-		defer unlock()
-		if cached, ok := s.cachedPreview(ctx, key); ok {
-			pdf = cached
-			return nil
-		}
-		pdf, err = s.convertIn(ctx, sb, a, sum, data)
-		if err != nil {
-			return err
-		}
-		if err := s.Store.QueueBlob(ctx, key); err != nil {
-			slog.Warn("artifacts: queueing preview for GC failed; not cached", "artifact_id", a.ID, "error", err)
-		} else if err := s.Blobs.Put(ctx, key, pdf); err != nil {
-			slog.Warn("artifacts: caching preview failed", "artifact_id", a.ID, "error", err)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return pdf, nil
-}
-
-// cachedPreview returns a cached preview, refreshing its GC reference first
-// (a collection in flight finishes first; the read then misses).
-func (s *Service) cachedPreview(ctx context.Context, key string) ([]byte, bool) {
-	if err := s.Store.TouchBlob(ctx, key); err != nil {
-		return nil, false
-	}
-	pdf, err := s.Blobs.Get(ctx, key)
-	return pdf, err == nil
-}
-
-// convertIn runs LibreOffice on one file in sb. A sandbox found gone keeps its
-// cause in the error (ErrPreviewFailed wrapping it), so the caller can retry.
-func (s *Service) convertIn(ctx context.Context, sb sandbox.Sandbox, a *store.Artifact, sum string, data []byte) ([]byte, error) {
-	src := previewDir + "/" + sum + strings.ToLower(path.Ext(a.Name))
-	out := previewDir + "/" + sum + ".pdf"
-	if err := sb.WriteFile(ctx, src, data); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrPreviewFailed, err)
-	}
-	cctx, cancel := context.WithTimeout(ctx, s.Opts.PreviewTimeout+10*time.Second)
-	defer cancel()
-	var stderr strings.Builder
-	// One LibreOffice profile per conversion: parallel conversions never share one (review round 1, #7).
-	profile := "/tmp/work-preview-profile-" + uuid.NewString()
-	defer func() {
-		rctx, rcancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer rcancel()
-		_, _ = sb.Exec(rctx, sandbox.ExecRequest{Command: "rm -rf " + shellQuote(profile), Cwd: sandbox.Workspace, Timeout: 10 * time.Second})
-	}()
-	res, err := sb.Exec(cctx, sandbox.ExecRequest{
-		Command: "soffice --headless --norestore -env:UserInstallation=file://" + profile + " --convert-to pdf --outdir " +
-			shellQuote(previewDir) + " " + shellQuote(src),
-		Cwd: sandbox.Workspace, Timeout: s.Opts.PreviewTimeout,
-		OnStderr: func(t string) {
-			if stderr.Len() < 4096 {
-				stderr.WriteString(t)
-			}
-		},
-	})
-	if err != nil || res.ExitCode != 0 {
-		slog.Warn("artifacts: office conversion failed", "artifact_id", a.ID, "exit_code", res.ExitCode, "error", err, "stderr", stderr.String())
-		if sandbox.IsGone(err) {
-			return nil, fmt.Errorf("%w: %w", ErrPreviewFailed, err)
-		}
-		return nil, ErrPreviewFailed
-	}
-	pdf, size, err := sb.ReadFile(ctx, out, s.Opts.MaxFileBytes)
-	if sandbox.IsGone(err) {
-		return nil, fmt.Errorf("%w: %w", ErrPreviewFailed, err)
-	}
-	if err != nil || size > int64(len(pdf)) {
-		return nil, ErrPreviewFailed
-	}
-	_, _ = sb.Exec(context.WithoutCancel(ctx), sandbox.ExecRequest{Command: "rm -f " + shellQuote(src) + " " + shellQuote(out), Cwd: sandbox.Workspace, Timeout: 10 * time.Second})
-	return pdf, nil
+	return s.Deliver(ctx, a.Name, data)
 }
 
 // RestoreVersion writes a version back into the sandbox (creating it if

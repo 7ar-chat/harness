@@ -36,12 +36,9 @@ const (
 	FeatureArtifacts   = "artifacts"
 	FeatureWorkspace   = "workspace"
 	FeatureTitles      = "titles"
-	FeatureVerify      = "verify"
-	FeatureGoals       = "goals"
 	FeatureMemory      = "memory"
 	FeatureToolProfile = "toolprofile"
 	FeaturePermissions = "permissions"
-	FeatureDocuments   = "documents"
 	FeatureBrowser     = "browser"
 )
 
@@ -54,7 +51,7 @@ func (f builtin) Name() string             { return f.name }
 func (f builtin) Install(b *Builder) error { return f.install(b) }
 
 // Sandbox offers the sandbox tools: execute_command, job_output, job_kill,
-// read_file, view_file, search_files, write_file, edit_file, list_files. Other
+// read_file, search_files, write_file, edit_file, list_files. Other
 // features hook into them through Builder.SandboxTools. Without a configured
 // sandbox backend it contributes nothing.
 func Sandbox() Feature {

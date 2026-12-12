@@ -24,14 +24,12 @@ func (h sweepDuringFinish) Finishing(ctx context.Context, f *runtime.Finish) fun
 }
 
 func TestProcessThatLostTheRunAtFinishSkipsContinuationsAndTheTerminalEvent(t *testing.T) {
-	// When the sweeper interrupted the run meanwhile, the runtime starts no goal continuation and writes no second terminal event.
+	// When the sweeper interrupted the run meanwhile, the runtime starts no continuation and writes no second terminal event.
 	// Arrange
-	r := newRig(t,
-		llmtest.Turn{Chunks: llmtest.Text("I loaded the data.")},
-		llmtest.Turn{Chunks: llmtest.Text(`{"met": false, "reason": "Not yet."}`)},
-	)
-	r.opts.Hooks = append([]runtime.Hook{sweepDuringFinish{r: r}}, r.opts.Hooks...)
-	th, _, run := r.goalRun(3)
+	r := newRig(t, llmtest.Turn{Chunks: llmtest.Text("I loaded the data.")})
+	var continued bool
+	r.opts.Hooks = append([]runtime.Hook{sweepDuringFinish{r: r}, continuation{&continued}}, r.opts.Hooks...)
+	_, run := r.queued("load the data")
 
 	// Act
 	got := r.process(run)
@@ -41,9 +39,16 @@ func TestProcessThatLostTheRunAtFinishSkipsContinuationsAndTheTerminalEvent(t *t
 	if got.Status != store.StatusInterrupted || last(evs)["type"] != "RUN_ERROR" || len(find(evs, "RUN_FINISHED")) != 0 {
 		t.Fatalf("status %s types %v", got.Status, types(evs))
 	}
-	if g := r.goal(th.ID); g.TurnsUsed != 1 || r.thread(th.ID).ActiveRun != nil {
-		t.Fatalf("a goal continuation started: goal %+v active %+v", g, r.thread(th.ID).ActiveRun)
+	if continued {
+		t.Fatal("a continuation ran for a run that was lost")
 	}
+}
+
+// continuation records that its end-of-run continuation ran.
+type continuation struct{ ran *bool }
+
+func (c continuation) Finishing(context.Context, *runtime.Finish) func(context.Context) {
+	return func(context.Context) { *c.ran = true }
 }
 
 func TestReplayWaitsForTheTerminalEventWhileContinuationsRun(t *testing.T) {
@@ -71,7 +76,7 @@ func TestReplayWaitsForTheTerminalEventWhileContinuationsRun(t *testing.T) {
 	}
 }
 
-// slowContinuation is an end-of-run continuation that takes d (a slow goal handoff).
+// slowContinuation is an end-of-run continuation that takes d.
 type slowContinuation struct{ d time.Duration }
 
 func (s slowContinuation) Finishing(context.Context, *runtime.Finish) func(context.Context) {

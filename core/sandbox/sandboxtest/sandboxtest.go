@@ -34,7 +34,6 @@ type Sandbox struct {
 	// Fakes of the sandbox tools' scripts (protocol.go).
 	jobFn JobFunc
 	jobs  map[string]*fakeJob
-	docs  map[string]Doc
 	// links are symlinks (link path → target), followed by ReadFile, WriteFile,
 	// Stat and the realpath script.
 	links map[string]string

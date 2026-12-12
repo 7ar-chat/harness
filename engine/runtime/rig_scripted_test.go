@@ -13,11 +13,11 @@ import (
 	"github.com/7ar-chat/harness/coding/sandboxtools"
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
+	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/engine/runtime"
 	"github.com/7ar-chat/harness/engine/tools"
 	"github.com/7ar-chat/harness/features/artifacts"
-	"github.com/7ar-chat/harness/features/goals"
 	"github.com/7ar-chat/harness/features/memory/memorytools"
 	"github.com/7ar-chat/harness/features/plan"
 	"github.com/7ar-chat/harness/features/skills"
@@ -37,7 +37,7 @@ func newScriptedRig(t *testing.T, vision bool, turns ...llmtest.Turn) *scriptedR
 	return newScriptedRigWith(t, os.DirFS(filepath.Join("..", "..", "features", "skills", "testdata", "builtin")), vision, turns...)
 }
 
-// newScriptedRigWith is newScriptedRig with the built-in skills of builtin (e.g. the real ones, skillsfs.Builtin()).
+// newScriptedRigWith is newScriptedRig with the built-in skills of builtin .
 func newScriptedRigWith(t *testing.T, builtin fs.FS, vision bool, turns ...llmtest.Turn) *scriptedRig {
 	t.Helper()
 	r := newRig(t, turns...)
@@ -52,12 +52,7 @@ func newScriptedRigWith(t *testing.T, builtin fs.FS, vision bool, turns ...llmte
 	h.Answers = v.arts
 	h.Images = artifacts.Images{Svc: v.arts, Vision: func(m string) bool { return vision }}
 	v.wire()
-	// Like cmd/work: the end-of-run snapshot first, the goal judge sees the artifacts.
-	for _, hook := range r.opts.Hooks {
-		if g, ok := hook.(*goals.Hook); ok {
-			g.ListArtifacts = v.arts.ProducedPaths
-		}
-	}
+	// Like the product: the end-of-run snapshot first.
 	r.opts.Hooks = append([]runtime.Hook{artifacts.EndOfRunHook{Svc: v.arts}}, r.opts.Hooks...)
 	return v
 }
@@ -88,4 +83,17 @@ func (v *scriptedRig) sandbox() *sandboxtest.Sandbox {
 		v.t.Fatal("no sandbox created")
 	}
 	return created[len(created)-1]
+}
+
+// lastAnswer is the thread's last assistant message without tool calls.
+func lastAnswer(t *testing.T, r *scriptedRig, threadID string) *store.Message {
+	t.Helper()
+	msgs := r.messages(threadID)
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role == store.RoleAssistant && len(msgs[i].ToolCalls) == 0 {
+			return msgs[i]
+		}
+	}
+	t.Fatal("no answer")
+	return nil
 }

@@ -304,23 +304,6 @@ func (s *PG) AppendRunArtifacts(ctx context.Context, runID string, items []any) 
 	return err
 }
 
-// AppendToolVerification implements HarnessStore.
-func (s *PG) AppendToolVerification(ctx context.Context, threadID, toolCallID string, items []any) error {
-	if !validUUID(threadID) || toolCallID == "" || len(items) == 0 {
-		return nil
-	}
-	raw, err := json.Marshal(store.CleanValue(items))
-	if err != nil {
-		return err
-	}
-	_, err = s.pool.Exec(ctx, `UPDATE work_messages m SET metadata = jsonb_set(coalesce(m.metadata, '{}'::jsonb), '{verification}',
-			coalesce(m.metadata->'verification', '[]'::jsonb) || $3::jsonb)
-		FROM (SELECT thread_id, id FROM work_messages WHERE thread_id = $1 AND tool_call_id = $2 AND role = 'tool' AND superseded_at IS NULL
-			ORDER BY position DESC LIMIT 1) last
-		WHERE m.thread_id = last.thread_id AND m.id = last.id`, threadID, toolCallID, raw)
-	return err
-}
-
 // QueueBlob implements ArtifactStore.
 func (s *PG) QueueBlob(ctx context.Context, key string) error {
 	_, err := s.pool.Exec(ctx, `INSERT INTO work_blob_gc (key, last_ref_at) VALUES ($1, now())

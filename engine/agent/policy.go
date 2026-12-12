@@ -53,10 +53,6 @@ func (p *runPolicy) BeginStep(ctx context.Context, s *aiagent.Step) error {
 		return err
 	}
 	p.forced = st.g.forceAnswer && !s.Last
-	// Deliverables changed past the per-call check bound are checked now.
-	if err := st.checkPending(ctx); err != nil {
-		return err
-	}
 	st.stepNotes(ctx)
 	st.budgetReminder(s.N)
 	return nil
@@ -126,15 +122,10 @@ func (p *runPolicy) Replied(ctx context.Context, s *aiagent.Step, _ *ai.Message,
 	var row *store.Message
 	if out.msg.Content != "" || len(out.msg.ToolCalls) > 0 {
 		row = &store.Message{ID: out.assistantID, Role: store.RoleAssistant, Content: out.msg.Content, ToolCalls: toStoreCalls(out.msg.ToolCalls),
-			Metadata: st.answerMetadata(out.msg), ReasoningItems: responses.MarshalItems(responses.ItemsOf(out.msg))}
+			ReasoningItems: responses.MarshalItems(responses.ItemsOf(out.msg))}
 		rows = append(rows, row)
 	}
 	st.persist(ctx, rows...)
-	if callErr == nil {
-		if verr := st.emitAnswerVerification(ctx, row); verr != nil {
-			return verr
-		}
-	}
 	if row != nil {
 		hm := ai.AssistantMessage(out.msg.Content, out.msg.ToolCalls)
 		if st.passback() {

@@ -26,7 +26,6 @@ export const HelpPage = lazyPage(() => import("@/pages/Help"), "HelpPage");
 export const InsightsPage = lazyPage(() => import("@/pages/Insights"), "InsightsPage");
 export { MemoryPage } from "@/pages/Memory"; // also used by the project page and the session page, so it is not a chunk of its own
 export const ProfilePage = lazyPage(() => import("@/pages/Profile"), "ProfilePage");
-export const ReferencesPage = lazyPage(() => import("@/pages/Profile"), "ReferencesPage");
 export const ConnectorsPage = lazyPage(() => import("@/pages/Profile"), "ConnectorsPage");
 export const CapabilitiesPage = lazyPage(() => import("@/pages/Profile"), "CapabilitiesPage");
 export const RolesPage = lazyPage(() => import("@/pages/Roles"), "RolesPage");

@@ -25,19 +25,19 @@ func toolImageParts(msgs []*ai.Message) (int, *ai.Message) {
 }
 
 func TestImagesShownByToolsReachTheNextCallOnly(t *testing.T) {
-	// A page rendered by view_file is sent as an image part with the next model call of a vision model, then replaced by a text stub naming it (§3).
+	// An image read by read_file is sent as an image part with the next model call of a vision model, then replaced by a text stub naming it (§3).
 	// Arrange
 	r := newScriptedRig(t, true,
-		llmtest.Turn{Chunks: streamedCall("v1", "view_file", `{"path":"outputs/deck.pptx","pages":"1"}`)},
+		llmtest.Turn{Chunks: streamedCall("v1", "read_file", `{"path":"outputs/chart.png"}`)},
 		llmtest.Turn{Chunks: streamedCall("l1", "list_files", `{}`)},
-		llmtest.Turn{Chunks: llmtest.Text("The slide looks right.")},
+		llmtest.Turn{Chunks: llmtest.Text("The chart looks right.")},
 	)
 	r.agent.Harness.Vision = func(string) bool { return true }
 	r.backend.OnCreate = func(sb *sandboxtest.Sandbox) {
 		sb.SetExec(sandboxtest.FindExec(sb, nil))
-		sb.PutDoc("/workspace/outputs/deck.pptx", sandboxtest.Doc{Parts: []string{"Title slide"}})
+		sb.Put("/workspace/outputs/chart.png", "\x89PNG\r\n\x1a\n\x00")
 	}
-	_, run := r.queued("check the deck")
+	_, run := r.queued("check the chart")
 
 	// Act
 	r.process(run)
@@ -51,7 +51,7 @@ func TestImagesShownByToolsReachTheNextCallOnly(t *testing.T) {
 		t.Fatalf("image before the tool ran")
 	}
 	n, holder := toolImageParts(calls[1].Messages)
-	if n != 1 || holder.Role != ai.RoleUser || !strings.Contains(holder.Parts[0].Text, "/workspace/.work/renders/deck-") {
+	if n != 1 || holder.Role != ai.RoleUser || !strings.Contains(holder.Parts[0].Text, "/workspace/outputs/chart.png") {
 		t.Fatalf("second call images %d holder %+v", n, holder)
 	}
 	if n, _ := toolImageParts(calls[2].Messages); n != 0 {
@@ -60,7 +60,7 @@ func TestImagesShownByToolsReachTheNextCallOnly(t *testing.T) {
 	stub := false
 	for _, m := range calls[2].Messages { // the image part became a text stub (images.go)
 		for _, p := range m.Parts {
-			if m.Role == ai.RoleUser && strings.HasPrefix(p.Text, "[image /workspace/.work/renders/deck-") && strings.HasSuffix(p.Text, " shown earlier]") {
+			if m.Role == ai.RoleUser && strings.HasPrefix(p.Text, "[image /workspace/outputs/chart.png") && strings.HasSuffix(p.Text, " shown earlier]") {
 				stub = true
 			}
 		}

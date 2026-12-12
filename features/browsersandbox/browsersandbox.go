@@ -33,28 +33,15 @@ const ViewPath = "/v1/sessions/debug"
 // Profile is the sandbox profile of browser sandboxes: the backend maps it to BROWSER_IMAGE.
 const Profile = "browser"
 
-// DocsDir is where the user's documents are put in a browser sandbox (the browser's file chooser reads them there).
-const DocsDir = "/docs"
-
 // Server is where the conversation's browser can be reached over MCP.
 type Server struct {
 	URL     string            // the MCP endpoint
 	Headers map[string]string // the provider's access headers, sent with every request
 }
 
-// Library is the user's document library, as far as the browser needs it: the files the file chooser may read.
-type Library interface {
-	// Signature changes when the user's documents change.
-	Signature(login string) (string, error)
-	// CopyTo puts the user's documents in dir of the sandbox and returns the directory they are in.
-	CopyTo(ctx context.Context, login string, sb sandbox.Sandbox) error
-}
-
 // Manager keeps one browser sandbox per conversation.
 type Manager struct {
 	Backend sandbox.Backend
-	// Docs, when set, is copied into the sandbox so the browser can attach the user's documents to a form.
-	Docs Library
 	// Idle is how long an unused sandbox is kept (default 20 minutes).
 	Idle time.Duration
 	// StartTimeout bounds the start of the browser in a new sandbox (default 2 minutes).
@@ -71,7 +58,6 @@ type box struct {
 	inst     sandbox.Instance
 	server   Server
 	viewURL  string
-	docsSig  string
 	lastUsed time.Time
 }
 
@@ -118,7 +104,6 @@ func (m *Manager) Servers(ctx context.Context, threadID, login string) ([]Server
 		}
 	} else {
 		_ = b.inst.Renew(ctx, m.idle()+10*time.Minute)
-		m.syncDocs(ctx, b, login)
 	}
 	b.lastUsed = time.Now()
 	return []Server{b.server}, nil
@@ -170,8 +155,7 @@ func (m *Manager) start(ctx context.Context, b *box, threadID, login string) err
 	if ports == nil {
 		return fail(errors.New("this sandbox provider cannot expose the browser's ports: choose another BROWSER_BACKEND"))
 	}
-	b.inst, b.server, b.docsSig = inst, Server{}, ""
-	m.syncDocs(cctx, b, login)
+	b.inst, b.server = inst, Server{}
 	// The image's own start script; output goes to a file, so the command returns at once.
 	if res, err := inst.Exec(cctx, sandbox.ExecRequest{Timeout: 30 * time.Second,
 		Command: `setsid sh -c 'browser-up >/tmp/browser.log 2>&1 &' </dev/null >/dev/null 2>&1; echo started`}); err != nil || res.ExitCode != 0 {
@@ -195,22 +179,6 @@ func (m *Manager) start(ctx context.Context, b *box, threadID, login string) err
 	b.server = Server{URL: strings.TrimRight(ep.URL, "/") + "/mcp", Headers: ep.Headers}
 	slog.Info("browser sandbox started", "thread", threadID, "sandbox", inst.ID())
 	return nil
-}
-
-// syncDocs puts the user's documents in the sandbox when they changed since the last time.
-func (m *Manager) syncDocs(ctx context.Context, b *box, login string) {
-	if m.Docs == nil || b.inst == nil {
-		return
-	}
-	sig, err := m.Docs.Signature(login)
-	if err != nil || sig == b.docsSig {
-		return
-	}
-	if err := m.Docs.CopyTo(ctx, login, b.inst); err != nil {
-		slog.Warn("copying the documents to the browser sandbox failed", "error", err)
-		return
-	}
-	b.docsSig = sig
 }
 
 func (m *Manager) kill(id string) {

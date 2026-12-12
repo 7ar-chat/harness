@@ -13,7 +13,7 @@ import { ProjectPage } from "@/pages/ProjectPage";
 import { SessionsPage } from "@/pages/Sessions";
 import { SettingsHubPage } from "@/pages/SettingsHub";
 import { SessionPage, SupervisorPage } from "@/pages/SessionPage";
-import { AdminPage, CapabilitiesPage, ConnectorsPage, HelpPage, InsightsPage, MemoryPage, ProfilePage, ReferencesPage, RolesPage, SchedulesPage, UsagePage } from "@/lib/lazyPages";
+import { AdminPage, CapabilitiesPage, ConnectorsPage, HelpPage, InsightsPage, MemoryPage, ProfilePage, RolesPage, SchedulesPage, UsagePage } from "@/lib/lazyPages";
 import { FeedProvider } from "@/lib/feed";
 import { reportError } from "@/lib/telemetry";
 
@@ -99,7 +99,6 @@ const routeTree = root.addChildren([
     path: "/profile",
     component: ProfilePage,
   }),
-  createRoute({ getParentRoute: () => root, path: "/references", component: ReferencesPage }),
   createRoute({ getParentRoute: () => root, path: "/inbox", component: InboxPage }),
   createRoute({ getParentRoute: () => root, path: "/schedules", component: SchedulesPage }),
   createRoute({ getParentRoute: () => root, path: "/roles", component: RolesPage }),

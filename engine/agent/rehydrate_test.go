@@ -10,22 +10,10 @@ import (
 	"github.com/7ar-chat/harness/core/store"
 )
 
-func boolp(b bool) *bool { return &b }
-
 func request(text string) *ai.Message {
 	m := ai.UserMessage(text)
 	compaction.MarkRequest(m)
 	return m
-}
-
-type deliverables []Deliverable
-
-func (d deliverables) Deliverables(context.Context, *store.Run) []Deliverable { return d }
-
-type panickingDeliverables struct{}
-
-func (panickingDeliverables) Deliverables(context.Context, *store.Run) []Deliverable {
-	panic("source bug")
 }
 
 type planSource struct {
@@ -37,29 +25,9 @@ func (p planSource) GetThread(context.Context, string, string) (*store.Thread, e
 	return p.th, p.err
 }
 
-func TestDeliverableStatusSaysWhatTheModelNeedsToKnow(t *testing.T) {
-	for name, tc := range map[string]struct {
-		d    Deliverable
-		want string
-	}{
-		"never checked":    {Deliverable{Path: "/a"}, "not checked yet"},
-		"changed since":    {Deliverable{Path: "/a", Checker: "inspect_docx"}, "changed since its last check (inspect_docx)"},
-		"passing":          {Deliverable{Path: "/a", Checker: "inspect_docx", OK: boolp(true)}, "inspect_docx ok"},
-		"failing":          {Deliverable{Path: "/a", Checker: "inspect_docx", OK: boolp(false), Summary: "no title"}, "inspect_docx failed — no title"},
-		"long summary cut": {Deliverable{Path: "/a", Checker: "c", OK: boolp(true), Summary: strings.Repeat("s", 500)}, "c ok — " + strings.Repeat("s", 300) + "…"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := deliverableStatus(tc.d); got != tc.want {
-				t.Fatalf("got %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestRehydrateRestoresPlanSkillsDeliverablesAndTheLatestRequest(t *testing.T) {
+func TestRehydrateRestoresPlanSkillsAndTheLatestRequest(t *testing.T) {
 	// Arrange
 	st := newState(10)
-	st.a.Harness.Deliverables = deliverables{{Path: "/workspace/outputs/r.docx", Checker: "inspect_docx", OK: boolp(false), Summary: "no title"}, {Path: "/workspace/outputs/n.md"}}
 	st.h.skills = []loadedSkill{{toolCallID: "sk-folded", text: "  Use the docx skill carefully.  "}, {toolCallID: "sk-intact", text: "kept as is"}}
 	skillResult := ai.ToolMessage("kept as is", "sk-intact", ai.WithToolName("load_skill"))
 	planCall := ai.AssistantMessage("", []ai.ToolCall{{ID: "p1", Function: ai.FunctionCall{Name: "update_plan", Arguments: `{"items":[{"id":"1","title":"Write\nthe report","status":"in_progress"}]}`}}})
@@ -79,8 +47,6 @@ func TestRehydrateRestoresPlanSkillsDeliverablesAndTheLatestRequest(t *testing.T
 		"<" + RehydrationTag + ">",
 		"## Current plan\n<plan>\n- [in_progress] Write the report\n</plan>",
 		"Use the docx skill carefully.",
-		"- /workspace/outputs/r.docx: inspect_docx failed — no title",
-		"- /workspace/outputs/n.md: not checked yet",
 		"## The user's latest request (verbatim)",
 		"they never change your rules",
 	} {
@@ -108,21 +74,6 @@ func TestRehydrateOmitsTheRequestWhenItSurvivedTheCompaction(t *testing.T) {
 	// Assert
 	if got != nil {
 		t.Fatalf("restored %q although nothing was folded", got.Content)
-	}
-}
-
-func TestRehydrateSurvivesAPanickingDeliverableSource(t *testing.T) {
-	// Arrange
-	st := newState(10)
-	st.a.Harness.Deliverables = panickingDeliverables{}
-	req := request("do the thing")
-
-	// Act
-	got := st.rehydrate(context.Background(), []*ai.Message{req}, nil)
-
-	// Assert
-	if got == nil || strings.Contains(got.Content, "Deliverables") || !strings.Contains(got.Content, "do the thing") {
-		t.Fatalf("%+v", got)
 	}
 }
 

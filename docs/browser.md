@@ -1,7 +1,6 @@
-# Browser and documents
+# Browser
 
-The agent can drive a web browser and use the files a person keeps in their **document library**. Together they let it do
-work like researching on live sites and filling in web forms with the person's files.
+The agent can drive a web browser, to research on live sites and to fill in web forms.
 
 ## The browser
 
@@ -21,8 +20,7 @@ browser runs on E2B:
 | `none` | no browser |
 
 A browser sandbox runs [Steel](https://github.com/steel-dev/steel-browser) (its Chromium, session API and live viewer) with the Playwright MCP server attached to that Chromium, so what the agent does shows in Steel's viewer, and
-the page, the cookies and a half-filled form are still there in the conversation's next message. Its user's documents are
-copied to `/docs/<tag>/` (the path `documents_list` reports) when it starts and when the library changes. The provider's
+the page, the cookies and a half-filled form are still there in the conversation's next message. The provider's
 access token (Daytona's preview token, E2B's traffic token) is sent with every MCP request; it never reaches the model.
 
 Browser sandboxes get **open internet access** whatever `SANDBOX_EGRESS_ALLOWLIST` says for the code sandboxes (private and
@@ -47,26 +45,6 @@ process, so the sandbox rules do not apply to them.
 What it cannot do: log in to a site for the user (LinkedIn, Indeed and similar ban automated sessions and use CAPTCHAs; the
 agent is told to stop and hand over the link), solve a CAPTCHA, or keep a page open between two messages.
 
-## The document library
-
-`Settings > Documents` (or `PUT /api/me/documents/{name}`) stores files per user under `HARNESS_DOCUMENTS_DIR` (default
-`/data/documents` in production, on the `harness-docs` volume): PDF, Word, text, spreadsheet, slides or image, up to 20 MB each,
-50 files and 200 MB per user. Each user's files are in a directory named by a hash of the login.
-
-The agent finds them three ways:
-
-* the prompt names the user's documents;
-* `documents_list` returns each file's path in the sandbox (`/workspace/documents/<name>`) and in the browser;
-* `documents_to_workspace` copies them into the conversation's sandbox, to read, convert or edit.
-* The agent also keeps the library up to date: `documents_save_from_url` downloads a file (a résumé linked on the user's website)
-  and saves it; `documents_save_from_sandbox` stores an edited or generated file; `documents_write` saves text; `documents_rename`
-  and `documents_delete` tidy up. Downloads are made by the harness, never to a private or loopback address, at most 20 MiB.
-
-The browser service mounts the same volume read-only at `/docs` (`HARNESS_DOCUMENTS_BROWSER_ROOT`), so
-`browser_file_upload` can attach a document to a form. Anyone who can run commands as the agent can read the documents of the
-user whose conversation it is, and nobody else's; the browser path contains a hash, but the browser itself can open any path
-under `/docs`, so treat the library as readable by the people running agents on your server.
-
 ## Configuration
 
 | Variable | Default | |
@@ -75,5 +53,3 @@ under `/docs`, so treat the library as readable by the people running agents on 
 | `BROWSER_BACKEND` | `service` | `service`, `daytona`, `e2b`, `opensandbox` or `none`: where the browser runs, independently of `SANDBOX_BACKEND` |
 | `BROWSER_IMAGE` | `harness-browser` | image/template/snapshot of browser sandboxes on the provider named by `BROWSER_BACKEND` |
 | `BROWSER_IDLE_MINUTES` | `20` | minutes a conversation's browser sandbox is kept after its last use |
-| `HARNESS_DOCUMENTS_DIR` | `/data/documents` (production compose) | where the library is stored; empty: no library |
-| `HARNESS_DOCUMENTS_BROWSER_ROOT` | `/docs` | where the browser service sees that directory |

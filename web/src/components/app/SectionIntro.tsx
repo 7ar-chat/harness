@@ -12,7 +12,7 @@ const INTRO: Record<string, { title: string; text: string; slug?: string }> = {
   workflows: { title: "Workflows & runs", text: "A procedure your team repeats: steps for agents, commands and people. Publish one to run it.", slug: "workflows" },
   roles: { title: "Roles & executors", text: "A role is a named agent setup: instructions, model, tools and skills. Type @ in a session to run as one. An executor is what runs it.", slug: "roles" },
   schedules: { title: "Schedules", text: "Work an agent does on a timetable, such as every morning.", slug: "schedule-a-job" },
-  memory: { title: "Memory & docs", text: "What agents remember about this project, and the documents they can read.", slug: "memory" },
+  memory: { title: "Memory", text: "What agents remember about this project.", slug: "memory" },
   members: { title: "Members & access", text: "Who can see and change this project.", slug: "add-a-teammate" },
   capabilities: { title: "Tools & skills", text: "Tools and skills (MCP servers) your agents can use in this project.", slug: "tools-and-skills" },
   audit: { title: "Activity", text: "Who did what in this project, newest first." },

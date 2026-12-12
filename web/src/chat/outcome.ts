@@ -10,7 +10,7 @@ export type ToolKind = "command" | "edit" | "read" | "other";
 
 const COMMANDS = new Set(["execute_command", "run_command", "bash", "shell"]);
 const EDITS = new Set(["edit_file", "write_file"]);
-const READS = new Set(["read_file", "view_file", "list_files", "search_files", "grep", "glob", "ls", "search", "find_files"]);
+const READS = new Set(["read_file", "list_files", "search_files", "grep", "glob", "ls", "search", "find_files"]);
 
 export function toolKind(name: string): ToolKind {
   if (COMMANDS.has(name)) return "command";

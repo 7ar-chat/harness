@@ -17,7 +17,7 @@ const module = "github.com/7ar-chat/harness"
 //	2 engine      the agent loop, LLM clients, tools, runtime, event log, queue, approvals
 //	3 plug-ins    adapters/ (store, sandbox, blob and Redis implementations of the ports) and coding/ (the
 //	              coding toolset); they do not import each other's group
-//	4 features    optional capabilities built on the engine (permissions, memory, skills, documents...)
+//	4 features    optional capabilities built on the engine (permissions, memory, skills...)
 //	5 hosts       the facade (package harness) and the packages that plug SDK-backed parts into it (redisinfra,
 //	              mcpfeature), the client contract, TUI, HTTP API, worker
 //	6 product     teams, identity and connectors on top of the HTTP API (app/product/)

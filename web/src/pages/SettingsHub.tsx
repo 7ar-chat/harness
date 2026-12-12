@@ -1,6 +1,6 @@
 // Settings: one page that lists everything that is yours across every project (and the server's administration for admins), as cards
 // that open the existing pages. The pages keep their own routes, so old links still work.
-import { Bot, BookOpen, Brain, CalendarClock, Plug, Shield, Sparkles, UserCog, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, Brain, CalendarClock, Plug, Shield, Sparkles, UserCog, Wrench, type LucideIcon } from "lucide-react";
 import { useMe } from "@/api/queries";
 import { NavLink } from "@/components/app/shell/context";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -15,7 +15,6 @@ interface Entry {
 const ENTRIES: Entry[] = [
   { href: "/profile", title: "Profile", text: "Your account, preferences and personal notifications", icon: UserCog },
   { href: "/schedules", title: "Schedules", text: "Prompts and workflows you run on a timer", icon: CalendarClock },
-  { href: "/references", title: "References", text: "Your library of documents agents can read", icon: BookOpen },
   { href: "/connectors", title: "Connectors", text: "Accounts and services your agents can use", icon: Plug },
   { href: "/capabilities", title: "Capabilities", text: "Your tools and skills, in every project", icon: Wrench },
   { href: "/roles", title: "Roles", text: "Your own agent setups: instructions, model and tools", icon: Bot },

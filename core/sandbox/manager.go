@@ -606,7 +606,7 @@ func (m *DefaultManager) reclaim(ctx context.Context, login, threadID string) (i
 
 type quietKey struct{}
 
-// Quiet marks an Acquire made on behalf of the API (an Office preview, a
+// Quiet marks an Acquire made on behalf of the API (a file preview, a
 // version or workspace restore): when it creates the sandbox, the notice for
 // the model (workspace restored / recreated) is kept for the thread and given
 // to the next Acquire that is not quiet (the agent's next tool call).

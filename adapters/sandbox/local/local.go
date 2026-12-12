@@ -326,7 +326,7 @@ func (in *Instance) WriteFile(_ context.Context, p string, data []byte) error {
 	return os.WriteFile(h, data, 0o644)
 }
 
-// MkdirAll creates a directory and its parents. /workspace/outputs (the document
+// MkdirAll creates a directory and its parents. /workspace/outputs (the
 // deliverables folder of the default layout) is not created in a project, and the
 // scratch folder /workspace/.work is kept out of git by a .gitignore of its own.
 func (in *Instance) MkdirAll(_ context.Context, p string) error {

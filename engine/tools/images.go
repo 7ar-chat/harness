@@ -2,8 +2,8 @@ package tools
 
 import "context"
 
-// Image is a picture a tool shows to the model (read_file of an image,
-// view_file pages): sent to vision models with the next model call only
+// Image is a picture a tool shows to the model (read_file of an image):
+// sent to vision models with the next model call only
 // (harness v3 §3).
 type Image struct {
 	// Path is the sandbox file the image comes from (the stub of later steps names it).

@@ -125,7 +125,7 @@ func New(o Options) *Guard {
 // readOnlyTools are the tools that have no side effects or only touch the
 // run's own plan, by name: the hooks see a tool's name, not the tool.
 var readOnlyTools = map[string]bool{
-	"read_file": true, "view_file": true, "search_files": true, "list_files": true,
+	"read_file": true, "search_files": true, "list_files": true,
 	"job_output": true, "explore": true, "load_skill": true,
 	"update_plan": true, "ask_user": true,
 }

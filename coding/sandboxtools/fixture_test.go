@@ -67,7 +67,7 @@ func newHostFixture(t *testing.T, env map[string]string) (*fixture, *sandboxtest
 	return newHostFixtureAt(t, t.TempDir(), env)
 }
 
-// requirePython3 skips the test without python3, which the real read, view
+// requirePython3 skips the test without python3, which the real read
 // and search fallback scripts run (the sandbox image has it, the CI image
 // does not).
 func requirePython3(t *testing.T) {

@@ -367,7 +367,7 @@ func TestNoteFileIntentIsStickyOnceSet(t *testing.T) {
 	}
 }
 
-func TestNoteInPlaceOnlyCountsEditsOfExistingWorkspaceFiles(t *testing.T) {
+func TestNoteFilesCountsDeliverablesAndEditsOfExistingWorkspaceFiles(t *testing.T) {
 	artifact := func(path, change string) map[string]any {
 		return map[string]any{"artifacts": []any{map[string]any{"path": path, "change": change}}}
 	}
@@ -388,7 +388,7 @@ func TestNoteInPlaceOnlyCountsEditsOfExistingWorkspaceFiles(t *testing.T) {
 			g := &guardState{}
 
 			// Act
-			g.noteInPlace(tc.md)
+			g.noteFiles(tc.md)
 
 			// Assert
 			if g.inPlace != tc.want {
@@ -409,13 +409,12 @@ func TestMissingFileNeedsASandboxToolCallsAnIntentAndNoProducedFile(t *testing.T
 		mutate func(*runState)
 		want   bool
 	}{
-		"nothing produced":      {func(*runState) {}, true},
-		"no sandbox":            {func(st *runState) { st.in.Sandbox = false }, false},
-		"no calls":              {func(st *runState) { st.g.called = 0 }, false},
-		"no intent":             {func(st *runState) { st.g.asksFile = false }, false},
-		"deliverable written":   {func(st *runState) { st.v3.verify.file("/workspace/outputs/a.md").changed = 1 }, false},
-		"edited in place":       {func(st *runState) { st.g.inPlace = true }, false},
-		"deliverable unchanged": {func(st *runState) { st.v3.verify.file("/workspace/outputs/a.md") }, true},
+		"nothing produced":    {func(*runState) {}, true},
+		"no sandbox":          {func(st *runState) { st.in.Sandbox = false }, false},
+		"no calls":            {func(st *runState) { st.g.called = 0 }, false},
+		"no intent":           {func(st *runState) { st.g.asksFile = false }, false},
+		"deliverable written": {func(st *runState) { st.g.outputs = map[string]bool{"/workspace/outputs/a.md": true} }, false},
+		"edited in place":     {func(st *runState) { st.g.inPlace = true }, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
@@ -479,7 +478,7 @@ func TestBudgetReminderStaysQuietWhenThePushWouldBeWrong(t *testing.T) {
 		"small budget":    func(st *runState) { st.a.MaxSteps = 9 },
 		"no sandbox":      func(st *runState) { st.in.Sandbox = false },
 		"already pushed":  func(st *runState) { st.g.pushed = true },
-		"file written":    func(st *runState) { st.v3.verify.file("/workspace/outputs/a.md").changed = 1 },
+		"file written":    func(st *runState) { st.g.outputs = map[string]bool{"/workspace/outputs/a.md": true} },
 		"edited in place": func(st *runState) { st.g.inPlace = true },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -502,12 +501,10 @@ func TestBudgetReminderStaysQuietWhenThePushWouldBeWrong(t *testing.T) {
 	}
 }
 
-func TestBudgetReminderReportsStepsPlanAndUnverifiedDeliverablesEveryEighthStep(t *testing.T) {
+func TestBudgetReminderReportsStepsPlanEveryEighthStep(t *testing.T) {
 	// Arrange
 	st := newState(40)
 	st.g.plan = []store.PlanItem{{Title: "Draft", Status: store.PlanCompleted}, {Title: "Review", Status: "in_progress"}}
-	st.a.Harness.Checker = &fakeChecker{names: map[string]string{".docx": "inspect_docx"}}
-	st.v3.verify.file("/workspace/outputs/r.docx").changed = 1
 
 	// Act
 	var steps []int
@@ -525,7 +522,7 @@ func TestBudgetReminderReportsStepsPlanAndUnverifiedDeliverablesEveryEighthStep(
 	if fmt.Sprint(steps) != "[9 17]" {
 		t.Fatalf("reminders at steps %v", steps)
 	}
-	for _, want := range []string{"Step 17 of 40 (24 left).", `Plan: 1 of 2 items open: "Review" (in_progress).`, "Deliverables not verified yet: /workspace/outputs/r.docx."} {
+	for _, want := range []string{"Step 17 of 40 (24 left).", `Plan: 1 of 2 items open: "Review" (in_progress).`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in %q", want, text)
 		}
@@ -569,8 +566,6 @@ func (g *guardTool) StopReminder(context.Context) string {
 func TestStopGuardsAreListedInToolNameOrder(t *testing.T) {
 	// Arrange
 	b, a := &guardTool{reminder: "b"}, &guardTool{reminder: "a"}
-	plain := &fakeChecker{}
-	_ = plain
 	toolMap := map[string]ai.BaseTool{"b_tool": b, "a_tool": a, "plain": plainTool{}}
 
 	// Act
@@ -615,24 +610,6 @@ func TestStopReminderIsEmptyWhenNothingIsUnfinished(t *testing.T) {
 	// Assert
 	if got != "" || st.g.reminders != 0 {
 		t.Fatalf("reminder %q (count %d)", got, st.g.reminders)
-	}
-}
-
-func TestVerificationReminderComesOnceAndNamesTheUnverifiedFiles(t *testing.T) {
-	// Arrange
-	st := newState(10)
-	st.a.Harness.Checker = &fakeChecker{names: map[string]string{".docx": "inspect_docx"}, commands: map[string]string{"/workspace/outputs/r.docx": "python3 inspect_docx.py /workspace/outputs/r.docx"}}
-	st.v3.verify.file("/workspace/outputs/r.docx").changed = 1
-
-	// Act
-	first, second := st.stopReminder(context.Background()), st.stopReminder(context.Background())
-
-	// Assert
-	if !strings.Contains(first, "/workspace/outputs/r.docx: no checker ran after its last change (check it with: python3 inspect_docx.py /workspace/outputs/r.docx)") {
-		t.Fatalf("first reminder %q", first)
-	}
-	if second != "" {
-		t.Fatalf("the verification reminder repeated: %q", second)
 	}
 }
 

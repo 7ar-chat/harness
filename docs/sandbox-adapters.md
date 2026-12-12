@@ -19,12 +19,11 @@ rules, a worked example, and how to register it.
 | `e2b` | E2B's cloud, a micro-VM per conversation | `E2B_API_KEY` or `harness auth login e2b` | the `base` template has bash, python3 and git but **no ripgrep** (`search_files` falls back to python3); build a template from `sandbox-image/` for the full toolchain (`E2B_TEMPLATE`). The conformance suite passes against the live service |
 | `daytona` | Daytona's cloud | `DAYTONA_API_KEY` or `harness auth login daytona`; the default snapshot works (bash, GNU coreutils, python3, git, ripgrep) | the conformance suite passes against the live service. **Egress depends on the account tier**: tiers 1 and 2 apply Daytona's own restricted policy (a fixed list of package registries, Git hosts and AI APIs) and refuse a per-sandbox list, so the adapter creates the sandbox without it and logs a warning; tiers 3 and 4 honour `SANDBOX_EGRESS_ALLOWLIST` (domains or CIDRs, not both). No credential broker: the GitHub token is written into the sandbox, as with `local` |
 
-**Which image a sandbox starts from.** A sandbox is created for the deployment's agent profile (`AGENT_PROFILE`, `work` when
-unset), passed to the backend as `CreateOptions.Profile`. `SANDBOX_IMAGES=work=harness-office,coding=base` (or `sandbox.images`
-in `config.yml`) maps a profile to an image: a container image for OpenSandbox, a template for E2B, a snapshot for Daytona. A
-profile with no entry uses the backend's default (`OPENSANDBOX_IMAGE`, `E2B_TEMPLATE`, `DAYTONA_SNAPSHOT`, else the provider's
-own default). The profile is fixed per process: a deployment running `AGENT_PROFILE=coding` gives every thread the coding image.
-A backend of your own receives the same `Profile` and decides what it means.
+**Which image a sandbox starts from.** A sandbox is created for the agent profile (always `coding`), passed to the
+backend as `CreateOptions.Profile`. `SANDBOX_IMAGES=coding=harness-dev` (or `sandbox.images` in `config.yml`) maps a
+profile to an image: a container image for OpenSandbox, a template for E2B, a snapshot for Daytona. A profile with no
+entry uses the backend's default (`OPENSANDBOX_IMAGE`, `E2B_TEMPLATE`, `DAYTONA_SNAPSHOT`, else the provider's own
+default). A backend of your own receives the same `Profile` and decides what it means.
 
 Both hosted backends take the same `SANDBOX_EGRESS_ALLOWLIST` as OpenSandbox, and production refuses unrestricted egress for them too.
 
@@ -114,7 +113,6 @@ a remote adapter just executes them.
 | `job-start` / `job-wait` / `job-status` / `job-kill` | `coding/sandboxtools/exec.go` | background jobs (`execute_command` past its timeout, `background:true`, `job_output`, `job_kill`) | bash, `setsid`, `base64 -d`/`-w0`, `tail -F -s`, `stat -c`, `head -c`/`tail -c`, `kill`, `sleep` with fractions; optional `pkill` |
 | `sweep` | `coding/sandboxtools/sandboxtools.go` | removes stale staged uploads and job records | `find -mmin -delete`, `ls -1dt`, `tail -n +N` |
 | `search` | `coding/sandboxtools/search.go` | `search_files` | `rg` (ripgrep) preferred, else `python3` |
-| `extract` / `render` | `read.go`, `view.go` | `read_file`/`view_file` on PDF and Office files | `python3` with `pypdf`, `markitdown`; `pdftotext`, `pdftoppm` (poppler); `soffice` (LibreOffice) for legacy formats and rendering |
 | workspace checkpoints | `features/artifacts/workspace` | per-thread git history, archive and restore | `git`, `tar`, `gzip` |
 | code checks (coding profile) | `coding/codecheck` | syntax check after `write_file` | `python3`, `node` as configured by `AGENT_CODE_CHECKS` |
 
@@ -132,8 +130,7 @@ provide. `sandbox-image/Dockerfile` satisfies all three tiers (built and smoke-t
   `mv` (with `-T`), `mkdir`, `rm`, `cat`, `stat -c`, `head -c`, `tail`
   (`-c`, `-n +N`, `-F -s`), `base64` (`-w0`, `-d`), `tr`, `touch`, `sleep` (fractions), `ls`;
 * `findutils` (`find -mmin -delete`), `util-linux` `setsid`, `kill` (builtin);
-* `python3` (3.8+) with the standard library (the search fallback and the
-  extract/render wrappers run in it).
+* `python3` (3.8+) with the standard library (the search fallback runs in it).
 
 BusyBox/Alpine images fail the `realpath -m -z`, `stat -c`, `base64 -w0` and
 `mv -T` checks: install GNU coreutils there.
@@ -144,16 +141,9 @@ BusyBox/Alpine images fail the `realpath -m -z`, `stat -c`, `base64 -w0` and
 * `git` and `tar`: workspace checkpoints, history restore (`no_git` is reported without);
 * `procps` (`pkill`): `job_kill` also kills processes that left the group.
 
-**Optional, for documents**: LibreOffice (`soffice`), `poppler-utils`
-(`pdftotext`, `pdftoppm`), `pandoc`, Python packages `pypdf`, `markitdown`,
-`python-docx`, `openpyxl`, `python-pptx`, fonts. `read_file`/`view_file` on
-Office and PDF files, previews and document skills need them.
-
-Compared with `sandbox-image/Dockerfile`: it is the third tier (Debian
-bookworm + everything above, plus node and the Office libraries). The
-config default `python:3.11-slim` has the required tier but **not** `rg`,
-`git`, poppler or LibreOffice: fine for a tools-only agent, no document work and
-no checkpoints. There is no `flock` or `timeout` dependency.
+`sandbox-image/Dockerfile` has both tiers (`base`), plus Go, Node, make and a C
+compiler (`dev`). The config default `python:3.11-slim` has the required tier but
+**not** `rg` or `git`: fine for a tools-only agent, no checkpoints. There is no `flock` or `timeout` dependency.
 
 `go test ./sandbox -run TestOpenSandboxConformance` (opt-in) and
 `sandboxtest.RunConformance` fail with a message naming the missing tool.

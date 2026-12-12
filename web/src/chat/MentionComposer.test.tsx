@@ -107,19 +107,15 @@ describe("the @ picker in the composer", () => {
     expect(f.find("POST", "/api/threads/t1/runs")[0]?.body).toEqual({ message: "hello", model: "gpt-test", interactive: true, mode: "build" });
   });
 
-  it("offers requirements and documents the app already has in its cache and writes them into the message", async () => {
+  it("offers requirements the app already has in its cache and writes them into the message", async () => {
     mockFetch(routes());
     const { qc } = await renderApp("/t/t1");
     qc.setQueryData(["requirements", "p1"], [{ id: "REQ-7", title: "Rate limit logins" }]);
-    qc.setQueryData(["documents"], [{ name: "cv.pdf", size: 1, mimeType: "application/pdf", modified: T }]);
     const box = await page().findByRole("textbox", { name: "Message" });
 
     fireEvent.change(box, { target: { value: "see @" } });
     fireEvent.click(await page().findByRole("option", { name: /REQ-7/ }));
 
     expect((box as HTMLTextAreaElement).value).toBe("see Requirement REQ-7 (Rate limit logins) ");
-    fireEvent.change(box, { target: { value: "and @cv" } });
-    fireEvent.click(await page().findByRole("option", { name: /cv.pdf/ }));
-    expect((box as HTMLTextAreaElement).value).toBe("and /workspace/documents/cv.pdf ");
   });
 });

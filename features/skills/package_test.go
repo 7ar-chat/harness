@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io/fs"
 	"math/rand/v2"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -718,32 +717,5 @@ func TestDigestIsTheHexSHA256(t *testing.T) {
 	// Digest is the standard hex sha256 (known vector for "abc").
 	if got, want := skills.Digest([]byte("abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; got != want {
 		t.Fatalf("digest %s", got)
-	}
-}
-
-func TestBuiltinSkillsLoadAsValidPackages(t *testing.T) {
-	// Every shipped skill folder validates as a package (guards the embedded content against the package rules).
-	// Arrange
-	root := os.DirFS("skillsfs/builtin")
-	entries, err := fs.ReadDir(root, ".")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Act / Assert
-	checked := 0
-	for _, e := range entries {
-		if _, err := fs.Stat(root, e.Name()+"/SKILL.md"); err != nil {
-			continue
-		}
-		sub, _ := fs.Sub(root, e.Name())
-		pkg, err := skills.LoadFS(sub)
-		if err != nil || skills.Slug(pkg.Name) != e.Name() {
-			t.Errorf("%s: %v", e.Name(), err)
-		}
-		checked++
-	}
-	if checked < 5 {
-		t.Fatalf("only %d built-in skills checked", checked)
 	}
 }

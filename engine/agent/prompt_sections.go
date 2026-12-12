@@ -59,9 +59,6 @@ func (st *runState) buildPrompt(ctx context.Context, now time.Time) {
 	st.h.prompt = prompts.Prompt{Now: now, FirstName: st.in.FirstName, Sandbox: st.in.Sandbox,
 		Sections: st.a.render(sctx, st.in, append(append([]PromptSection(nil), st.a.Harness.Sections...), func(_ context.Context, in Input) string { return planModeSection(in) })), Context: st.a.render(sctx, st.in, st.a.Harness.Context)}
 	st.h.systemBase = st.h.prompt.Render("")
-	if tail := st.a.render(sctx, st.in, st.a.Harness.Tail); len(tail) > 0 {
-		st.h.tail = "<system-reminder>\n" + strings.Join(tail, "\n") + "\n</system-reminder>"
-	}
 	if tainted.Load() {
 		st.h.untrusted = true
 	}

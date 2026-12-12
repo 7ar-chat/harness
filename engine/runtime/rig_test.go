@@ -28,7 +28,6 @@ import (
 	"github.com/7ar-chat/harness/engine/queue"
 	"github.com/7ar-chat/harness/engine/runtime"
 	"github.com/7ar-chat/harness/engine/tools"
-	"github.com/7ar-chat/harness/features/goals"
 	"github.com/7ar-chat/harness/features/memory"
 	"github.com/7ar-chat/harness/features/memory/memorytools"
 	"github.com/7ar-chat/harness/features/plan"
@@ -94,8 +93,7 @@ func newRig(t *testing.T, turns ...llmtest.Turn) *rig {
 		Now:                func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) },
 		Harness: agent.Harness{
 			Sections:            []agent.PromptSection{memory.PromptSection(r.mem)},
-			Context:             []agent.PromptSection{goals.ContextSection(st), memory.RecallSection(r.mem)},
-			Tail:                []agent.PromptSection{goals.TurnsSection(st)},
+			Context:             []agent.PromptSection{memory.RecallSection(r.mem)},
 			Summaries:           st,
 			Compactions:         st,
 			ContextWindow:       func(string) int { return r.window },
@@ -107,8 +105,7 @@ func newRig(t *testing.T, turns ...llmtest.Turn) *rig {
 	// Every runtime test asserts the AG-UI order of every run log it produced.
 	t.Cleanup(func() { checkOrder(t, st) })
 	r.opts = runtime.Options{ID: "rt-test", Concurrency: 2, Heartbeat: time.Hour, ShutdownGrace: 100 * time.Millisecond, ReadBlock: 50 * time.Millisecond,
-		Hooks: []runtime.Hook{&titles.Hook{Store: st, Models: llmtest.Factory{M: r.model}},
-			&goals.Hook{Store: st, Models: llmtest.Factory{M: r.model}, Queue: r.q}}}
+		Hooks: []runtime.Hook{&titles.Hook{Store: st, Models: llmtest.Factory{M: r.model}}}}
 	return r
 }
 

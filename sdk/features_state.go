@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path"
 	"strings"
 	"time"
 
@@ -17,30 +16,21 @@ import (
 	"github.com/7ar-chat/harness/features/artifacts"
 	"github.com/7ar-chat/harness/features/artifacts/workspace"
 	"github.com/7ar-chat/harness/features/browsersandbox"
-	"github.com/7ar-chat/harness/features/documents"
-	"github.com/7ar-chat/harness/features/goals"
 	"github.com/7ar-chat/harness/features/memory"
 	"github.com/7ar-chat/harness/features/memory/memorytools"
 	"github.com/7ar-chat/harness/features/skills"
-	"github.com/7ar-chat/harness/features/skills/skillsfs"
 	"github.com/7ar-chat/harness/features/skills/skilltools"
 	"github.com/7ar-chat/harness/features/titles"
-	"github.com/7ar-chat/harness/features/verify"
 	"github.com/7ar-chat/harness/prompts"
 )
 
 // Skills offers the skills (<name>/SKILL.md folders): the load_skill tool, the
-// skills index in the prompt, and their installation into sandboxes. The
-// built-in skills, Options.ExtraSkills and the user directory (SKILLS_DIR) are
-// read; the project skills come from the host with the local backend and from each
+// skills index in the prompt, and their installation into sandboxes.
+// Options.ExtraSkills and the user directory (SKILLS_DIR) are read; the project skills come from the host with the local backend and from each
 // thread's own /workspace with a remote one (skills.LoadSandbox). It publishes Builder.Skills and Builder.Installer.
 func Skills() Feature {
 	return builtin{FeatureSkills, func(b *Builder) error {
-		builtinFS := b.Options.BuiltinSkills
-		if builtinFS == nil {
-			builtinFS = skillsfs.Builtin()
-		}
-		reg := skills.NewRegistry(builtinFS, b.Store)
+		reg := skills.NewRegistry(nil, b.Store)
 		reg.AddFS(skills.SourceExtra, b.Options.ExtraSkills)
 		reg.Discover(skillDiscovery(b.Config))
 		installer := &skills.Installer{Registry: reg, Shared: b.Infra.Installs, Messages: b.Store,
@@ -92,8 +82,7 @@ func skillDiscovery(cfg *config.Config) skills.DiscoverOptions {
 func Artifacts() Feature {
 	return builtin{FeatureArtifacts, func(b *Builder) error {
 		cfg := b.Config
-		svc := artifacts.New(b.Store, b.Blobs, b.Sandboxes, artifacts.Options{PreviewConcurrency: cfg.PreviewMaxConcurrency,
-			BlobGCGrace: time.Duration(cfg.BlobGCGraceHours) * time.Hour})
+		svc := artifacts.New(b.Store, b.Blobs, b.Sandboxes, artifacts.Options{BlobGCGrace: time.Duration(cfg.BlobGCGraceHours) * time.Hour})
 		b.Artifacts = svc
 		b.ToolHook(svc)
 		b.AddTools(artifacts.PublishTools{Svc: svc, State: b.Options.ThreadState})
@@ -163,44 +152,6 @@ func Titles() Feature {
 	}}
 }
 
-// Verify runs the checkers of the deliverables the agent writes and keeps the
-// agent from finishing on an unverified one. It requires the Artifacts
-// feature (and uses Skills, when installed, to install a checker's skill) and
-// publishes Builder.Verifier.
-func Verify() Feature {
-	return builtin{FeatureVerify, func(b *Builder) error {
-		if err := b.Require(FeatureArtifacts); err != nil {
-			return err
-		}
-		o := verify.Options{Sandbox: b.Sandboxes, Messages: b.Store, Artifacts: b.Artifacts}
-		if b.Installer != nil {
-			o.EnsureSkill = b.Installer.EnsureSkill
-		}
-		v := verify.New(o)
-		b.Verifier = v
-		return b.SetChecker(v, v)
-	}}
-}
-
-// Goals lets a thread carry a goal that is judged after every run and, while
-// unmet, continues with another run. It uses Artifacts and Verify, when
-// installed, to show the judge what was produced.
-func Goals() Feature {
-	return builtin{FeatureGoals, func(b *Builder) error {
-		h := &goals.Hook{Store: b.Store, Models: b.Models, Queue: b.Infra.Broker, SupportsReasoning: b.Config.SupportsReasoning}
-		if b.Artifacts != nil {
-			h.ListArtifacts = b.Artifacts.ProducedPaths
-		}
-		if b.Verifier != nil {
-			h.Evidence = b.Verifier.Evidence
-		}
-		b.ContextSection(goals.ContextSection(b.Store))
-		b.TailSection(goals.TurnsSection(b.Store))
-		b.EndOfRun(h)
-		return nil
-	}}
-}
-
 // Memory gives the agent a long-term memory: the memory tools, the memory
 // prompt and the recall of relevant entries, and a periodic consolidation job.
 // It publishes Builder.Memory.
@@ -223,24 +174,6 @@ func Memory() Feature {
 	}}
 }
 
-// Documents is the users' document library (a CV, templates...): stored under HARNESS_DOCUMENTS_DIR, named in the prompt,
-// listed and copied into the sandbox by tools. Without HARNESS_DOCUMENTS_DIR it contributes nothing.
-func Documents() Feature {
-	return builtin{FeatureDocuments, func(b *Builder) error {
-		if b.Config.DocumentsDir == "" {
-			return nil
-		}
-		svc := documents.New(b.Config.DocumentsDir)
-		svc.BrowserRoot = b.Config.DocumentsBrowserRoot
-		svc.Sandboxes = b.Sandboxes
-		svc.HTTP = documents.PublicClient() // addresses a model read on web pages: never a private or loopback host
-		b.Documents = svc
-		b.AddTools(documents.Provider{Svc: svc})
-		b.Section(svc.PromptSection)
-		return nil
-	}}
-}
-
 // BrowserServer is the name of the MCP server whose tools drive a web browser.
 const BrowserServer = "browser"
 
@@ -257,9 +190,6 @@ func Browser() Feature {
 				}
 			}
 			m := browsersandbox.New(backend)
-			if b.Documents != nil {
-				m.Docs = browserLibrary{b.Documents}
-			}
 			m.Idle = time.Duration(b.Config.BrowserIdleMinutes) * time.Minute
 			b.BrowserSandboxes = m
 			b.BrowserServers = func(ctx context.Context, threadID, login string) ([]config.MCPServer, error) {
@@ -309,25 +239,4 @@ func memoryOptions(cfg *config.Config) memory.Options {
 		o.Embedder = &memory.OpenAIEmbedder{BaseURL: url, APIKey: key, ModelName: cfg.MemoryEmbeddingModel}
 	}
 	return o
-}
-
-// browserLibrary lets a browser sandbox read the user's documents: they are copied to /docs/<tag>/, where the browser's
-// file chooser and documents_list's browser path expect them.
-type browserLibrary struct{ svc *documents.Service }
-
-func (l browserLibrary) Signature(login string) (string, error) {
-	docs, err := l.svc.List(login)
-	if err != nil {
-		return "", err
-	}
-	var sig strings.Builder
-	for _, d := range docs {
-		fmt.Fprintf(&sig, "%s:%d:%d;", d.Name, d.Size, d.Modified.UnixNano())
-	}
-	return sig.String(), nil
-}
-
-func (l browserLibrary) CopyTo(ctx context.Context, login string, sb sandbox.Sandbox) error {
-	_, err := l.svc.CopyToDir(ctx, login, sb, path.Join(browsersandbox.DocsDir, documents.Tag(login)), "")
-	return err
 }

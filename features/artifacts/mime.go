@@ -56,9 +56,6 @@ func MimeType(name string) string {
 	return "application/octet-stream"
 }
 
-var officeExts = map[string]bool{".docx": true, ".xlsx": true, ".pptx": true, ".doc": true, ".xls": true, ".ppt": true,
-	".odt": true, ".ods": true, ".odp": true, ".rtf": true}
-
 var textExts = map[string]bool{".txt": true, ".md": true, ".csv": true, ".tsv": true, ".json": true, ".yaml": true,
 	".yml": true, ".xml": true, ".py": true, ".js": true, ".ts": true, ".tsx": true, ".jsx": true, ".sh": true, ".sql": true,
 	".log": true, ".ini": true, ".toml": true, ".css": true, ".r": true, ".go": true, ".java": true, ".c": true, ".h": true,
@@ -66,11 +63,11 @@ var textExts = map[string]bool{".txt": true, ".md": true, ".csv": true, ".tsv": 
 
 var imageExts = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".svg": true}
 
-// Previewable is the preview kind of a file: pdf (PDF and Office files, converted), image, text, html or none.
+// Previewable is the preview kind of a file: pdf, image, text, html or none.
 func Previewable(name string) string {
 	ext := strings.ToLower(path.Ext(name))
 	switch {
-	case ext == ".pdf" || officeExts[ext]:
+	case ext == ".pdf":
 		return "pdf"
 	case imageExts[ext]:
 		return "image"
@@ -119,5 +116,3 @@ func classifiedMime(mt string) bool {
 	}
 	return false
 }
-
-func isOffice(name string) bool { return officeExts[strings.ToLower(path.Ext(name))] }

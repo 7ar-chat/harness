@@ -13,7 +13,6 @@ import (
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/core/store"
-	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/engine/tools"
 	"github.com/7ar-chat/harness/longtest"
 	"github.com/7ar-chat/harness/sdk"
@@ -37,7 +36,6 @@ func TestOnlyOneFeatureMaySetEachSingleSlot(t *testing.T) {
 	slots := []slot{
 		{"answers", func(b *harness.Builder) error { return b.SetAnswers(nopAnswers{}) }, "an answer checker is already set"},
 		{"images", func(b *harness.Builder) error { return b.SetImages(nopImages{}) }, "an image attacher is already set"},
-		{"checker", func(b *harness.Builder) error { return b.SetChecker(nopChecker{}, nil) }, "a deliverable checker is already set"},
 		{"purger", func(b *harness.Builder) error { return b.SetPurger(nopPurger{}) }, "a purger is already set"},
 	}
 	for _, s := range slots {
@@ -265,7 +263,6 @@ func TestSandboxCreateHooksRunPrepareFirstAndTheirNoticesAreJoined(t *testing.T)
 type (
 	nopAnswers struct{}
 	nopImages  struct{}
-	nopChecker struct{}
 	nopPurger  struct{}
 )
 
@@ -274,9 +271,5 @@ func (nopAnswers) CheckAnswer(context.Context, *store.Run, string, func(agui.Eve
 }
 func (nopImages) AttachImages(_ context.Context, _ *store.Run, h []*ai.Message) []*ai.Message {
 	return h
-}
-func (nopChecker) CheckerFor(string) string { return "" }
-func (nopChecker) Check(context.Context, *store.Run, string) agent.CheckResult {
-	return agent.CheckResult{}
 }
 func (nopPurger) Purge(context.Context) error { return nil }

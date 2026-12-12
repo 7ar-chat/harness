@@ -126,7 +126,7 @@ var (
 )
 
 var readTools = map[string]bool{
-	"read_file": true, "view_file": true, "search_files": true, "list_files": true,
+	"read_file": true, "search_files": true, "list_files": true,
 }
 
 var passiveTools = map[string]bool{

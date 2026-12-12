@@ -8,7 +8,6 @@ import {
 import type { Connector } from "@/api/types";
 import { Spinner, UserAvatar } from "@/components/app/common";
 import { CapabilitiesPanel } from "@/components/app/capabilities";
-import { ReferencesPanel } from "@/components/app/documents";
 import { GithubMark, ImportGithubDialog } from "@/components/app/github-import";
 import { AccessTokensCard } from "@/components/app/access-tokens";
 import { GitAccess } from "@/components/app/githosts";
@@ -458,13 +457,6 @@ function SidePage({ title, hint, children }: { title: string; hint: string; chil
   );
 }
 
-export function ReferencesPage() {
-  return (
-    <SidePage title="Library" hint="Your CV, templates and other files. Your assistant can read them in every session and attach them to web forms.">
-      <ReferencesPanel />
-    </SidePage>
-  );
-}
 
 export function ConnectorsPage() {
   return (

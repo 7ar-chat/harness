@@ -1,7 +1,7 @@
 // Package artifacts makes the files the agent produces under /workspace
 // durable: snapshots after file-changing tools (and at run end), versioned and
 // sha256-deduplicated content in a blob store (Postgres or a host-provided Blobs (see artifacts/s3blobs)),
-// workspace restore on sandbox (re)creation, classified downloads, Office → PDF
+// workspace restore on sandbox (re)creation, classified downloads,
 // previews and user uploads.
 package artifacts
 

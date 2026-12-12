@@ -364,13 +364,13 @@ func (st *runState) finishTool(ctx context.Context, tc ai.ToolCall, em *toolEmit
 	st.recordSkill(tc.Function.Name, tc.ID, content, toolErr != nil)
 	var metadata map[string]any
 	if !cancelled {
-		// Hooks queue their events (work.artifact, work.verification) behind
+		// Hooks queue their events (work.artifact) behind
 		// the result; their metadata (metadata.artifacts) is kept for reloads.
 		// The checkers of changed deliverables run before the result is
 		// emitted: their summary is part of it (harness v3 §4).
 		note := st.g.observed(tc, content, toolErr != nil) // stuck detection (harness v3, 4.3)
 		metadata = st.afterTool(ctx, tc, em)
-		content, metadata = st.verifyAfterTool(ctx, tc, content, toolErr != nil, metadata, em)
+		st.g.noteFiles(metadata)
 		content += note
 	}
 	fields := map[string]any{"messageId": uuid.NewString(), "toolCallId": tc.ID, "content": content, "role": "tool"}

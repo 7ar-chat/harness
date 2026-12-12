@@ -12,7 +12,7 @@ describe("Settings", () => {
     await renderApp("/settings");
     const list = within(await main().findByRole("list", { name: "Settings" }));
     const hrefs = list.getAllByRole("link").map((a) => a.getAttribute("href"));
-    for (const to of ["/profile", "/schedules", "/references", "/connectors", "/capabilities", "/roles", "/memory"]) expect(hrefs).toContain(`/#${to}`);
+    for (const to of ["/profile", "/schedules", "/connectors", "/capabilities", "/roles", "/memory"]) expect(hrefs).toContain(`/#${to}`);
     expect(hrefs).not.toContain("/#/admin");
   });
 

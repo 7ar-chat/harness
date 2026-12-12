@@ -37,11 +37,6 @@ type Harness struct {
 	// Context sections are dynamic (goal, recalled memories): rendered in the
 	// prompt's final <context> block, after the static sections.
 	Context []PromptSection
-	// Tail sections change from run to run of a thread (the goal's turn
-	// counter): rendered once per run into a reminder at the end of every
-	// request, after the history, so the system prompt and the history before
-	// it stay a cacheable prefix across runs (review round 1).
-	Tail []PromptSection
 	// StepNotes add mid-run notes before a step's model call (see StepNote): news the prompt, rendered at
 	// the start of the run, could not carry.
 	StepNotes []StepNote
@@ -52,11 +47,8 @@ type Harness struct {
 	RunStart []RunStartHook
 	// Images adds attached images as image parts for vision models.
 	Images ImageAttacher
-	// Checker runs the checker of a deliverable changed by a tool call (harness
-	// v3 §4: post-write validation, verification StopGuard, metadata.verification).
-	Checker Checker
 	// Vision reports models that accept images (LLM_VISION_MODELS): the images
-	// tools attach (tools.AttachImage: read_file, view_file) only reach those.
+	// tools attach (tools.AttachImage: read_file) only reach those.
 	Vision func(model string) bool
 	// Summaries enables persisted compaction summaries.
 	Summaries SummaryStore
@@ -67,10 +59,8 @@ type Harness struct {
 	// CompactionThreshold is the share of the window that triggers compaction
 	// (0: window − OutputReserve, harness v3 §5).
 	CompactionThreshold float64
-	// Plans and Deliverables feed the context restored after a compaction
-	// (harness v3 §5; nil: the plan is read from the history, no deliverables).
-	Plans        PlanSource
-	Deliverables DeliverableSource
+	// Plans feeds the context restored after a compaction (harness v3 §5; nil: the plan is read from the history).
+	Plans PlanSource
 	// Spill writes tool outputs longer than Agent.SpillChars to a workspace file (nil: they are cut).
 	Spill tools.OutputSpiller
 	// KeepRecentToolResults: tool results older than the newest K are masked in
@@ -138,7 +128,6 @@ type harnessState struct {
 	promptPending bool
 	toolInfos     []*ai.ToolInfo
 	// tail is the run's rendered Tail sections ("" when none).
-	tail     string
 	summary  string
 	reserved int // system prompt (without summary) + tools, in tokens
 	window   int
@@ -478,7 +467,7 @@ func (st *runState) compact(ctx context.Context, base ai.ChatModel, mode int) er
 	res, err := compaction.Compact(ctx, st.history, compaction.Options{
 		Window:        st.h.window,
 		Threshold:     st.threshold(),
-		Reserved:      st.h.reserved + st.rehydrationTokens() + compaction.EstimateText(st.h.tail),
+		Reserved:      st.h.reserved + st.rehydrationTokens(),
 		Observed:      st.observed(),
 		Previous:      st.h.summary,
 		Summarize:     st.summarize(base),

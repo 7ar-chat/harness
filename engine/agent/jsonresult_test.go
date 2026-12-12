@@ -8,59 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-func TestAddJSONFieldAppendsWithoutRewritingTheExistingFields(t *testing.T) {
-	// Arrange
-	obj := `  {"b": 1,  "a":"x <y> & z"}  `
-
-	// Act
-	got, ok := addJSONField(obj, "verification", []any{map[string]any{"summary": "a<b&c"}})
-
-	// Assert
-	want := `{"b": 1,  "a":"x <y> & z","verification":[{"summary":"a<b&c"}]}`
-	if !ok || got != want {
-		t.Fatalf("got %q %v, want %q", got, ok, want)
-	}
-	if !json.Valid([]byte(got)) {
-		t.Fatalf("result is not valid JSON: %s", got)
-	}
-}
-
-func TestAddJSONFieldFillsAnEmptyObject(t *testing.T) {
-	for _, obj := range []string{`{}`, ` { } `} {
-		// Act
-		got, ok := addJSONField(obj, "k", 1)
-
-		// Assert
-		if !ok || got != `{"k":1}` {
-			t.Errorf("%q: got %q %v", obj, got, ok)
-		}
-	}
-}
-
-func TestAddJSONFieldRefusesWhatItCannotAddTo(t *testing.T) {
-	for name, tc := range map[string]struct {
-		obj   string
-		key   string
-		value any
-	}{
-		"existing key":  {`{"k":1}`, "k", 2},
-		"array":         {`[1,2]`, "k", 2},
-		"not json":      {`plain text`, "k", 2},
-		"trailing":      {`{"a":1} {"b":2}`, "k", 2},
-		"unmarshalable": {`{"a":1}`, "k", make(chan int)},
-	} {
-		t.Run(name, func(t *testing.T) {
-			// Act
-			got, ok := addJSONField(tc.obj, tc.key, tc.value)
-
-			// Assert
-			if ok || got != strings.TrimSpace(tc.obj) {
-				t.Fatalf("got %q %v, want the object back unchanged", got, ok)
-			}
-		})
-	}
-}
-
 func TestParseJSONRoundTripsCompactDocumentsExactly(t *testing.T) {
 	// Big numbers, nulls and bools keep their bytes; objects keep their key order.
 	for _, doc := range []string{

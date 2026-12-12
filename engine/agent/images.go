@@ -169,8 +169,7 @@ func compactionImages(m *ai.Message) int {
 // imagesSent stubs every image of the history once a model call was made
 // with request msgs: an image is sent in one step only. Images the request
 // carried become "shown earlier", those the per-request cap left out "not
-// shown" (with the same text as in that request); views whose pages were all
-// sent now count as views of their document.
+// shown" (with the same text as in that request).
 func (st *runState) imagesSent(msgs []*ai.Message) {
 	sent := map[string]bool{}
 	for _, m := range msgs {
@@ -195,5 +194,4 @@ func (st *runState) imagesSent(msgs []*ai.Message) {
 		})
 		st.history[i] = stubImages(shown, notShownStub, nil)
 	}
-	st.v3.verify.viewsSent(sent)
 }

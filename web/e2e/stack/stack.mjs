@@ -200,9 +200,9 @@ ${dexConfig({ dexPort, redirect }).replaceAll("$", "$$$$").replace(/^/gm, "     
       LOCAL_STATE_DIR: path.join(tmp, "state"), // shared by the three processes: one "sandbox host"
       SANDBOX_BACKEND: "local",
       AGENT_PROFILE: "coding",
+      AGENT_TOOLS: "+write_file",
       HARNESS_ALLOW_LOCAL_SANDBOX: "1",
       HARNESS_MEMORY_EXTRACT: "false",
-      MEMORY_IN_CODING: "false",
       LLM_PROVIDER: "openai",
       LLM_BASE_URL: S.fake.url,
       LLM_API_KEY: "test",

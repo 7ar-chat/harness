@@ -1,64 +1,11 @@
 package skills_test
 
 import (
-	"context"
-	"io/fs"
 	"strings"
 	"testing"
 
-	"github.com/7ar-chat/harness/adapters/store/memstore"
 	"github.com/7ar-chat/harness/features/skills"
-	skillsfs "github.com/7ar-chat/harness/features/skills/skillsfs"
 )
-
-// rawDescription is the description as written on its SKILL.md line (quotes removed).
-func rawDescription(t *testing.T, md string) string {
-	t.Helper()
-	for _, line := range strings.Split(md, "\n") {
-		if v, ok := strings.CutPrefix(line, "description:"); ok {
-			v = strings.TrimSpace(v)
-			if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
-				v = v[1 : len(v)-1]
-			}
-			return v
-		}
-	}
-	t.Fatal("no description line")
-	return ""
-}
-
-func TestEveryBuiltinDescriptionIsItsSkillMdText(t *testing.T) {
-	// The description the model sees for each built-in skill is the whole text of its SKILL.md description line (a " #" is text, not a YAML comment: A-14).
-	// Arrange
-	reg := skills.NewRegistry(skillsfs.Builtin(), memstore.New())
-	files := map[string]string{}
-	_ = fs.WalkDir(skillsfs.Builtin(), ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(p, "/SKILL.md") && strings.Count(p, "/") == 1 {
-			data, _ := fs.ReadFile(skillsfs.Builtin(), p)
-			files[strings.TrimSuffix(p, "/SKILL.md")] = string(data)
-		}
-		return nil
-	})
-
-	// Act
-	list := reg.List(context.Background())
-
-	// Assert
-	if len(files) < 5 {
-		t.Fatalf("files %d", len(files))
-	}
-	got := map[string]string{}
-	for _, s := range list {
-		if s.Source == skills.SourceBuiltin {
-			got[s.Name] = s.Description
-		}
-	}
-	for name, md := range files {
-		if want := rawDescription(t, md); got[name] != want {
-			t.Errorf("%s: description %q, SKILL.md says %q", name, got[name], want)
-		}
-	}
-}
 
 func TestUploadedSkillDescriptionKeepsHashText(t *testing.T) {
 	// An uploaded SKILL.md whose plain description contains " #" keeps the whole sentence, like any SKILL.md reader, instead of silently cutting it.

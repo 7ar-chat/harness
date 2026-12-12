@@ -54,7 +54,7 @@ deleted threads.
 
 ## Sandbox definition
 
-`sandbox-image/` holds the sandbox image (`Dockerfile`: Python/Node/LibreOffice/pandoc/… toolchain,
+`sandbox-image/` holds the sandbox image (`Dockerfile`: shell tools, and a `dev` target with Go, Node, make and a C compiler;
 build args for mirrors, optional CA certificates in `certs/`) and the OpenSandbox server config
 (`opensandbox.toml`) with the isolation model (loopback-only ports, deny-by-default egress policy).
 The Go side is `sandbox/` (`OpenSandbox` backend, `Manager`: one sandbox per thread, quota,

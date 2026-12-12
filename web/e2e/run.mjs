@@ -156,7 +156,7 @@ async function main() {
     // -team refuses the local sandbox unless the risk is accepted; this is a loopback test server.
     HARNESS_ALLOW_LOCAL_SANDBOX: "1",
     HARNESS_MEMORY_EXTRACT: "false", // team mode would otherwise add memory-extraction LLM calls after each run
-    MEMORY_IN_CODING: "false",
+    AGENT_TOOLS: "+write_file", // the scripted model writes files with it
     // The agent factory without a code host: a task is run as an agent session and its answer is the result. It turns
     // on the Tasks tab and the inbox's task list (scenarios g and h).
     FACTORY: "1",
@@ -178,7 +178,6 @@ async function main() {
     HARNESS_TAPD_ALLOW_PRIVATE: "1", // the fake TAPD above is on loopback (scenario n1)
     // The document library is an optional feature whose routes answer 404 without a directory; it is on so that the References
     // page renders its real state (h5) instead of a "not available" one.
-    HARNESS_DOCUMENTS_DIR: path.join(tmp, "documents"),
   };
   server = spawn(bin, ["-local", "-team"], { cwd: tmp, env, stdio: ["ignore", "pipe", "pipe"] });
   let serverLog = "";
@@ -853,7 +852,7 @@ async function main() {
 
   await step("h5. Route sweep: every top-level route and project tab renders without errors, on desktop and on a phone", async () => {
     const hp = (await post("/projects", { name: "E2E sweep" })).id;
-    const top = ["/", "/supervisor", "/inbox", "/sessions", "/settings", "/references", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin"];
+    const top = ["/", "/supervisor", "/inbox", "/sessions", "/settings", "/connectors", "/capabilities", "/schedules", "/roles", "/usage", "/insights", "/memory", "/profile", "/admin"];
     const tabs = ["board", "overview", "members", "memory", "capabilities", "roles", "schedules", "recipes", "usage", "insights", "notifications", "audit", "tasks", "requirements", "workflows", "settings"];
     const failures = [];
     const bad = [/Something went wrong/, /^Not found$/, /You do not have access to this/, /Try again/];
@@ -1682,7 +1681,7 @@ async function main() {
     // A second server with two sandbox profiles: the shared one has a single environment (h4 asserts the selector is hidden).
     const d = path.join(tmp, "second");
     for (const x of ["home", "workspace", "state"]) fs.mkdirSync(path.join(d, x), { recursive: true });
-    const env2 = { ...env, SANDBOX_IMAGES: "work=img-work,coding=img-coding", HOME: path.join(d, "home"), LOCAL_WORKSPACE: path.join(d, "workspace"), LOCAL_STATE_DIR: path.join(d, "state"), HARNESS_DOCUMENTS_DIR: path.join(d, "documents") };
+    const env2 = { ...env, SANDBOX_IMAGES: "base=img-base,coding=img-coding", HOME: path.join(d, "home"), LOCAL_WORKSPACE: path.join(d, "workspace"), LOCAL_STATE_DIR: path.join(d, "state") };
     const child2 = spawn(bin, ["-local", "-team"], { cwd: d, env: env2, stdio: ["ignore", "pipe", "pipe"] });
     extraServers.push(child2);
     const base2 = await new Promise((resolve, reject) => {
@@ -1702,15 +1701,15 @@ async function main() {
     };
     const post2 = (p, body, method = "POST") => api2(p, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
     const envs = await api2("/environments");
-    eq(envs.environments.map((e) => e.name).sort(), ["coding", "work"], "two environments are offered");
+    eq(envs.environments.map((e) => e.name).sort(), ["base", "coding"], "two environments are offered");
     const th = await post2("/threads", { title: "E2E environments" });
     await page.goto(`${base2}/#/t/${th.id}`);
     await visible(composer, "composer");
     const select = page.getByRole("combobox", { name: "Runtime environment" });
     await visible(select, "the environment selector");
     eq(envs.default, "coding", "the local backend's default environment");
-    await select.selectOption("work"); // not the default: the choice is recorded
-    await poll(async () => (await api2(`/threads/${th.id}/environment`)).environment === "work", "the choice is stored");
+    await select.selectOption("base"); // not the default: the choice is recorded
+    await poll(async () => (await api2(`/threads/${th.id}/environment`)).environment === "base", "the choice is stored");
     // the first run creates the workspace: the choice is frozen
     await send("please write a file");
     await fake.held();

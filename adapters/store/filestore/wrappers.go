@@ -134,23 +134,6 @@ func (s *Store) AppendEvents(ctx context.Context, runID string, events []store.E
 	return s.syncRun(runID) // LastSeq
 }
 
-func (s *Store) AppendToolVerification(ctx context.Context, threadID, toolCallID string, items []any) error {
-	if err := s.Store.AppendToolVerification(ctx, threadID, toolCallID, items); err != nil {
-		return err
-	}
-	_, msgs, _ := s.Store.ExportThread(threadID)
-	s.jmu.Lock()
-	defer s.jmu.Unlock()
-	b := &batch{s: s}
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if m := msgs[i]; m.Role == store.RoleTool && m.ToolCallID == toolCallID {
-			b.add("msg", msgKey(m.ThreadID, m.ID), m, false) // later record wins on replay
-			break
-		}
-	}
-	return b.flush()
-}
-
 func (s *Store) SetThreadSummary(ctx context.Context, threadID string, sum store.ThreadSummary) error {
 	return s.after(s.Store.SetThreadSummary(ctx, threadID, sum), threadID)
 }

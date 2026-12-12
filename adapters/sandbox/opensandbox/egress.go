@@ -11,7 +11,7 @@ import (
 const Name = "opensandbox"
 
 // BackendFromSettings builds the OpenSandbox backend from the registry settings:
-// every process that can create a sandbox (agent tools, Office previews,
+// every process that can create a sandbox (agent tools, file previews,
 // restores) gets the same options and egress policy. It fails when the
 // server URL is empty. Refusing unrestricted egress in production is the
 // composition root's check, made before the backend is built.

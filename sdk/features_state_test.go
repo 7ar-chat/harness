@@ -78,13 +78,13 @@ func TestCodecheckNeedsTheSandboxAndValidCommands(t *testing.T) {
 	}
 }
 
-func TestVerifyAndWorkspaceNeedTheArtifactsFeature(t *testing.T) {
+func TestWorkspaceNeedsTheArtifactsFeature(t *testing.T) {
 	// Arrange / Act
 	_, err := harness.New(harness.Options{Config: featureConfig(t, nil), Models: llmtest.Factory{M: llmtest.New()},
-		Backend: sandboxtest.NewBackend(), Features: []harness.Feature{harness.Sandbox(), harness.Verify()}})
+		Backend: sandboxtest.NewBackend(), Features: []harness.Feature{harness.Sandbox(), harness.Workspace()}})
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), `feature "verify" requires feature "artifacts"`) {
+	if err == nil || !strings.Contains(err.Error(), `feature "workspace" requires feature "artifacts"`) {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -110,18 +110,6 @@ func TestArtifactsRefusesToShareASlotAnotherFeatureAlreadyTook(t *testing.T) {
 				t.Fatalf("err %v, want it to name feature \"artifacts\" and say %q", err, c.want)
 			}
 		})
-	}
-}
-
-func TestVerifyRefusesASecondDeliverableChecker(t *testing.T) {
-	// Arrange / Act
-	_, err := newFeatureHarness(t,
-		harness.FeatureFunc("squatter", func(b *harness.Builder) error { return b.SetChecker(nopChecker{}, nil) }),
-		harness.Artifacts(), harness.Verify())
-
-	// Assert
-	if err == nil || !strings.Contains(err.Error(), `feature "verify"`) || !strings.Contains(err.Error(), "a deliverable checker is already set") {
-		t.Fatalf("err %v", err)
 	}
 }
 

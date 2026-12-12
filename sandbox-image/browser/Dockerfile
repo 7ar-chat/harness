@@ -20,7 +20,7 @@ RUN npm install -g --no-fund --no-audit @playwright/mcp@${PLAYWRIGHT_MCP_VERSION
     && apt-get install -y --no-install-recommends fonts-liberation fonts-noto-core fonts-noto-color-emoji curl \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 
-RUN useradd -m -u 10001 browser && mkdir -p /out /docs && chown browser /out
+RUN useradd -m -u 10001 browser && mkdir -p /out && chown browser /out
 USER browser
 WORKDIR /out
 
@@ -29,9 +29,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD curl -s -o /dev/n
 
 # --isolated: each MCP session gets its own throw-away profile (no cookies shared between users or conversations).
 # --allowed-hosts '*': the service is only reachable on the compose network; the Host header is "browser:8931".
-# --allow-unrestricted-file-access: the file chooser may read /docs, the users' documents (mounted read-only).
 # --no-sandbox: Chromium's own sandbox needs privileges the container does not have; the container is the sandbox.
 ENTRYPOINT ["playwright-mcp", "--headless", "--browser", "chromium", "--no-sandbox", "--isolated", \
             "--host", "0.0.0.0", "--port", "8931", "--allowed-hosts", "*", \
-            "--allow-unrestricted-file-access", "--output-dir", "/out", \
+            "--output-dir", "/out", \
             "--viewport-size", "1366x900", "--timeout-action", "10000", "--timeout-navigation", "45000"]

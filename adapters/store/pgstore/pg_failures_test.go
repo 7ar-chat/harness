@@ -134,9 +134,6 @@ func TestPGSurfacesDatabaseFailures(t *testing.T) {
 		{"AppendRunArtifacts", func() error {
 			return s.AppendRunArtifacts(ctx, run, []any{map[string]any{"artifactId": artifact, "version": 1}})
 		}},
-		{"AppendToolVerification", func() error {
-			return s.AppendToolVerification(ctx, thread, "tc", []any{map[string]any{"ok": true}})
-		}},
 		{"QueueBlob", func() error { return s.QueueBlob(ctx, "k") }},
 
 		{"SearchThreads", func() error { _, err := s.SearchThreads(ctx, login, "needle", 10, nil); return err }},

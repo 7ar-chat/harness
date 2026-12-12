@@ -28,8 +28,7 @@ var (
 )
 
 // requestMessages is the model input of a step (harness v3 §5, cache-stable):
-// the system prompt (static first, dynamic last), then the history, then the
-// run's tail reminder (Harness.Tail), where tool
+// the system prompt (static first, dynamic last), then the history, where tool
 // results older than the newest KeepRecentToolResults are masked (in batches)
 // and images beyond 6 / 6 MiB are stubbed. The stored history is never
 // changed, and the masking of a result never changes again once applied, so
@@ -41,9 +40,6 @@ func (st *runState) requestMessages() []*ai.Message {
 		out = append(out, st.h.rehydration)
 	}
 	out = capImages(append(out, st.masked(st.history)...))
-	if st.h.tail != "" {
-		out = append(out, ai.UserMessage(st.h.tail)) // per-run facts after the cacheable prefix
-	}
 	return out
 }
 
@@ -100,7 +96,7 @@ func (st *runState) promptTokens() int {
 	if n := st.observed(); n > 0 {
 		return n
 	}
-	return st.h.reserved + st.rehydrationTokens() + compaction.EstimateText(st.h.tail) + compaction.EstimateMessages(st.history)
+	return st.h.reserved + st.rehydrationTokens() + compaction.EstimateMessages(st.history)
 }
 
 // masked returns history with old tool results replaced by stubs (copies).

@@ -51,11 +51,11 @@ A project page has at most five tabs at the top. Each is an **area**, and an are
 | --- | --- |
 | **Work** | Board, Sessions, Tasks (with their triggers), Requirements |
 | **Workflows** | Workflows (and their runs), Recipes |
-| **Memory** | What the agents remember, and the project's documents |
+| **Memory** | What the agents remember |
 | **Usage** | Usage & caps, Insights |
 | **Settings** | General, Members, Roles, Tools & skills, Schedules, Notifications, Activity (who did what) |
 
-**Settings** in the explorer is yours across every project: schedules, library, connectors, tools and skills, roles, memory, your account (and Admin for administrators). **My assistant** is your personal agent.
+**Settings** in the explorer is yours across every project: schedules, connectors, tools and skills, roles, memory, your account (and Admin for administrators). **My assistant** is your personal agent.
 
 Looking for something by name? Press **Ctrl/Cmd + K** and type it: every view is in the palette.`,
   },

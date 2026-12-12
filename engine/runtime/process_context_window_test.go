@@ -292,16 +292,10 @@ func TestProcessKeepsTheRequestPrefixStableAndSendsAPromptCacheKey(t *testing.T)
 	}
 }
 
-// fakeDeliverables is the C2 deliverables source.
-type fakeDeliverables []agent.Deliverable
-
-func (f fakeDeliverables) Deliverables(context.Context, *store.Run) []agent.Deliverable { return f }
-
-func TestProcessRehydratesPlanSkillsAndDeliverablesAfterACompaction(t *testing.T) {
-	// After a compaction folds a loaded skill away, the next calls get a context message right after the system prompt with the current plan, the skill's text, and the deliverables with their last checker status (2.5).
+func TestProcessRehydratesPlanAndSkillsAfterACompaction(t *testing.T) {
+	// After a compaction folds a loaded skill away, the next calls get a context message right after the system prompt with the current plan and the skill's text (2.5).
 	// Arrange
 	skill := "SKILL docx: always run the finish gate before answering. " + strings.Repeat("z", 12000)
-	ok := true
 	r := newRig(t,
 		llmtest.Turn{Chunks: []*ai.Message{llmtest.ToolCall(0, "s1", "load_skill", `{"name":"docx"}`)}},
 		llmtest.Turn{Chunks: []*ai.Message{llmtest.ToolCall(0, "p1", "update_plan", `{"items":[{"id":"1","title":"Write the report","status":"completed"}]}`)}},
@@ -314,7 +308,6 @@ func TestProcessRehydratesPlanSkillsAndDeliverablesAfterACompaction(t *testing.T
 	r.withTools(&fakeTool{name: "load_skill", run: func(context.Context, string) (string, error) { return skill, nil }},
 		&fakeTool{name: "dump", run: func(context.Context, string) (string, error) { return strings.Repeat("y", 23000), nil }}) // the tail cannot hold the skill
 	r.agent.Harness.Plans = r.st
-	r.agent.Harness.Deliverables = fakeDeliverables{{Path: "/workspace/outputs/r.docx", Checker: "inspect_docx", OK: &ok, Summary: "12 checks passed"}}
 	_, run := r.queued("write the report as docx")
 
 	// Act
@@ -328,7 +321,7 @@ func TestProcessRehydratesPlanSkillsAndDeliverablesAfterACompaction(t *testing.T
 	}
 	final := calls[4].Messages
 	ctxMsg := final[1]
-	for _, want := range []string{"SKILL docx: always run the finish gate", "Write the report", "completed", "/workspace/outputs/r.docx", "inspect_docx", "12 checks passed"} {
+	for _, want := range []string{"SKILL docx: always run the finish gate", "Write the report", "completed"} {
 		if ctxMsg.Role != ai.RoleUser || !strings.Contains(ctxMsg.Content, want) {
 			t.Fatalf("context message lacks %q: %+v", want, ctxMsg)
 		}

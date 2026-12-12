@@ -354,37 +354,6 @@ func persMessagesSuite(t *testing.T, f Factory) {
 		}
 	})
 
-	t.Run("AToolVerificationAppendedToAToolMessageSurvivesARestart", func(t *testing.T) {
-		// Arrange
-		b := persBackend(t, f)
-		s := b.Store
-		th := persThread(t, s, "alice", "t")
-		run := persQueue(t, s, store.NewRun{ThreadID: th.ID})
-		persClaim(t, s, run.ID)
-		if err := s.AppendMessages(ctx, &store.Message{ThreadID: th.ID, RunID: run.ID, Role: store.RoleTool, ToolCallID: "c1", Content: "done",
-			Metadata: map[string]any{"keep": "me"}}); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.AppendToolVerification(ctx, th.ID, "c1", []any{map[string]any{"file": "a.go", "ok": true}}); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.AppendToolVerification(ctx, th.ID, "c1", []any{map[string]any{"file": "b.go", "ok": false}}); err != nil {
-			t.Fatal(err)
-		}
-		before := persJSON(t, persMsgs(t, s, th.ID))
-
-		// Act
-		s = b.Reopen(t)
-
-		// Assert
-		after := persMsgs(t, s, th.ID)
-		persSame(t, "messages", before, persJSON(t, after))
-		ver, _ := after[len(after)-1].Metadata["verification"].([]any)
-		if len(ver) != 2 || after[len(after)-1].Metadata["keep"] != "me" || len(after) != 2 {
-			t.Errorf("metadata %v in %d messages", after[len(after)-1].Metadata, len(after))
-		}
-	})
-
 	t.Run("HiddenMessagesStayHiddenAfterARestart", func(t *testing.T) {
 		// Arrange
 		b := persBackend(t, f)

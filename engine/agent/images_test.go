@@ -204,7 +204,6 @@ func TestReportUntrustedTaintsTheRunsPromptAndIgnoresOtherContexts(t *testing.T)
 		func(ctx context.Context, _ Input) string { ReportUntrusted(ctx); return "user skill text" },
 	}
 	r.a.Harness.Context = []PromptSection{func(context.Context, Input) string { return "goal: ship it" }}
-	r.a.Harness.Tail = []PromptSection{func(context.Context, Input) string { return "turn 2 of 5" }}
 	ReportUntrusted(context.Background()) // outside a prompt build: harmless
 
 	// Act
@@ -217,8 +216,5 @@ func TestReportUntrustedTaintsTheRunsPromptAndIgnoresOtherContexts(t *testing.T)
 	sys := msgs[0].Content
 	if !strings.Contains(sys, "user skill text") || !strings.Contains(sys, "goal: ship it") {
 		t.Errorf("system prompt lacks the sections: %.200s", sys)
-	}
-	if tail := msgs[len(msgs)-1]; tail.Content != "<system-reminder>\nturn 2 of 5\n</system-reminder>" {
-		t.Errorf("tail %q", tail.Content)
 	}
 }

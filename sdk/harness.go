@@ -47,7 +47,6 @@ import (
 	"github.com/7ar-chat/harness/features/artifacts/workspace"
 	"github.com/7ar-chat/harness/features/browsersandbox"
 	"github.com/7ar-chat/harness/features/chatqueue"
-	"github.com/7ar-chat/harness/features/documents"
 	"github.com/7ar-chat/harness/features/memory"
 	"github.com/7ar-chat/harness/features/skills"
 )
@@ -91,8 +90,6 @@ type Options struct {
 	// Compose your own list from it, the other constructors (Plan(), Memory()...)
 	// and your own Features; see docs/features.md.
 	Features []Feature
-	// BuiltinSkills holds <name>/SKILL.md folders (default: skills/skillsfs).
-	BuiltinSkills fs.FS
 	// ExtraSkills holds more <name>/SKILL.md folders, added after the built-ins
 	// and before the user directory (config SKILLS_DIR): the host's own skills.
 	ExtraSkills fs.FS
@@ -148,8 +145,6 @@ type Harness struct {
 	Agent     *agent.Agent
 	// Memory is the memory service (nil without the Memory feature).
 	Memory *memory.Service
-	// Documents is the users' document library (nil unless HARNESS_DOCUMENTS_DIR is set).
-	Documents *documents.Service
 	// ThreadState holds the per-thread documents (message queue, environment, published artifacts).
 	ThreadState store.ThreadStateStore
 	// Queued is the queue of messages sent while a reply was running.
@@ -260,7 +255,7 @@ func New(o Options) (*Harness, error) {
 	}
 
 	h := &Harness{cfg: cfg, Store: st, Log: infra.Log, Queue: infra.Broker, Bus: infra.Broker,
-		Sandboxes: mgr, Artifacts: b.Artifacts, Skills: b.Skills, Workspace: b.Workspace, Memory: b.Memory, Documents: b.Documents, Browser: b.BrowserSandboxes, ThreadState: ts, Queued: &chatqueue.Queue{St: ts},
+		Sandboxes: mgr, Artifacts: b.Artifacts, Skills: b.Skills, Workspace: b.Workspace, Memory: b.Memory, Browser: b.BrowserSandboxes, ThreadState: ts, Queued: &chatqueue.Queue{St: ts},
 		sandboxTools: b.sandboxTools != nil, roles: o.Roles, runGate: o.RunGate, wfSandboxes: wfSandboxes, wfStore: wfStore}
 	h.Agent = &agent.Agent{
 		Models: models, Tools: registry, Store: st, Steers: h.Bus,

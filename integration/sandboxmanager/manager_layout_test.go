@@ -10,7 +10,7 @@ import (
 )
 
 // layoutDirs is the /workspace skeleton the prompts and skills advertise.
-var layoutDirs = []string{"/workspace/outputs", "/workspace/.work", "/workspace/.work/tool-output", "/workspace/.work/renders"}
+var layoutDirs = []string{"/workspace/outputs", "/workspace/.work", "/workspace/.work/tool-output"}
 
 func missingDirs(ctx context.Context, sb sandbox.Sandbox) []string {
 	var missing []string
@@ -23,7 +23,7 @@ func missingDirs(ctx context.Context, sb sandbox.Sandbox) []string {
 }
 
 func TestNewAndRecreatedSandboxesHaveTheWorkspaceLayoutBeforeTheRestore(t *testing.T) {
-	// /workspace/outputs and the scratch /workspace/.work (tool-output, renders) exist on every new or recreated
+	// /workspace/outputs and the scratch /workspace/.work (tool-output) exist on every new or recreated
 	// sandbox, already when the restore (OnCreate) runs, so the first tool can write there.
 	// Arrange
 	f := newFixture(t, 5)

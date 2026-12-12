@@ -82,6 +82,7 @@ type guardState struct {
 	// existing workspace file outside /workspace/outputs/ (F3).
 	asksFile bool
 	inPlace  bool
+	outputs  map[string]bool // deliverables written in the turn
 }
 
 // stopGuards lists the run's StopGuard tools in tool-name order.
@@ -254,7 +255,7 @@ func (st *runState) seedGuards(turn []*store.Message) {
 	}
 	for _, m := range turn {
 		if m.Role == store.RoleTool {
-			g.noteInPlace(m.Metadata)
+			g.noteFiles(m.Metadata)
 		}
 		if m.Role != store.RoleAssistant {
 			continue
@@ -298,6 +299,9 @@ func (st *runState) observeTurn(toolMap map[string]ai.BaseTool) {
 	}
 }
 
+// OutputsDir holds the deliverables.
+const OutputsDir = "/workspace/outputs/"
+
 // PartialDeliverableReminder is given once, lateSteps() steps before the step
 // limit, to a run with a sandbox that has not written any deliverable yet
 // (%d: the steps left). Round 3 (A2).
@@ -314,19 +318,9 @@ const minPushSteps = 10
 // lateSteps is when the partial-deliverable reminder comes: max(3, 10 % of the steps) before the limit.
 func (st *runState) lateSteps() int { return max(3, st.a.MaxSteps/10) }
 
-// wroteDeliverable reports whether the turn created or changed a file under /workspace/outputs/.
-func (st *runState) wroteDeliverable() bool {
-	for _, d := range st.v3.verify.files {
-		if d.changed > 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // produced reports whether the turn has a result file: a deliverable, or an
 // existing workspace file changed in place (an upload edited where it is).
-func (st *runState) produced() bool { return st.g.inPlace || st.wroteDeliverable() }
+func (st *runState) produced() bool { return st.g.inPlace || len(st.g.outputs) > 0 }
 
 // missingFile reports a run that ran out of steps without the file it was
 // meant to write (final review of round 3, F3): it called tools, produced no
@@ -353,21 +347,30 @@ func (g *guardState) noteFileIntent(content string, calls []ai.ToolCall) {
 	}
 }
 
-// noteInPlace records an existing workspace file outside /workspace/outputs/
-// and /workspace/.work/ changed by a call (artifact snapshot metadata).
-func (g *guardState) noteInPlace(metadata map[string]any) {
+// noteFiles records the files a call changed (artifact snapshot metadata): the deliverables under
+// /workspace/outputs/ that exist, and whether another workspace file (outside /workspace/.work/) was edited in place.
+func (g *guardState) noteFiles(metadata map[string]any) {
 	items, _ := metadata["artifacts"].([]any)
 	for _, it := range items {
 		m, _ := it.(map[string]any)
 		p, _ := m["path"].(string)
-		if change, _ := m["change"].(string); change == store.ChangeUpdated && !isDeliverable(p) && !strings.HasPrefix(p, "/workspace/.work/") {
+		change, _ := m["change"].(string)
+		switch {
+		case strings.HasPrefix(p, OutputsDir) && change == store.ChangeDeleted:
+			delete(g.outputs, p)
+		case strings.HasPrefix(p, OutputsDir):
+			if g.outputs == nil {
+				g.outputs = map[string]bool{}
+			}
+			g.outputs[p] = true
+		case change == store.ChangeUpdated && !strings.HasPrefix(p, "/workspace/.work/"):
 			g.inPlace = true
 		}
 	}
 }
 
 // budgetReminder adds a reminder every reminderEvery steps of a run with
-// tool calls: steps left, open plan items, deliverables not yet verified; and,
+// tool calls: steps left and open plan items; and,
 // lateSteps() before the limit, the push to write a partial deliverable.
 func (st *runState) budgetReminder(step int) {
 	if left := st.a.MaxSteps - step + 1; st.a.MaxSteps >= minPushSteps && st.in.Sandbox && !st.g.pushed && left == st.lateSteps() && !st.produced() {
@@ -388,26 +391,16 @@ func (st *runState) budgetReminder(step int) {
 	if len(open) > 0 {
 		parts = append(parts, fmt.Sprintf("Plan: %d of %d items open: %s.", len(open), len(st.g.plan), strings.Join(open, ", ")))
 	}
-	if _, unverified := st.verification(); len(unverified) > 0 {
-		var names []string
-		for _, u := range unverified {
-			names = append(names, fmt.Sprint(u["path"]))
-		}
-		parts = append(parts, "Deliverables not verified yet: "+strings.Join(names, ", ")+".")
-	}
 	st.history = append(st.history, ai.UserMessage("<system-reminder>\n"+strings.Join(parts, "\n")+"\n</system-reminder>"))
 }
 
-// stopReminder asks the StopGuard tools (and the verification guard) whether the model may stop.
+// stopReminder asks the StopGuard tools whether the model may stop.
 func (st *runState) stopReminder(ctx context.Context) string {
 	g := &st.g
 	if g.reminders >= maxStopReminders {
 		return ""
 	}
 	var parts []string
-	if r := st.verificationReminder(); r != "" {
-		parts = append(parts, r)
-	}
 	for _, sg := range g.guards {
 		if r := strings.TrimSpace(safeReminder(st.in.Run.ID, ctx, sg)); r != "" {
 			parts = append(parts, r)

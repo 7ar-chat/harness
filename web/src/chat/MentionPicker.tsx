@@ -1,18 +1,18 @@
 // The @ picker of the chat composer: typing "@" at the end of the message lists the roles, the installed skills and, when the
-// app already has them in its cache, the project's requirements and the user's documents. A role or a skill becomes a chip
-// (the run is sent as that role / with that skill loaded); a requirement or a document is written into the message.
+// app already has them in its cache, the project's requirements. A role or a skill becomes a chip
+// (the run is sent as that role / with that skill loaded); a requirement is written into the message.
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, FileText, ListChecks, Sparkles, X } from "lucide-react";
+import { Bot, ListChecks, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useReducer, useState, type KeyboardEvent } from "react";
 import { useCommands } from "@/api/queries";
 import { useRoles } from "@/api/roles";
 import { cn } from "@/lib/utils";
 
-export type MentionKind = "role" | "skill" | "requirement" | "document";
+export type MentionKind = "role" | "skill" | "requirement";
 
 export interface MentionItem {
   kind: MentionKind;
-  /** The role or skill name; a requirement's id; a document's file name. */
+  /** The role or skill name; a requirement's id. */
   id: string;
   label: string;
   detail?: string;
@@ -22,9 +22,8 @@ const GROUPS: { kind: MentionKind; title: string }[] = [
   { kind: "role", title: "Roles" },
   { kind: "skill", title: "Skills" },
   { kind: "requirement", title: "Requirements" },
-  { kind: "document", title: "Documents" },
 ];
-const ICON = { role: Bot, skill: Sparkles, requirement: ListChecks, document: FileText } as const;
+const ICON = { role: Bot, skill: Sparkles, requirement: ListChecks } as const;
 
 /** The "@query" the message ends with: it starts the message or follows a space, and holds no space. */
 export function findMention(text: string): { start: number; query: string } | null {
@@ -33,7 +32,7 @@ export function findMention(text: string): { start: number; query: string } | nu
   return { start: m.index + (m[1] ?? "").length, query: m[2] ?? "" };
 }
 
-/** Items matching query: names that start with it first, then those that contain it, in the order roles, skills, requirements, documents. */
+/** Items matching query: names that start with it first, then those that contain it, in the order roles, skills, requirements. */
 export function filterMentions(items: MentionItem[], query: string, limit = 8): MentionItem[] {
   const q = query.toLowerCase();
   const score = (i: MentionItem) => {
@@ -55,8 +54,6 @@ export function applyMention(text: string, at: { start: number }, item: MentionI
   switch (item.kind) {
     case "requirement":
       return `${head}Requirement ${item.id}${item.label && item.label !== item.id ? ` (${item.label})` : ""} `;
-    case "document":
-      return `${head}/workspace/documents/${item.id} `;
     default:
       return head;
   }
@@ -78,7 +75,7 @@ interface Cached {
 }
 
 /** Items of a query the app has already loaded (never fetches): lists of objects with an id and a title or name. */
-function cachedItems(entries: [readonly unknown[], unknown][], kind: "requirement" | "document"): MentionItem[] {
+function cachedRequirements(entries: [readonly unknown[], unknown][]): MentionItem[] {
   const out: MentionItem[] = [];
   for (const [, data] of entries) {
     const list = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items) ? (data as { items: unknown[] }).items : [];
@@ -86,17 +83,15 @@ function cachedItems(entries: [readonly unknown[], unknown][], kind: "requiremen
       if (!raw || typeof raw !== "object") continue;
       const o = raw as Cached;
       const title = typeof o.title === "string" ? o.title : typeof o.name === "string" ? o.name : "";
-      if (kind === "document") {
-        if (typeof o.name === "string") out.push({ kind, id: o.name, label: o.name });
-      } else if (typeof o.id === "string" || typeof o.id === "number") {
-        out.push({ kind, id: String(o.id), label: title || String(o.id), detail: title ? String(o.id) : undefined });
+      if (typeof o.id === "string" || typeof o.id === "number") {
+        out.push({ kind: "requirement", id: String(o.id), label: title || String(o.id), detail: title ? String(o.id) : undefined });
       }
     }
   }
   return out;
 }
 
-/** Everything the picker can offer in this chat: enabled roles, installed skills, and the cached requirements and documents. */
+/** Everything the picker can offer in this chat: enabled roles, installed skills, and the cached requirements. */
 export function useMentionItems(projectId?: string): MentionItem[] {
   const roles = useRoles(projectId).data;
   const commands = useCommands().data;
@@ -107,18 +102,18 @@ export function useMentionItems(projectId?: string): MentionItem[] {
     for (const c of commands ?? []) if (c.source === "skill") items.push({ kind: "skill", id: c.name, label: c.name, detail: c.description });
     return items;
   }, [roles, commands]);
-  // The lists other pages loaded (a tab that stays open in the background) show up here without a refetch: read at every
-  // render, and render again when one of those two lists changes in the cache.
+  // The requirements other pages loaded (a tab that stays open in the background) show up here without a refetch: read at every
+  // render, and render again when that list changes in the cache.
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   useEffect(
     () =>
       qc.getQueryCache().subscribe((e) => {
         const k = e.query.queryKey[0];
-        if (k === "requirements" || k === "documents") refresh();
+        if (k === "requirements") refresh();
       }),
     [qc],
   );
-  return [...own, ...cachedItems(qc.getQueriesData({ queryKey: ["requirements"] }), "requirement"), ...cachedItems(qc.getQueriesData({ queryKey: ["documents"] }), "document")];
+  return [...own, ...cachedRequirements(qc.getQueriesData({ queryKey: ["requirements"] }))];
 }
 
 /** The picker's state for a composer holding `text`: the matches, the highlighted one, and what picking or the keys do. */

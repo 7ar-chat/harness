@@ -42,7 +42,7 @@ func TestOnlyTheToolsWithoutSideEffectsAreReadOnly(t *testing.T) {
 	// Plan mode offers only the read-only tools: a write tool marked read-only would run in a plan.
 	// Arrange
 	f := newFixture(t, nil)
-	want := map[string]bool{"job_output": true, "read_file": true, "view_file": true, "search_files": true, "list_files": true,
+	want := map[string]bool{"job_output": true, "read_file": true, "search_files": true, "list_files": true,
 		"execute_command": false, "job_kill": false, "write_file": false, "edit_file": false}
 
 	// Act / Assert

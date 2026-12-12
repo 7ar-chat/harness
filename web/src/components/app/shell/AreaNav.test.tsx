@@ -98,7 +98,7 @@ describe("area sub-navigation", () => {
     mockFetch({ ...shellRoutes(), "GET /api/me/insights": { projectId: undefined } });
     const { router } = await renderApp("/connectors");
     const list = await screen.findByRole("tablist", { name: "Me views" });
-    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toContain("Library");
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toContain("Connectors");
     expect(within(list).getByRole("tab", { name: "Connectors", selected: true })).toBeTruthy();
     fireEvent.click(within(list).getByRole("tab", { name: "My roles" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/roles"));

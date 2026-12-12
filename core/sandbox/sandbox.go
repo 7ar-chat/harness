@@ -80,12 +80,10 @@ const (
 	ScratchDir = Workspace + "/.work"
 	// ToolOutputDir receives spilled tool outputs.
 	ToolOutputDir = ScratchDir + "/tool-output"
-	// RendersDir receives view_file renders.
-	RendersDir = ScratchDir + "/renders"
 )
 
 // Layout lists the directories of a fresh /workspace, parents first.
-var Layout = []string{Workspace, OutputsDir, ScratchDir, ToolOutputDir, RendersDir}
+var Layout = []string{Workspace, OutputsDir, ScratchDir, ToolOutputDir}
 
 // PrepareWorkspace creates the Layout in sb (idempotent). The image ships none
 // of it, and the agent's first `cat > /workspace/.work/x.py` would fail.

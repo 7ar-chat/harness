@@ -24,7 +24,6 @@ const PAGES: Record<string, string> = {
   "/": "Home",
   "/supervisor": "My assistant",
   "/inbox": "Needs you",
-  "/references": "Me",
   "/connectors": "Me",
   "/capabilities": "Me",
   "/schedules": "Me",

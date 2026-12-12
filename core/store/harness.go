@@ -175,12 +175,6 @@ type HarnessStore interface {
 	// ListFeedback returns the feedback of a thread's messages by message id.
 	ListFeedback(ctx context.Context, threadID string) (map[string]Feedback, error)
 
-	// AppendToolVerification appends checker results to metadata.verification
-	// of the visible tool message of a thread's call (round 3, N2: the checks
-	// of files past the per-call cap, run before the next model call); nothing
-	// when the call has no stored result.
-	AppendToolVerification(ctx context.Context, threadID, toolCallID string, items []any) error
-
 	// RecordCompaction records a completed compaction after the thread's last
 	// visible message (nothing when the thread has no message).
 	RecordCompaction(ctx context.Context, c Compaction) error

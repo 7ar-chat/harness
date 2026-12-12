@@ -5,7 +5,7 @@ import { pageTitle, tabFor } from "./tabs";
 // every project tab id that existed before the areas did
 const OLD_TABS = ["board", "overview", "requirements", "intake", "tasks", "workflows", "insights", "roles", "schedules", "recipes", "memory", "members", "capabilities", "audit", "usage", "notifications", "settings"];
 // every personal route that existed before the Me area did
-const OLD_PATHS = ["/references", "/connectors", "/memory", "/roles", "/schedules", "/capabilities", "/insights", "/usage"];
+const OLD_PATHS = ["/connectors", "/memory", "/roles", "/schedules", "/capabilities", "/insights", "/usage"];
 
 describe("areas registry", () => {
   it("resolves every old project tab id to exactly one area and view", () => {
@@ -44,7 +44,7 @@ describe("areas registry", () => {
     expect(viewTitle(locateTab("board")!)).toBe("Work · Board");
     expect(viewTitle(locateTab("audit")!)).toBe("Settings · Activity");
     expect(viewTitle(locateTab("memory")!)).toBe("Memory");
-    expect(pageTitle("/references")).toBe("Me · Library");
+    expect(pageTitle("/connectors")).toBe("Me · Connectors");
   });
 
   it("gives all the views of an area one editor tab", () => {
@@ -82,6 +82,6 @@ describe("areas registry", () => {
     rememberView(settings, "notifications", "px");
     expect(areaHref(settings, "px", true)).toBe("/p/px?tab=notifications");
     expect(areaHref(settings, "py", true)).toBe("/p/py?tab=settings");
-    expect(viewHref(ME_AREA, ME_AREA.views[0]!)).toBe("/references");
+    expect(viewHref(ME_AREA, ME_AREA.views[0]!)).toBe("/connectors");
   });
 });

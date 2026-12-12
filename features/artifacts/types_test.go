@@ -51,9 +51,9 @@ func TestMimeTypeOfAFileName(t *testing.T) {
 }
 
 func TestPreviewableKindOfAFileName(t *testing.T) {
-	// Office documents and PDFs preview as pdf, images as image, HTML as html, source/text as text, anything else not at all.
+	// PDFs preview as pdf, images as image, HTML as html, source/text as text, anything else not at all.
 	cases := []struct{ name, want string }{
-		{"a.pdf", "pdf"}, {"a.XLSX", "pdf"}, {"a.odp", "pdf"},
+		{"a.pdf", "pdf"}, {"a.XLSX", "none"}, {"a.odp", "none"},
 		{"a.PNG", "image"}, {"a.svg", "image"},
 		{"a.html", "html"}, {"a.htm", "html"},
 		{"a.go", "text"}, {"a.CSV", "text"}, {"a.md", "text"},

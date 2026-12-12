@@ -327,7 +327,7 @@ func TestFirstCommandCanWriteToTheAdvertisedScratchAndOutputFolders(t *testing.T
 	cmd := `cat > .work/probe.py <<'PY'
 print('ok')
 PY
-printf 'done\n' > outputs/probe.txt && ls -d .work/tool-output .work/renders >/dev/null && cat outputs/probe.txt`
+printf 'done\n' > outputs/probe.txt && ls -d .work/tool-output >/dev/null && cat outputs/probe.txt`
 	args, _ := json.Marshal(map[string]string{"command": cmd})
 
 	// Act

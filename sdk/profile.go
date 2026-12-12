@@ -14,7 +14,7 @@ import (
 
 // sandboxToolNames are the tools of the Sandbox feature, which the profile governs. The tools of every other
 // feature (and MCP and host tools) are offered because their feature was composed, unless AGENT_TOOLS removes them.
-var sandboxToolNames = []string{"execute_command", "job_output", "job_kill", "read_file", "view_file",
+var sandboxToolNames = []string{"execute_command", "job_output", "job_kill", "read_file",
 	"search_files", "write_file", "edit_file", "list_files"}
 
 // defaultTools are the sandbox tools of the coding profile; the job tools go with execute_command's background runs.

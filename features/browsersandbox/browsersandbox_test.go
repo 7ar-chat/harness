@@ -226,41 +226,6 @@ func TestIdleSandboxesAreDeleted(t *testing.T) {
 	}
 }
 
-// fakeLibrary is a document library whose content can change.
-type fakeLibrary struct {
-	sig    string
-	copies int
-}
-
-func (l *fakeLibrary) Signature(string) (string, error) { return l.sig, nil }
-func (l *fakeLibrary) CopyTo(ctx context.Context, login string, sb sandbox.Sandbox) error {
-	l.copies++
-	return sb.WriteFile(ctx, "/docs/"+login+"/cv.pdf", []byte(l.sig))
-}
-
-func TestTheUsersDocumentsAreCopiedWhenTheyChange(t *testing.T) {
-	lib := &fakeLibrary{sig: "v1"}
-	b := &fakeBackend{}
-	m := newManager(b)
-	m.Docs = lib
-	defer m.Close()
-	for _, run := range []struct {
-		sig    string
-		copies int
-	}{{"v1", 1}, {"v1", 1}, {"v2", 2}} {
-		lib.sig = run.sig
-		if _, err := m.Servers(context.Background(), "t", "alice"); err != nil {
-			t.Fatal(err)
-		}
-		if lib.copies != run.copies {
-			t.Fatalf("after a run with library %q: %d copies, want %d", run.sig, lib.copies, run.copies)
-		}
-	}
-	if string(b.created[0].files["/docs/alice/cv.pdf"]) != "v2" {
-		t.Fatalf("files = %v", b.created[0].files)
-	}
-}
-
 func TestViewURLOnlyForAConversationWithABrowser(t *testing.T) {
 	b := &fakeBackend{}
 	m := newManager(b)

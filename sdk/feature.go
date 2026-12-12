@@ -18,15 +18,13 @@ import (
 	"github.com/7ar-chat/harness/features/artifacts"
 	"github.com/7ar-chat/harness/features/artifacts/workspace"
 	"github.com/7ar-chat/harness/features/browsersandbox"
-	"github.com/7ar-chat/harness/features/documents"
 	"github.com/7ar-chat/harness/features/memory"
 	"github.com/7ar-chat/harness/features/skills"
-	"github.com/7ar-chat/harness/features/verify"
 )
 
 // A Feature is an optional capability of the harness: a set of tools, prompt
 // sections, hooks and background jobs that belong together (permissions,
-// memory, skills, goals...). A host picks the features it wants with
+// memory, skills...). A host picks the features it wants with
 // Options.Features (or ProfileCoding) and may add its own.
 //
 // Install is called once, in the order of Options.Features, while the harness
@@ -83,8 +81,6 @@ type Builder struct {
 	Skills    *skills.Registry
 	Installer *skills.Installer
 	Memory    *memory.Service
-	Documents *documents.Service
-	Verifier  *verify.Verifier
 	// BrowserSandboxes and BrowserServers are set by the Browser feature when the browser runs in sandboxes of its own
 	// (BROWSER_BACKEND): BrowserServers returns the conversation's browser as an MCP server, for package mcpfeature.
 	BrowserSandboxes *browsersandbox.Manager
@@ -99,15 +95,12 @@ type Builder struct {
 	wrappers  []func(tools.Provider) tools.Provider
 	sections  []agent.PromptSection
 	context   []agent.PromptSection
-	tail      []agent.PromptSection
 	before    []agent.BeforeToolHook
 	toolHooks []agent.ToolHook
 	runStart  []agent.RunStartHook
 	stepNotes []agent.StepNote
 	answers   agent.AnswerChecker
 	images    agent.ImageAttacher
-	checker   agent.Checker
-	deliver   agent.DeliverableSource
 	mutators  []func(*agent.Harness)
 	endOfRun  []runtime.Hook
 	jobs      []runtime.Job
@@ -148,12 +141,8 @@ func (b *Builder) WrapTools(w func(tools.Provider) tools.Provider) {
 func (b *Builder) Section(s agent.PromptSection) { b.sections = append(b.sections, s) }
 
 // ContextSection adds a dynamic section, rendered in the prompt's final
-// context block (recalled memories, the current goal...).
+// context block (recalled memories...).
 func (b *Builder) ContextSection(s agent.PromptSection) { b.context = append(b.context, s) }
-
-// TailSection adds a section rendered once per run into the reminder at the
-// end of every request (keeps the system prompt a cacheable prefix).
-func (b *Builder) TailSection(s agent.PromptSection) { b.tail = append(b.tail, s) }
 
 // BeforeTool adds a hook that gates tool calls before they run.
 func (b *Builder) BeforeTool(h agent.BeforeToolHook) { b.before = append(b.before, h) }
@@ -183,16 +172,6 @@ func (b *Builder) SetImages(i agent.ImageAttacher) error {
 		return errors.New("an image attacher is already set")
 	}
 	b.images = i
-	return nil
-}
-
-// SetChecker sets the deliverable checker and the source of the deliverables
-// restored after a compaction; only one feature may.
-func (b *Builder) SetChecker(c agent.Checker, d agent.DeliverableSource) error {
-	if b.checker != nil {
-		return errors.New("a deliverable checker is already set")
-	}
-	b.checker, b.deliver = c, d
 	return nil
 }
 
@@ -377,10 +356,9 @@ func isNilValue(v any) bool {
 
 // applyTo adds what the features contributed to the agent's configuration.
 func (b *Builder) applyTo(hs *agent.Harness) {
-	hs.Sections, hs.Context, hs.Tail = b.sections, b.context, b.tail
+	hs.Sections, hs.Context = b.sections, b.context
 	hs.ToolHooks, hs.RunStart, hs.StepNotes = b.toolHooks, b.runStart, b.stepNotes
 	hs.Images, hs.Answers = b.images, b.answers
-	hs.Checker, hs.Deliverables = b.checker, b.deliver
 	hs.BeforeTool = append(hs.BeforeTool, b.before...)
 	for _, f := range b.mutators {
 		f(hs)

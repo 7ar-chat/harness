@@ -289,7 +289,6 @@ func TestClassifyTools(t *testing.T) {
 		sandboxed  string
 	}{
 		{"read_file", `{"path":"main.go"}`, policy.KindRead, allow},
-		{"view_file", `{"path":"main.go"}`, policy.KindRead, allow},
 		{"search_files", `{"pattern":"x"}`, policy.KindRead, allow},
 		{"list_files", `{"path":"."}`, policy.KindRead, allow},
 		{"read_file", `{"path":"~/.ssh/id_rsa"}`, policy.KindSecrets, deny},

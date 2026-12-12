@@ -2,12 +2,9 @@ package sandboxtools_test
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 
-	"github.com/7ar-chat/harness/coding/sandboxtools"
-	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 )
 
@@ -118,126 +115,6 @@ func TestReadFileOfImagesReportsMissingAndOversizedFiles(t *testing.T) {
 	}
 	if big == nil || !strings.Contains(big.Error(), "images over 5 MiB cannot be shown") || len(rec.images) != 0 {
 		t.Errorf("big: %v (images %d)", big, len(rec.images))
-	}
-}
-
-func TestReadFileOfADocumentReportsHowTheExtractionScriptFailed(t *testing.T) {
-	cases := map[string]struct {
-		script func(context.Context, sandbox.ExecRequest) (sandbox.ExecResult, error)
-		want   string
-	}{
-		"all pages":   {printing(`{"kind":"pdf","unit":"pages","total":4,"shown":"all","text":"body"}`+"\n", 0), "[document: 4 pages; showing all]"},
-		"noise first": {printing("warning: slow font\n"+`{"kind":"pdf","unit":"pages","total":1,"shown":"1","text":"body"}`+"\n", 0), "[document: 1 page; showing pages 1]"},
-		"no json":     {printing("Traceback...\n", 7), "sandbox script gave no result (exit 7)"},
-		"exec error": {func(context.Context, sandbox.ExecRequest) (sandbox.ExecResult, error) {
-			return sandbox.ExecResult{}, errors.New("boom")
-		}, "sandbox script failed: boom"},
-	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			// Arrange
-			sb := newScripted(map[string]func(context.Context, sandbox.ExecRequest) (sandbox.ExecResult, error){"# work:extract": c.script})
-			sb.Put("/workspace/a.pdf", "%PDF")
-			ts := toolsOn(t, sb, sandboxtools.Options{})
-
-			// Act
-			out, err := ts["read_file"].InvokableRun(context.Background(), `{"path":"a.pdf"}`)
-
-			// Assert
-			got := out
-			if err != nil {
-				got = err.Error()
-			}
-			if !strings.Contains(got, c.want) {
-				t.Fatalf("out %q err %v, want %q", out, err, c.want)
-			}
-		})
-	}
-}
-
-func TestReadFileOfADocumentStopsWhenTheCallIsCancelled(t *testing.T) {
-	// Arrange
-	ctx, cancel := context.WithCancel(context.Background())
-	sb := newScripted(map[string]func(context.Context, sandbox.ExecRequest) (sandbox.ExecResult, error){
-		"# work:extract": func(context.Context, sandbox.ExecRequest) (sandbox.ExecResult, error) {
-			cancel()
-			return sandbox.ExecResult{}, context.Canceled
-		}})
-	sb.Put("/workspace/a.pdf", "%PDF")
-	ts := toolsOn(t, sb, sandboxtools.Options{})
-
-	// Act
-	_, err := ts["read_file"].InvokableRun(ctx, `{"path":"a.pdf"}`)
-
-	// Assert
-	if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "sandbox script failed") {
-		t.Fatalf("err %v", err)
-	}
-}
-
-func TestReadFileOfADocumentRetriesOnceWhenTheSandboxIsFoundGone(t *testing.T) {
-	// Arrange: the first extraction finds the sandbox gone, the retry succeeds.
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) {
-		sb.PutDoc("/workspace/a.pdf", sandboxtest.Doc{Parts: []string{"hello"}})
-	})
-	if _, err := f.call(context.Background(), "list_files", `{}`); err != nil {
-		t.Fatal(err)
-	}
-	f.sb.FailScript("# work:extract", sandbox.ErrGone)
-
-	// Act
-	out, err := f.call(context.Background(), "read_file", `{"path":"a.pdf"}`)
-
-	// Assert
-	if err != nil || !strings.Contains(out, "hello") {
-		t.Fatalf("err %v out %q", err, out)
-	}
-}
-
-func TestExtractText(t *testing.T) {
-	// Arrange
-	ctx := context.Background()
-	sb := sandboxtest.NewSandbox("sbx")
-	sb.PutDoc("/workspace/r.pdf", sandboxtest.Doc{Parts: []string{"alpha beta gamma"}})
-	sb.PutDoc("/workspace/x.xlsx", sandboxtest.Doc{Names: []string{"S"}, Parts: []string{"| 1 |"}})
-	sb.Put("/workspace/notes.txt", "héllo wörld, this is long")
-	sb.Put("/workspace/blob.dat", "ab\x00cd")
-	sb.Put("/workspace/chart.PNG", "\x89PNG")
-	sb.Put("/workspace/bad.docx", "junk")
-
-	// Act
-	doc, docErr := sandboxtools.ExtractText(ctx, sb, "/workspace/r.pdf", 1000)
-	cut, cutErr := sandboxtools.ExtractText(ctx, sb, "/workspace/r.pdf", 10)
-	text, textErr := sandboxtools.ExtractText(ctx, sb, "/workspace/notes.txt", 1000)
-	runes, runesErr := sandboxtools.ExtractText(ctx, sb, "/workspace/notes.txt", 5)
-	binary, binaryErr := sandboxtools.ExtractText(ctx, sb, "/workspace/blob.dat", 1000)
-	image, imageErr := sandboxtools.ExtractText(ctx, sb, "/workspace/chart.PNG", 1000)
-	_, missing := sandboxtools.ExtractText(ctx, sb, "/workspace/none.txt", 10)
-	_, bad := sandboxtools.ExtractText(ctx, sb, "/workspace/bad.docx", 10)
-	sb.FailScript("# work:extract", errors.New("boom"))
-	_, failed := sandboxtools.ExtractText(ctx, sb, "/workspace/x.xlsx", 10)
-
-	// Assert
-	if docErr != nil || doc != "## Page 1\nalpha beta gamma" {
-		t.Errorf("document: %q %v", doc, docErr)
-	}
-	if cutErr != nil || cut != "## Page 1\n…" {
-		t.Errorf("cut document: %q %v", cut, cutErr)
-	}
-	if textErr != nil || text != "héllo wörld, this is long" || runesErr != nil || runes != "héllo…" {
-		t.Errorf("text: %q %v / %q %v", text, textErr, runes, runesErr)
-	}
-	if binaryErr != nil || binary != "" || imageErr != nil || image != "" {
-		t.Errorf("binary %q %v image %q %v", binary, binaryErr, image, imageErr)
-	}
-	if !errors.Is(missing, sandbox.ErrNotFound) {
-		t.Errorf("missing: %v", missing)
-	}
-	if bad == nil || !strings.Contains(bad.Error(), "cannot extract text from /workspace/bad.docx") {
-		t.Errorf("unreadable document: %v", bad)
-	}
-	if failed == nil || !strings.Contains(failed.Error(), "boom") {
-		t.Errorf("script failure: %v", failed)
 	}
 }
 

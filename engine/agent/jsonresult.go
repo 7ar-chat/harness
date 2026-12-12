@@ -11,38 +11,13 @@ import (
 )
 
 // JSON tool results stay valid JSON when the harness adds to them or cuts
-// them (harness-v3.md "Review round 1"): the verification is a field, a
+// them (harness-v3.md "Review round 1"): a
 // spilled result keeps its shape with its large strings cut in place.
 
 // isJSONObject reports whether a tool result is one JSON object.
 func isJSONObject(s string) bool {
 	s = strings.TrimSpace(s)
 	return strings.HasPrefix(s, "{") && strings.HasSuffix(s, "}") && json.Valid([]byte(s))
-}
-
-// addJSONField appends key: value to a JSON object (its other fields keep
-// their order and bytes); false when obj is not an object or has the key.
-func addJSONField(obj, key string, value any) (string, bool) {
-	obj = strings.TrimSpace(obj)
-	n, err := parseJSON(obj)
-	if err != nil || n.kind != '{' {
-		return obj, false
-	}
-	for _, k := range n.keys {
-		if k == key {
-			return obj, false
-		}
-	}
-	v, err := marshalNoEscape(value)
-	if err != nil {
-		return obj, false
-	}
-	body := strings.TrimSpace(obj[:len(obj)-1])
-	k, _ := marshalNoEscape(key)
-	if len(n.keys) == 0 {
-		return "{" + k + ":" + v + "}", true
-	}
-	return body + "," + k + ":" + v + "}", true
 }
 
 func marshalNoEscape(v any) (string, error) {

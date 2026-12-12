@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
@@ -17,7 +18,6 @@ import (
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/tools"
 	"github.com/7ar-chat/harness/features/skills"
-	skillsfs "github.com/7ar-chat/harness/features/skills/skillsfs"
 )
 
 func TestReferencedFindsOnlyKnownSkillFoldersAtTheStartOfAWord(t *testing.T) {
@@ -117,7 +117,10 @@ func TestConcurrentInstallsFromTwoRuntimesInstallASkillOnce(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	st := memstore.New()
-	reg := skills.NewRegistry(skillsfs.Builtin(), st)
+	reg := skills.NewRegistry(fstest.MapFS{
+		"xlsx/SKILL.md":          {Data: []byte("---\nname: xlsx\ndescription: Workbooks.\n---\n\nBody\n")},
+		"xlsx/scripts/recalc.py": {Data: []byte("print('ok')\n")},
+	}, st)
 	sb := sandboxtest.NewSandbox("sb-1")
 	sb.SetWriteErr(func(string) error { time.Sleep(2 * time.Millisecond); return nil }) // slow uploads widen the race
 	rc := tools.RunContext{ThreadID: "th-1", RunID: "run-1", Login: "alice"}
