@@ -681,7 +681,7 @@ func persApprovals(t *testing.T, f Factory) {
 func persHarness(t *testing.T, f Factory) {
 	ctx := context.Background()
 
-	t.Run("GoalsFeedbackSummariesAndCompactionsSurviveARestart", func(t *testing.T) {
+	t.Run("FeedbackSummariesAndCompactionsSurviveARestart", func(t *testing.T) {
 		// Arrange
 		b := persBackend(t, f)
 		s := b.Store
@@ -694,21 +694,6 @@ func persHarness(t *testing.T, f Factory) {
 			t.Fatal(err)
 		}
 		if err := s.FinishRun(ctx, first.ID, "rt", store.StatusCompleted, "", ""); err != nil {
-			t.Fatal(err)
-		}
-		goal, err := s.PutGoal(ctx, "alice", th.ID, "ship it", 5)
-		if err != nil {
-			t.Fatal(err)
-		}
-		verdict := store.GoalVerdict{Met: false, Reason: "tests missing", Blockers: []string{"no tests"}, At: time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)}
-		if got, err := s.UpdateGoal(ctx, th.ID, store.GoalUpdate{ID: goal.ID, Verdict: verdict, EvalFailed: true}); err != nil || got.EvalFailures != 1 {
-			t.Fatalf("UpdateGoal: %+v %v", got, err)
-		}
-		cleared := persThread(t, s, "alice", "cleared")
-		if _, err := s.PutGoal(ctx, "alice", cleared.ID, "drop it", 2); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.ClearGoal(ctx, "alice", cleared.ID); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetFeedback(ctx, "alice", liked.ID, store.Feedback{Sentiment: "like", Comment: "nice"}); err != nil {
@@ -728,13 +713,9 @@ func persHarness(t *testing.T, f Factory) {
 		}
 		snap := func(s Store) map[string]string {
 			out := map[string]string{}
-			g, _ := s.GetGoal(ctx, "alice", th.ID)
-			tg, _ := s.ThreadGoal(ctx, th.ID)
-			cg, _ := s.GetGoal(ctx, "alice", cleared.ID)
 			fb, _ := s.ListFeedback(ctx, th.ID)
 			sum, _ := s.GetThreadSummary(ctx, th.ID)
 			comps, _ := s.ListCompactions(ctx, th.ID)
-			out["goal"], out["threadGoal"], out["clearedGoal"] = persJSON(t, g), persJSON(t, tg), persJSON(t, cg)
 			out["feedback"], out["summary"], out["compactions"] = persJSON(t, fb), persJSON(t, sum), persJSON(t, comps)
 			out["thread"] = persJSON(t, persGetThread(t, s, "alice", th.ID))
 			return out
@@ -748,14 +729,6 @@ func persHarness(t *testing.T, f Factory) {
 		after := snap(s)
 		for k := range before {
 			persSame(t, k, before[k], after[k])
-		}
-		g, err := s.GetGoal(ctx, "alice", th.ID)
-		if err != nil || g.ID != goal.ID || g.Status != store.GoalActive || g.MaxTurns != 5 || g.EvalFailures != 1 || g.LastVerdict == nil ||
-			g.LastVerdict.Reason != "tests missing" || !slices.Equal(g.LastVerdict.Blockers, []string{"no tests"}) {
-			t.Errorf("goal %+v (%v)", g, err)
-		}
-		if cg, err := s.GetGoal(ctx, "alice", cleared.ID); err != nil || cg.Status != store.GoalCleared {
-			t.Errorf("cleared goal %+v (%v)", cg, err)
 		}
 		fb, _ := s.ListFeedback(ctx, th.ID)
 		if len(fb) != 1 || fb[liked.ID] != (store.Feedback{Sentiment: "like", Comment: "nice"}) {

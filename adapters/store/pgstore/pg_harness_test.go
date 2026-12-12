@@ -87,42 +87,6 @@ func TestPGPendingQuestionResumeAndImplicitCancel(t *testing.T) {
 	}
 }
 
-func TestPGGoalRunsClaimTurns(t *testing.T) {
-	// Goal runs claim turns atomically; out of turns or replaced goals are ErrGoalInactive; verdicts only apply to the same active goal.
-	// Arrange
-	s := newPG(t)
-	ctx := context.Background()
-	th, _ := s.CreateThread(ctx, "alice", "t")
-	g, err := s.PutGoal(ctx, "alice", th.ID, "ship it", 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	in := newRun(th.ID, "go")
-	in.Kind, in.GoalID = store.KindGoal, g.ID
-
-	// Act
-	run, _, err := s.CreateRun(ctx, in)
-	finish(t, s, run.ID)
-	in.RunID = uuid.NewString()
-	in.Message.ID = ""
-	_, _, outErr := s.CreateRun(ctx, in)
-
-	// Assert
-	cur, _ := s.ThreadGoal(ctx, th.ID)
-	if err != nil || run.Kind != store.KindGoal || !errors.Is(outErr, store.ErrGoalInactive) || cur.TurnsUsed != 1 {
-		t.Fatalf("err %v out %v goal %+v", err, outErr, cur)
-	}
-	updated, _ := s.UpdateGoal(ctx, th.ID, store.GoalUpdate{ID: g.ID, Verdict: store.GoalVerdict{Reason: "done", Met: true}, Status: store.GoalMet})
-	stale, _ := s.UpdateGoal(ctx, th.ID, store.GoalUpdate{ID: "00000000-0000-0000-0000-000000000000", Status: store.GoalExhausted})
-	viaThread, _ := s.GetThread(ctx, "alice", th.ID)
-	if updated.Status != store.GoalMet || updated.LastVerdict.Reason != "done" || stale.Status != store.GoalMet || viaThread.Goal == nil || viaThread.Goal.Status != store.GoalMet {
-		t.Fatalf("updated %+v stale %+v thread goal %+v", updated, stale, viaThread.Goal)
-	}
-	if err := s.ClearGoal(ctx, "bob", th.ID); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("bob cleared alice's goal: %v", err)
-	}
-}
-
 func TestPGSearchThreadsEscapesAndSkipsHiddenMessages(t *testing.T) {
 	// Search is a literal, case-insensitive match on titles and visible user/assistant messages.
 	// Arrange

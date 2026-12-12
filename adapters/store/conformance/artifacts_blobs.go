@@ -512,9 +512,6 @@ func artSuitePurge(t *testing.T, f Factory) {
 		}
 		artMust(t, "AppendEvents", s.AppendEvents(ctx, run.ID, []store.Event{{Seq: 1, Type: "RUN_STARTED", Data: []byte(`{"type":"RUN_STARTED"}`)}}))
 		artMust(t, "AppendEvents", s.AppendEvents(ctx, keepRun.ID, []store.Event{{Seq: 1, Type: "RUN_STARTED", Data: []byte(`{"type":"RUN_STARTED"}`)}}))
-		if _, err := s.PutGoal(ctx, "alice", th.ID, "ship it", 3); err != nil {
-			t.Fatalf("PutGoal: %v", err)
-		}
 		artMust(t, "SetFeedback", s.SetFeedback(ctx, "alice", msgs[1].ID, store.Feedback{Sentiment: "like"}))
 		artMust(t, "SetThreadSummary", s.SetThreadSummary(ctx, th.ID, store.ThreadSummary{Text: "sum", ThroughPosition: 1}))
 		approval := &store.Approval{ThreadID: th.ID, RunID: run.ID, ToolCallID: "c1", ToolName: "write_file"}
@@ -549,9 +546,6 @@ func artSuitePurge(t *testing.T, f Factory) {
 		}
 		if v, _ := s.ListArtifactVersions(ctx, a.ID); len(v) != 0 {
 			t.Errorf("versions %+v", v)
-		}
-		if g, _ := s.ThreadGoal(ctx, th.ID); g != nil {
-			t.Errorf("goal %+v", g)
 		}
 		if fb, _ := s.ListFeedback(ctx, th.ID); len(fb) != 0 {
 			t.Errorf("feedback %+v", fb)

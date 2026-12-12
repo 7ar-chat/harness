@@ -222,21 +222,6 @@ func diffStats(diff string) (add, del int) {
 	return add, del
 }
 
-func editSummary(result string) string {
-	var r struct {
-		Path         string `json:"path"`
-		Replacements int    `json:"replacements"`
-	}
-	if json.Unmarshal([]byte(result), &r) != nil || r.Path == "" {
-		return strings.TrimSpace(result)
-	}
-	noun := "replacements"
-	if r.Replacements == 1 {
-		noun = "replacement"
-	}
-	return fmt.Sprintf("%d %s in %s", r.Replacements, noun, r.Path)
-}
-
 // editDiff is the unified-looking diff of an edit_file call, from the
 // oldText/newText of its arguments; "" when they are missing.
 func editDiff(t ToolView) string {

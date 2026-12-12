@@ -209,5 +209,3 @@ func (s *server) pendingToolName(r *http.Request, c Caller, threadID string) str
 	}
 	return t.PendingApproval.ToolName
 }
-
-func trimTitle(s string) string { return strings.TrimSpace(s) }

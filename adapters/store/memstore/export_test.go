@@ -74,9 +74,6 @@ func TestExportedThreadCanBeImportedIntoAnotherStore(t *testing.T) {
 	if err := src.AppendEvents(ctx, run.ID, []store.Event{{Seq: 1, Type: "A", Data: json.RawMessage(`{"n":1}`)}, {Seq: 2, Type: "B", Data: json.RawMessage(`{"n":2}`)}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := src.PutGoal(ctx, "alice", th.ID, "ship it", 3); err != nil {
-		t.Fatal(err)
-	}
 	st, msgs, ok := src.ExportThread(th.ID)
 	events, _ := src.ListEvents(ctx, run.ID, 0, 10)
 	exportedRun, _ := src.ExportRun(run.ID)
@@ -88,7 +85,7 @@ func TestExportedThreadCanBeImportedIntoAnotherStore(t *testing.T) {
 	dst.ImportEvents(run.ID, events)
 
 	// Assert
-	if !ok || len(st.Runs) != 1 || st.Runs[0].ID != run.ID || len(msgs) != 2 || st.Goal == nil || st.Goal.Text != "ship it" {
+	if !ok || len(st.Runs) != 1 || st.Runs[0].ID != run.ID || len(msgs) != 2 {
 		t.Fatalf("exported state %+v messages %+v", st, msgs)
 	}
 	if got := st.RunSkills[run.ID]; len(got) != 1 || got[0] != "docx" {
@@ -163,7 +160,7 @@ func TestImportEventsIgnoresKnownSeqsAndKeepsThemOrdered(t *testing.T) {
 }
 
 func TestImportThreadRestoresTheDurableStateOfExportThread(t *testing.T) {
-	// Everything ExportThread captures (approvals, summary, goal, feedback, hidden messages, compactions) comes back.
+	// Everything ExportThread captures (approvals, summary, feedback, hidden messages, compactions) comes back.
 	// Arrange
 	ctx := context.Background()
 	src := memstore.New()
@@ -189,9 +186,6 @@ func TestImportThreadRestoresTheDurableStateOfExportThread(t *testing.T) {
 	if err := src.SetThreadSummary(ctx, th.ID, store.ThreadSummary{Text: "sum", ThroughPosition: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := src.PutGoal(ctx, "alice", th.ID, "ship it", 3); err != nil {
-		t.Fatal(err)
-	}
 	if err := src.RecordCompaction(ctx, store.Compaction{ThreadID: th.ID, RunID: run.ID, Trigger: "manual"}); err != nil {
 		t.Fatal(err)
 	}
@@ -212,11 +206,8 @@ func TestImportThreadRestoresTheDurableStateOfExportThread(t *testing.T) {
 	dst.ImportMessages(all)
 
 	// Assert
-	if len(st.Superseded) != 2 || len(st.Approvals) != 1 || st.Goal == nil || len(st.Feedback) != 1 || len(st.Compaction) != 1 {
+	if len(st.Superseded) != 2 || len(st.Approvals) != 1 || len(st.Feedback) != 1 || len(st.Compaction) != 1 {
 		t.Fatalf("exported state %+v", st)
-	}
-	if g, _ := dst.ThreadGoal(ctx, th.ID); g == nil || g.Text != "ship it" {
-		t.Errorf("imported goal %+v", g)
 	}
 	if got, err := dst.GetApproval(ctx, approval.ID); err != nil || got.ToolCallID != "c1" {
 		t.Errorf("imported approval %+v (%v)", got, err)
@@ -234,14 +225,11 @@ func TestImportThreadRestoresTheDurableStateOfExportThread(t *testing.T) {
 		t.Errorf("re-exported state %+v", again)
 	}
 
-	// Act: importing a state without goal, summary and feedback clears them
-	st.Goal, st.Summary, st.Feedback, st.Compaction = nil, nil, nil, nil
+	// Act: importing a state without summary and feedback clears them
+	st.Summary, st.Feedback, st.Compaction = nil, nil, nil
 	dst.ImportThread(st)
 
 	// Assert
-	if g, _ := dst.ThreadGoal(ctx, th.ID); g != nil {
-		t.Errorf("goal %+v", g)
-	}
 	if fb, _ := dst.ListFeedback(ctx, th.ID); len(fb) != 0 {
 		t.Errorf("feedback %+v", fb)
 	}

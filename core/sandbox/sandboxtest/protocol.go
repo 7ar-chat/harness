@@ -380,42 +380,6 @@ func atoiEnv(env map[string]string, k string) int {
 	return n
 }
 
-// selectParts resolves a "1-3,7" range over n parts (empty: all), 1-based.
-func selectParts(spec string, n int) ([]int, bool) {
-	if strings.TrimSpace(spec) == "" {
-		out := make([]int, n)
-		for i := range out {
-			out[i] = i + 1
-		}
-		return out, true
-	}
-	var out []int
-	for _, part := range strings.Split(spec, ",") {
-		a, b, isRange := strings.Cut(strings.TrimSpace(part), "-")
-		lo, err1 := strconv.Atoi(strings.TrimSpace(a))
-		hi := lo
-		var err2 error
-		if isRange {
-			hi, err2 = strconv.Atoi(strings.TrimSpace(b))
-		}
-		if err1 != nil || err2 != nil || lo < 1 || hi < lo {
-			return nil, false
-		}
-		for p := lo; p <= hi && p <= n; p++ {
-			out = append(out, p)
-		}
-	}
-	return out, true
-}
-
-func reply(req sandbox.ExecRequest, v any) (sandbox.ExecResult, error) {
-	data, _ := json.Marshal(v)
-	if req.OnStdout != nil {
-		req.OnStdout(string(data) + "\n")
-	}
-	return sandbox.ExecResult{}, nil
-}
-
 // search emulates `rg --json` over the in-memory files (match lines only).
 func (s *Sandbox) search(_ context.Context, req sandbox.ExecRequest) (sandbox.ExecResult, error) {
 	pattern := req.Env["HARNESS_PATTERN"]

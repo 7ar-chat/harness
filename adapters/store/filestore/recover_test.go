@@ -226,7 +226,7 @@ func TestOpenRefusesAnInvalidLineFollowedByAValidOneAndReleasesTheDirectory(t *t
 }
 
 func TestOpenRefusesARecordWhoseValueDoesNotMatchItsType(t *testing.T) {
-	for _, typ := range []string{"thread", "run", "approval", "skills", "summary", "goal", "feedback", "superseded", "compactions", "msg", "events", "mem", "memoff"} {
+	for _, typ := range []string{"thread", "run", "approval", "skills", "summary", "feedback", "superseded", "compactions", "msg", "events", "mem", "memoff"} {
 		t.Run(typ, func(t *testing.T) {
 			// Arrange: a well-formed line whose value is a string, which none of the types accepts.
 			dir := t.TempDir()
@@ -549,8 +549,6 @@ func TestFailedMutationsWriteNothingToTheJournal(t *testing.T) {
 		"claim of a finished run":          func() error { _, err := s.ClaimRun(ctx, runID, "rt"); return err },
 		"reopening an unknown approval":    func() error { _, err := s.ReopenApproval(ctx, unknown); return err },
 		"cancelling an unknown approval":   func() error { _, err := s.CancelPendingApproval(ctx, unknown, "r"); return err },
-		"goal of another user's thread":    func() error { _, err := s.PutGoal(ctx, "bob", threadID, "g", 3); return err },
-		"clearing a missing goal":          func() error { return s.ClearGoal(ctx, "bob", threadID) },
 		"interaction mode of another user": func() error { return s.SetThreadInteractionMode(ctx, "bob", threadID, store.InteractionInteractive) },
 		"seen by another user":             func() error { return s.MarkThreadSeen(ctx, "bob", threadID) },
 		"cancel of an unknown run":         func() error { _, err := s.RequestCancel(ctx, unknown); return err },

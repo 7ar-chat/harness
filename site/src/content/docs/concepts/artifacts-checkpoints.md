@@ -140,15 +140,6 @@ Implement `core/blobs.Blobs` (Put, Get, Has, Delete, MaxBytes) to store contents
 
 User files and image attachments are stored as artifacts too, at the workspace root (`/workspace/<name>`, `name (2).ext` if taken), or at a validated `TargetPath` under `/workspace`. Names are sanitised, and for known types (PDF, Office, images, zip) the extension, declared MIME type and file signature must agree (`ErrTypeMismatch`). `RunOptions.Attachments` accepts images only: at most 6 per message and 5 MiB each (`harness.MaxAttachments`, `harness.MaxAttachmentBytes`).
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `HARNESS_MAX_UPLOAD_BYTES` | `104857600` | Largest accepted upload for an HTTP host. |
-| `HARNESS_MAX_CONCURRENT_UPLOADS` | `4` | Concurrent uploads per process. |
-| `HARNESS_MAX_CONCURRENT_UPLOADS_PER_USER` | `4` | Concurrent uploads per user and process. |
-| `PREVIEW_MAX_CONCURRENCY` | `2` | Parallel Office to PDF conversions per process. |
-
-These are read into `config.Config` for hosts that serve uploads; the library API (`Service.Upload`) applies the blob store's own cap instead. Previews of Office files need LibreOffice in the sandbox image.
-
 ## Workspace checkpoints
 
 With `HARNESS_WORKSPACE_CHECKPOINTS=true` (default), the harness keeps a private Git repository in each thread's `/workspace`:

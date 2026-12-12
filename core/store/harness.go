@@ -9,7 +9,6 @@ import (
 // Run kinds.
 const (
 	KindChat    = "chat"
-	KindGoal    = "goal"
 	KindCompact = "compact"
 )
 
@@ -19,14 +18,6 @@ const (
 	TitleAuto      = "auto"
 	TitleUser      = "user"
 	TitleGenerated = "generated"
-)
-
-// Goal statuses.
-const (
-	GoalActive    = "active"
-	GoalMet       = "met"
-	GoalExhausted = "exhausted"
-	GoalCleared   = "cleared"
 )
 
 // Plan item statuses.
@@ -43,8 +34,6 @@ var (
 	ErrNoPendingQuestion = errors.New("no pending question")
 	// ErrQuestionPending means the run kind cannot start while a question waits for an answer.
 	ErrQuestionPending = errors.New("a question is pending")
-	// ErrGoalInactive means a goal run was requested for a goal that is no longer active or out of turns.
-	ErrGoalInactive = errors.New("goal is not active")
 )
 
 // PlanItem is one entry of the agent's update_plan todo list.
@@ -68,39 +57,6 @@ type PendingQuestion struct {
 	Question      string           `json:"question"`
 	Options       []QuestionOption `json:"options"`
 	AllowFreeText bool             `json:"allowFreeText"`
-}
-
-// GoalVerdict is the last evaluation of a goal.
-type GoalVerdict struct {
-	Met    bool   `json:"met"`
-	Reason string `json:"reason"`
-	// Blockers are what the judge found still missing or wrong (harness v3 §4).
-	Blockers []string  `json:"blockers,omitempty"`
-	At       time.Time `json:"at"`
-}
-
-// Goal is the thread's goal (§6).
-type Goal struct {
-	ID           string
-	ThreadID     string
-	Text         string
-	Status       string
-	TurnsUsed    int
-	MaxTurns     int
-	LastVerdict  *GoalVerdict
-	EvalFailures int
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
-
-// GoalUpdate records an evaluation of the goal with id ID (ignored when the goal changed meanwhile).
-type GoalUpdate struct {
-	ID      string
-	Verdict GoalVerdict
-	// EvalFailed counts a consecutive evaluation failure (reset otherwise).
-	EvalFailed bool
-	// Status is the new status ("" keeps it).
-	Status string
 }
 
 // Feedback is a user's rating of an assistant message.
@@ -157,17 +113,6 @@ type HarnessStore interface {
 	SetPendingQuestion(ctx context.Context, threadID string, q *PendingQuestion) error
 	// SetGeneratedTitle replaces an auto-derived title; false when the title is not auto any more.
 	SetGeneratedTitle(ctx context.Context, threadID, title string) (bool, error)
-
-	// PutGoal replaces the thread's goal with a new active one.
-	PutGoal(ctx context.Context, login, threadID, text string, maxTurns int) (*Goal, error)
-	// GetGoal returns the goal of an owned thread (ErrNotFound when none).
-	GetGoal(ctx context.Context, login, threadID string) (*Goal, error)
-	// ClearGoal sets the goal status to cleared (ErrNotFound when none).
-	ClearGoal(ctx context.Context, login, threadID string) error
-	// ThreadGoal returns a thread's goal without ownership check (runtime); nil when none.
-	ThreadGoal(ctx context.Context, threadID string) (*Goal, error)
-	// UpdateGoal records an evaluation; returns the goal as stored afterwards (nil when none).
-	UpdateGoal(ctx context.Context, threadID string, u GoalUpdate) (*Goal, error)
 
 	// SetFeedback rates a visible assistant message of one of the user's threads (ErrNotFound otherwise).
 	SetFeedback(ctx context.Context, login, messageID string, f Feedback) error

@@ -98,7 +98,7 @@ type ArtifactStore interface {
 	// process) waiting at most wait (ErrLockTimeout); call the func to release it.
 	AdvisoryLock(ctx context.Context, name string, wait time.Duration) (func(), error)
 	// PurgeDeletedThreads hard-deletes up to limit threads soft-deleted more
-	// than olderThan ago (runs, messages, events, artifacts, versions, goals,
+	// than olderThan ago (runs, messages, events, artifacts, versions,
 	// feedback) and queues their content blobs for garbage collection, last
 	// referenced now. A new artifact version referencing a queued blob
 	// refreshes its last reference in the same statement (PutArtifactVersion).

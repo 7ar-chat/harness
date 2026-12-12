@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/7ar-chat/harness/adapters/store/teamstore"
-	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
@@ -42,19 +41,6 @@ type rigOpts struct {
 	prod      Options
 	sup       *Supervisor
 	mod       func(*harness.Options) // last word on the harness options (features...)
-}
-
-// scripted asks for one tool call, then answers "done" once it has seen the tool result.
-func scripted(tool, args string) *llmtest.Model {
-	return llmtest.NewFunc(func(c llmtest.Call) llmtest.Turn {
-		if len(c.Tools) == 0 { // title and other utility calls
-			return llmtest.Turn{Chunks: llmtest.Text("A title")}
-		}
-		if last := c.Messages[len(c.Messages)-1]; last.Role == ai.RoleTool {
-			return llmtest.Turn{Chunks: llmtest.Text("done")}
-		}
-		return llmtest.Turn{Chunks: []*ai.Message{llmtest.Finish(llmtest.ToolCall(0, "c1", tool, args), "tool_calls")}}
-	})
 }
 
 func newRig(t *testing.T, o rigOpts) *rig {

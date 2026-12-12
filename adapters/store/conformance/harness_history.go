@@ -334,8 +334,6 @@ func harnessReopen(t *testing.T, f Factory) {
 		}
 		_ = s.SetThreadPlan(ctx, th.ID, []store.PlanItem{{ID: "1", Title: "Do", Status: store.PlanInProgress}})
 		_ = s.SetPendingQuestion(ctx, th.ID, &store.PendingQuestion{InterruptID: "i1", ToolCallID: "ask", Question: "Which?"})
-		goal, _ := s.PutGoal(ctx, "alice", th.ID, "ship it", 4)
-		_, _ = s.UpdateGoal(ctx, th.ID, store.GoalUpdate{ID: goal.ID, Verdict: store.GoalVerdict{Reason: "almost"}, EvalFailed: true})
 		_ = s.SetFeedback(ctx, "alice", a1.ID, store.Feedback{Sentiment: "like", Comment: "good"})
 		if ok, err := s.SetGeneratedTitle(ctx, th.ID, "Generated"); !ok || err != nil {
 			t.Fatalf("SetGeneratedTitle: %v %v", ok, err)
@@ -355,9 +353,6 @@ func harnessReopen(t *testing.T, f Factory) {
 		}
 		if len(got.Plan) != 1 || got.Plan[0].Title != "Do" || got.PendingQuestion == nil || got.PendingQuestion.InterruptID != "i1" {
 			t.Errorf("plan %+v, question %+v", got.Plan, got.PendingQuestion)
-		}
-		if got.Goal == nil || got.Goal.ID != goal.ID || got.Goal.EvalFailures != 1 || got.Goal.LastVerdict == nil || got.Goal.LastVerdict.Reason != "almost" || got.Goal.MaxTurns != 4 {
-			t.Errorf("goal = %+v", got.Goal)
 		}
 		if sum, _ := s.GetThreadSummary(ctx, th.ID); sum != (store.ThreadSummary{Text: "sum", ThroughPosition: first.Position}) {
 			t.Errorf("summary = %+v", sum)
@@ -386,7 +381,6 @@ func harnessSanitize(t *testing.T, f Factory) {
 		s := f(t).Store
 		th := harnessThread(t, s, "alice", "")
 		_, answer := harnessTurn(t, s, th.ID, "q", "a")
-		goal, _ := s.PutGoal(ctx, "alice", th.ID, dirty, 2)
 
 		// Act
 		errs := []error{
@@ -396,8 +390,6 @@ func harnessSanitize(t *testing.T, f Factory) {
 				Options: []store.QuestionOption{{Label: dirty, Description: dirty}}}),
 			s.SetFeedback(ctx, "alice", answer.ID, store.Feedback{Sentiment: "like", Comment: dirty}),
 		}
-		_, updateErr := s.UpdateGoal(ctx, th.ID, store.GoalUpdate{ID: goal.ID, Verdict: store.GoalVerdict{Reason: dirty}})
-		errs = append(errs, updateErr)
 		titled := harnessThread(t, s, "alice", "")
 		okTitle, titleErr := s.SetGeneratedTitle(ctx, titled.ID, dirty)
 
@@ -419,9 +411,6 @@ func harnessSanitize(t *testing.T, f Factory) {
 		}
 		if q := got.PendingQuestion; q == nil || q.Question != clean || len(q.Options) != 1 || q.Options[0] != (store.QuestionOption{Label: clean, Description: clean}) {
 			t.Errorf("question = %+v", q)
-		}
-		if g, _ := s.ThreadGoal(ctx, th.ID); g == nil || g.Text != clean || g.LastVerdict == nil || g.LastVerdict.Reason != clean {
-			t.Errorf("goal = %+v", g)
 		}
 		if fb, _ := s.ListFeedback(ctx, th.ID); fb[answer.ID].Comment != clean {
 			t.Errorf("feedback = %+v", fb)

@@ -235,15 +235,6 @@ func LoadWith(o LoadOptions) (*Config, error) {
 	return cfg, nil
 }
 
-// envIsSet reports whether the merged environment sets name.
-func (c *Config) envIsSet(name string) bool {
-	if c.envSet != nil {
-		return c.envSet(name)
-	}
-	_, ok := os.LookupEnv(name)
-	return ok
-}
-
 // ---- the YAML schema ----
 
 type kind int

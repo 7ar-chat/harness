@@ -7,57 +7,23 @@ import (
 	"github.com/7ar-chat/harness/core/store"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-// threadHarnessCols / threadHarnessFrom extend the thread query (see scanThread).
-const threadHarnessCols = `t.title_source, t.plan, t.pending_question, coalesce(t.interaction_mode, ''), ` + threadApprovalCol + `,
-	g.id::text, g.text, g.status, g.turns_used, g.max_turns, g.last_verdict, g.eval_failures, g.created_at, g.updated_at`
-
-const threadHarnessFrom = `
-	LEFT JOIN work_goals g ON g.thread_id = t.id`
+// threadHarnessCols extend the thread query (see scanThread).
+const threadHarnessCols = `t.title_source, t.plan, t.pending_question, coalesce(t.interaction_mode, ''), ` + threadApprovalCol
 
 type threadHarness struct {
 	titleSource    string
 	plan, question []byte
 	mode           string
 	approval       []byte
-	goal           goalRow
-}
-
-type goalRow struct {
-	id, text, status    *string
-	turnsUsed, maxTurns *int
-	verdict             []byte
-	failures            *int
-	createdAt           *time.Time
-	updatedAt           *time.Time
-}
-
-func (g *goalRow) dest() []any {
-	return []any{&g.id, &g.text, &g.status, &g.turnsUsed, &g.maxTurns, &g.verdict, &g.failures, &g.createdAt, &g.updatedAt}
-}
-
-func (g *goalRow) goal(threadID string) *store.Goal {
-	if g.id == nil {
-		return nil
-	}
-	out := &store.Goal{ID: *g.id, ThreadID: threadID, Text: *g.text, Status: *g.status, TurnsUsed: *g.turnsUsed, MaxTurns: *g.maxTurns,
-		EvalFailures: *g.failures, CreatedAt: *g.createdAt, UpdatedAt: *g.updatedAt}
-	if len(g.verdict) > 0 {
-		var v store.GoalVerdict
-		if json.Unmarshal(g.verdict, &v) == nil {
-			out.LastVerdict = &v
-		}
-	}
-	return out
 }
 
 func (x *threadHarness) dest() []any {
-	return append([]any{&x.titleSource, &x.plan, &x.question, &x.mode, &x.approval}, x.goal.dest()...)
+	return []any{&x.titleSource, &x.plan, &x.question, &x.mode, &x.approval}
 }
 
 func (x *threadHarness) apply(t *store.Thread) {
@@ -73,7 +39,6 @@ func (x *threadHarness) apply(t *store.Thread) {
 	}
 	t.InteractionMode = x.mode
 	t.PendingApproval = approvalFromJSON(x.approval)
-	t.Goal = x.goal.goal(t.ID)
 }
 
 func titleSourceOf(title string) string {
@@ -91,7 +56,7 @@ func runKind(kind string) string {
 }
 
 // prepareRun applies the harness parts of CreateRun inside its transaction (the
-// thread row is locked): edit & resend, the pending question and goal turns.
+// thread row is locked): edit & resend, the pending question.
 func (s *PG) prepareRun(ctx context.Context, tx pgx.Tx, in store.NewRun, runID string) error {
 	var question []byte
 	var through *int64
@@ -165,16 +130,6 @@ func (s *PG) prepareRun(ctx context.Context, tx pgx.Tx, in store.NewRun, runID s
 	if pending != nil && !handled {
 		if _, err := tx.Exec(ctx, `UPDATE work_threads SET pending_question = NULL WHERE id = $1`, in.ThreadID); err != nil {
 			return err
-		}
-	}
-	if in.GoalID != "" {
-		tag, err := tx.Exec(ctx, `UPDATE work_goals SET turns_used = turns_used + 1, updated_at = now()
-			WHERE thread_id = $1 AND id::text = $2 AND status = 'active' AND turns_used < max_turns`, in.ThreadID, in.GoalID)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() == 0 {
-			return store.ErrGoalInactive
 		}
 	}
 	return nil
@@ -327,76 +282,6 @@ func (s *PG) SetGeneratedTitle(ctx context.Context, threadID, title string) (boo
 		return false, err
 	}
 	return tag.RowsAffected() == 1, nil
-}
-
-const goalCols = `g.id::text, g.text, g.status, g.turns_used, g.max_turns, g.last_verdict, g.eval_failures, g.created_at, g.updated_at`
-
-func scanGoal(row pgx.Row, threadID string) (*store.Goal, error) {
-	var g goalRow
-	if err := row.Scan(g.dest()...); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, store.ErrNotFound
-		}
-		return nil, err
-	}
-	return g.goal(threadID), nil
-}
-
-func (s *PG) PutGoal(ctx context.Context, login, threadID, text string, maxTurns int) (*store.Goal, error) {
-	if !validUUID(threadID) {
-		return nil, store.ErrNotFound
-	}
-	return scanGoal(s.pool.QueryRow(ctx, `INSERT INTO work_goals AS g (thread_id, id, text, status, max_turns)
-		SELECT t.id, $3, $4, 'active', $5 FROM work_threads t WHERE t.id = $1 AND t.user_login = $2 AND t.deleted_at IS NULL
-		ON CONFLICT (thread_id) DO UPDATE SET id = excluded.id, text = excluded.text, status = 'active', turns_used = 0,
-			max_turns = excluded.max_turns, last_verdict = NULL, eval_failures = 0, created_at = now(), updated_at = now()
-		RETURNING `+goalCols, threadID, login, uuid.NewString(), store.CleanText(text), maxTurns), threadID)
-}
-
-func (s *PG) GetGoal(ctx context.Context, login, threadID string) (*store.Goal, error) {
-	if !validUUID(threadID) {
-		return nil, store.ErrNotFound
-	}
-	return scanGoal(s.pool.QueryRow(ctx, `SELECT `+goalCols+` FROM work_goals g JOIN work_threads t ON t.id = g.thread_id
-		WHERE g.thread_id = $1 AND t.user_login = $2 AND t.deleted_at IS NULL`, threadID, login), threadID)
-}
-
-func (s *PG) ClearGoal(ctx context.Context, login, threadID string) error {
-	if !validUUID(threadID) {
-		return store.ErrNotFound
-	}
-	tag, err := s.pool.Exec(ctx, `UPDATE work_goals g SET status = 'cleared', updated_at = now() FROM work_threads t
-		WHERE g.thread_id = t.id AND t.id = $1 AND t.user_login = $2 AND t.deleted_at IS NULL`, threadID, login)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return store.ErrNotFound
-	}
-	return nil
-}
-
-func (s *PG) ThreadGoal(ctx context.Context, threadID string) (*store.Goal, error) {
-	g, err := scanGoal(s.pool.QueryRow(ctx, `SELECT `+goalCols+` FROM work_goals g WHERE g.thread_id = $1`, threadID), threadID)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, nil
-	}
-	return g, err
-}
-
-func (s *PG) UpdateGoal(ctx context.Context, threadID string, u store.GoalUpdate) (*store.Goal, error) {
-	v := u.Verdict
-	v.Reason = store.CleanText(v.Reason)
-	b, _ := json.Marshal(v)
-	g, err := scanGoal(s.pool.QueryRow(ctx, `UPDATE work_goals g SET last_verdict = $3,
-			eval_failures = CASE WHEN $4 THEN eval_failures + 1 ELSE 0 END,
-			status = coalesce(nullif($5, ''), status), updated_at = now()
-		WHERE g.thread_id = $1 AND g.id::text = $2 AND g.status = 'active' RETURNING `+goalCols,
-		threadID, u.ID, store.CleanJSON(b), u.EvalFailed, u.Status), threadID)
-	if errors.Is(err, store.ErrNotFound) {
-		return s.ThreadGoal(ctx, threadID)
-	}
-	return g, err
 }
 
 // feedbackTarget selects the visible assistant message messageId ($1) of the user's ($2) threads.

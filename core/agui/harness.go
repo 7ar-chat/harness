@@ -6,7 +6,6 @@ const (
 
 	CustomCompaction = "work.compaction"
 	CustomTitle      = "work.title"
-	CustomGoal       = "work.goal"
 	CustomMemory     = "work.memory"
 	CustomApproval   = "work.approval"
 )

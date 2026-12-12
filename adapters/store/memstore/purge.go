@@ -34,7 +34,6 @@ func (s *Store) purgeThreads(olderThan time.Duration, limit int) (int, map[strin
 		purge[id] = true
 		delete(s.threads, id)
 		delete(s.h.summaries, id)
-		delete(s.h.goals, id)
 		delete(s.h.feedback, id)
 	}
 	var runIDs []string

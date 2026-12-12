@@ -57,15 +57,6 @@ func (e *InvalidError) Error() string {
 	return "invalid skill package: " + strings.Join(e.Details, "; ")
 }
 
-func invalid(details ...string) error {
-	e := &InvalidError{Details: details}
-	for _, d := range details {
-		code, msg, _ := strings.Cut(d, ": ")
-		e.Issues = append(e.Issues, Issue{Code: code, Message: msg, Severity: SeverityError})
-	}
-	return e
-}
-
 // invalidIssues builds the error of a list of issues.
 func invalidIssues(issues []Issue) error {
 	e := &InvalidError{Issues: issues}

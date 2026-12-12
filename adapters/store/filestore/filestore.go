@@ -8,7 +8,7 @@
 //
 // Reads are served from memory (memstore). Every mutating call is applied to
 // memstore first, then the entities it changed are written to the journal as
-// idempotent upsert records (thread, run, approval, summary, goal, feedback,
+// idempotent upsert records (thread, run, approval, summary, feedback,
 // superseded ids, compactions, plus append-only "msg" and "events" rows).
 // Unchanged records are skipped (content hash), so heartbeats and no-op calls
 // cost nothing. The journal is replayed into a fresh memstore on Open.
@@ -26,7 +26,7 @@
 // # What persists
 //
 // Threads (title, pin, plan, pending question, interaction mode), messages,
-// runs, event logs, approvals, goals, feedback, summaries, compactions and
+// runs, event logs, approvals, feedback, summaries, compactions and
 // memory entries (with each user's memory on/off switch). Artifacts, blobs,
 // workspace git archives and sandbox ids stay in memory (they are rebuilt or
 // recreated on demand).
@@ -272,7 +272,6 @@ func (s *Store) addThread(b *batch, id string) {
 		b.add("approval", st.Approvals[i].ID, st.Approvals[i], true)
 	}
 	b.add("summary", id, st.Summary, true)
-	b.add("goal", id, st.Goal, true)
 	b.add("feedback", id, st.Feedback, true)
 	b.add("superseded", id, st.Superseded, true)
 	b.add("compactions", id, st.Compaction, true)
@@ -378,7 +377,6 @@ func (s *Store) replay(path string) (replayStats, error) {
 		approvs  = map[string]store.Approval{}
 		skills   = map[string][]string{}
 		summary  = map[string]*store.ThreadSummary{}
-		goals    = map[string]*store.Goal{}
 		feedback = map[string]map[string]store.Feedback{}
 		superse  = map[string][]string{}
 		compacts = map[string][]store.Compaction{}
@@ -423,11 +421,6 @@ func (s *Store) replay(path string) (replayStats, error) {
 			var v *store.ThreadSummary
 			if err = json.Unmarshal(r.V, &v); err == nil {
 				summary[r.K] = v
-			}
-		case "goal":
-			var v *store.Goal
-			if err = json.Unmarshal(r.V, &v); err == nil {
-				goals[r.K] = v
 			}
 		case "feedback":
 			var v map[string]store.Feedback
@@ -483,7 +476,7 @@ func (s *Store) replay(path string) (replayStats, error) {
 			stats.deleted++
 		}
 		st := memstore.ThreadState{Thread: tr.Thread, Deleted: tr.Deleted, DeletedAt: tr.DeletedAt,
-			RunSkills: map[string][]string{}, Summary: summary[id], Goal: goals[id], Feedback: feedback[id],
+			RunSkills: map[string][]string{}, Summary: summary[id], Feedback: feedback[id],
 			Superseded: superse[id], Compaction: compacts[id]}
 		st.Thread.SandboxID = "" // sandboxes do not survive the process
 		for _, r := range runs {

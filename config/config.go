@@ -139,8 +139,6 @@ type Config struct {
 	// local programs (stdio) may be started. Only with the local sandbox backend; a project file cannot set it.
 	MCPAllowStdio bool `env:"HARNESS_MCP_STDIO"`
 
-	GlitchtipDSN string `env:"GLITCHTIP_API_DSN"`
-
 	// Harness v2 §1–§3: artifacts, attachments.
 	ArtifactsS3Bucket    string `env:"ARTIFACTS_S3_BUCKET"`
 	ArtifactsS3Endpoint  string `env:"ARTIFACTS_S3_ENDPOINT"`
@@ -151,13 +149,6 @@ type Config struct {
 	ArtifactsS3CreateBucket bool   `env:"ARTIFACTS_S3_CREATE_BUCKET"`
 	AWSAccessKeyID          string `env:"AWS_ACCESS_KEY_ID"`
 	AWSSecretAccessKey      string `env:"AWS_SECRET_ACCESS_KEY"`
-	// MaxUploadBytes bounds one attachment (413 file_too_large beyond).
-	MaxUploadBytes int64 `env:"HARNESS_MAX_UPLOAD_BYTES" envDefault:"104857600"`
-	// MaxConcurrentUploads bounds uploads per api process (429 too_many_uploads beyond).
-	MaxConcurrentUploads int `env:"HARNESS_MAX_CONCURRENT_UPLOADS" envDefault:"4"`
-	// MaxConcurrentUploadsPerUser bounds one user's uploads per api process (429 too_many_uploads beyond).
-	// Default 4: the composer uploads 4 files in parallel.
-	MaxConcurrentUploadsPerUser int `env:"HARNESS_MAX_CONCURRENT_UPLOADS_PER_USER" envDefault:"4"`
 	// PurgeAfterDays: deleted threads are hard-deleted (with their artifacts and
 	// unreferenced blobs) this many days after deletion (≤ 0 disables the purge).
 	PurgeAfterDays int `env:"HARNESS_PURGE_AFTER_DAYS" envDefault:"30"`

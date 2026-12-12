@@ -84,7 +84,6 @@ type Thread struct {
 	TitleSource     string
 	Plan            []PlanItem
 	PendingQuestion *PendingQuestion
-	Goal            *Goal
 	// Approvals: the last interaction mode chosen on the thread ("" when never
 	// set) and the risky tool call waiting for the user's decision.
 	InteractionMode string
@@ -220,8 +219,6 @@ type NewRun struct {
 	ReasoningEffort string
 	// ReplaceFromMessageID supersedes that user message and every later one.
 	ReplaceFromMessageID string
-	// GoalID claims a turn of that goal (ErrGoalInactive when not active or out of turns).
-	GoalID string
 	// Resume answers the pending question; without it a pending question is
 	// implicitly cancelled by a message (ErrQuestionPending without a message).
 	Resume *Resume
@@ -230,7 +227,7 @@ type NewRun struct {
 	// (automatic when the thread has none).
 	InteractionMode string
 	// Sandbox is the run's sandbox mode (SandboxAuto, SandboxOff, SandboxOn).
-	// Empty inherits the mode of the thread's latest run (resume, goal and
+	// Empty inherits the mode of the thread's latest run (resume and
 	// compaction runs), else auto.
 	Sandbox string
 	// Mode is the run's mode (ModeBuild, ModePlan). Empty inherits the mode of
@@ -260,7 +257,7 @@ const (
 // Store is the core persistence: threads, runs, messages, the event journal and
 // the thread-to-sandbox mapping. Everything the engine needs to run a
 // conversation; the stores of the optional capabilities (artifacts, skills,
-// goals and plans, approvals, memory, notifications) are separate interfaces,
+// plans, approvals, memory, notifications) are separate interfaces,
 // and Full is all of them. A package asks for the smallest one it uses.
 type Store interface {
 	Ping(ctx context.Context) error

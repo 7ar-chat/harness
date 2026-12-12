@@ -154,26 +154,6 @@ func (s *Store) SetGeneratedTitle(ctx context.Context, threadID, title string) (
 	return ok, s.syncThreads(threadID)
 }
 
-func (s *Store) PutGoal(ctx context.Context, login, threadID, text string, maxTurns int) (*store.Goal, error) {
-	g, err := s.Store.PutGoal(ctx, login, threadID, text, maxTurns)
-	if err := s.after(err, threadID); err != nil {
-		return nil, err
-	}
-	return g, nil
-}
-
-func (s *Store) ClearGoal(ctx context.Context, login, threadID string) error {
-	return s.after(s.Store.ClearGoal(ctx, login, threadID), threadID)
-}
-
-func (s *Store) UpdateGoal(ctx context.Context, threadID string, u store.GoalUpdate) (*store.Goal, error) {
-	g, err := s.Store.UpdateGoal(ctx, threadID, u)
-	if err := s.after(err, threadID); err != nil {
-		return nil, err
-	}
-	return g, nil
-}
-
 func (s *Store) SetFeedback(ctx context.Context, login, messageID string, f store.Feedback) error {
 	if err := s.Store.SetFeedback(ctx, login, messageID, f); err != nil {
 		return err

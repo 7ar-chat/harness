@@ -381,12 +381,6 @@ func (rc *RepoCheckout) writeCredentials(ctx context.Context, sb sandbox.Sandbox
 	return ok
 }
 
-// brokeredGitHub is what the broker needs to authenticate git (smart HTTP on github.com) and the REST API for one
-// repository, and nothing else: the token itself is limited to that repository too.
-func brokeredGitHub(owner, repo, token string) sandbox.CredentialSet {
-	return brokeredGitHubRepos([][2]string{{owner, repo}}, token)
-}
-
 func dirsOf(cs []repoCheckout) []string {
 	out := make([]string, len(cs))
 	for i, c := range cs {
@@ -395,7 +389,8 @@ func dirsOf(cs []repoCheckout) []string {
 	return out
 }
 
-// brokeredGitHubRepos is brokeredGitHub for several repositories (owner, repo) that share one token.
+// brokeredGitHubRepos is what the broker needs to authenticate git (smart HTTP on github.com) and the REST API for
+// repositories (owner, repo) that share one token, and nothing else: the token itself is limited to them too.
 func brokeredGitHubRepos(repos [][2]string, token string) sandbox.CredentialSet {
 	basic := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
 	var gitPaths, apiPaths []string

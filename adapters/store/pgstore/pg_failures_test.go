@@ -19,7 +19,7 @@ import (
 var domainSentinels = []error{
 	store.ErrNotFound, store.ErrRunActive, store.ErrNotClaimable, store.ErrConflict, store.ErrNotOwned,
 	store.ErrApprovalPending, store.ErrApprovalNotPending, store.ErrLockTimeout,
-	store.ErrInvalidReplace, store.ErrNoPendingQuestion, store.ErrQuestionPending, store.ErrGoalInactive,
+	store.ErrInvalidReplace, store.ErrNoPendingQuestion, store.ErrQuestionPending,
 	store.ErrMemoryLimit, store.ErrMemoryPathExists, store.ErrMemoryConflict, store.ErrInvalidData,
 	store.ErrForbidden, store.ErrLastOwner,
 }
@@ -150,14 +150,6 @@ func TestPGSurfacesDatabaseFailures(t *testing.T) {
 		}},
 		{"SetPendingQuestion clear", func() error { return s.SetPendingQuestion(ctx, thread, nil) }},
 		{"SetGeneratedTitle", func() error { _, err := s.SetGeneratedTitle(ctx, thread, "title"); return err }},
-		{"PutGoal", func() error { _, err := s.PutGoal(ctx, login, thread, "ship it", 5); return err }},
-		{"GetGoal", func() error { _, err := s.GetGoal(ctx, login, thread); return err }},
-		{"ClearGoal", func() error { return s.ClearGoal(ctx, login, thread) }},
-		{"ThreadGoal", func() error { _, err := s.ThreadGoal(ctx, thread); return err }},
-		{"UpdateGoal", func() error {
-			_, err := s.UpdateGoal(ctx, thread, store.GoalUpdate{ID: id, Verdict: store.GoalVerdict{Met: true, At: now}, Status: "met"})
-			return err
-		}},
 		{"SetFeedback", func() error { return s.SetFeedback(ctx, login, msg, store.Feedback{Sentiment: "up"}) }},
 		{"DeleteFeedback", func() error { return s.DeleteFeedback(ctx, login, msg) }},
 		{"ListFeedback", func() error { _, err := s.ListFeedback(ctx, thread); return err }},

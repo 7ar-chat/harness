@@ -203,5 +203,3 @@ func Fence(name, text string) string {
 	escaped := skillTag.ReplaceAllStringFunc(text, func(m string) string { return "<\\" + m[1:] })
 	return `<skill source="user" name="` + name + `">` + "\n" + escaped + "\n</skill>"
 }
-
-func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

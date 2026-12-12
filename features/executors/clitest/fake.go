@@ -48,9 +48,6 @@ type Request struct {
 	Raw       []byte
 }
 
-// Has reports whether the CLI offered a tool with this name (case-insensitive).
-func (r *Request) Has(name string) bool { return r.Tool(name) != "" }
-
 // Tool returns the offered tool whose name equals one of names (case-insensitive, first name wins), "" if none.
 func (r *Request) Tool(names ...string) string {
 	for _, n := range names {
@@ -90,13 +87,6 @@ func (l *Log) Requests() []*Request {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return append([]*Request(nil), l.reqs...)
-}
-
-// Paths returns every HTTP request line the server saw.
-func (l *Log) Paths() []string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return append([]string(nil), l.all...)
 }
 
 // MainRequests are the requests that carried tools: the agent loop itself, not the side calls (titles, probes).

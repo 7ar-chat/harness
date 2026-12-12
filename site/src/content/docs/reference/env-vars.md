@@ -149,9 +149,6 @@ Redis is the shared event log, queue and coordination for several processes ([Re
 | `ARTIFACTS_S3_CREATE_BUCKET` | false | Create the bucket at startup when missing (local RustFS) |
 | `AWS_ACCESS_KEY_ID` | - | **secret.** Access key |
 | `AWS_SECRET_ACCESS_KEY` | - | **secret.** Secret key |
-| `HARNESS_MAX_UPLOAD_BYTES` | `104857600` | Largest attachment (413 `file_too_large` beyond) |
-| `HARNESS_MAX_CONCURRENT_UPLOADS` | `4` | Concurrent uploads per process (429 `too_many_uploads` beyond) |
-| `HARNESS_MAX_CONCURRENT_UPLOADS_PER_USER` | `4` | Concurrent uploads per user and process |
 | `PREVIEW_MAX_CONCURRENCY` | `2` | Office-to-PDF conversions per process |
 | `HARNESS_PURGE_AFTER_DAYS` | `30` | Deleted threads are hard-deleted this many days later (0 or less: never) |
 | `HARNESS_BLOB_GC_GRACE_HOURS` | `24` | A content blob is collected after this many hours without a referencing version (0 or less: 24) |
@@ -262,7 +259,7 @@ Read by `harness-web` in team mode ([GitHub and Telegram](/docs/integrations/git
 | `TELEGRAM_BOT_TOKEN` | - | **secret.** Bot token; used in team mode only |
 | `TELEGRAM_BOT_USERNAME` | - | Bot username, a leading `@` is stripped |
 
-## SENTRY_*, UMAMI_* and GLITCHTIP_API_DSN
+## SENTRY_* and UMAMI_*
 
 Read by `harness-web` only. `SENTRY_DSN` reports every error the process logs (failed runs, agent panics, storage failures, HTTP 500s) to a Sentry-protocol tracker such as Rustrak, Sentry or GlitchTip, without request bodies, headers or user identity. See [Observability](/docs/operations/observability/).
 
@@ -274,7 +271,6 @@ Read by `harness-web` only. `SENTRY_DSN` reports every error the process logs (f
 | `SENTRY_BROWSER_DSN` | - | **secret.** DSN for errors raised in the browser UI; use a project of its own. The UI reads it from `GET /api/client-config` |
 | `UMAMI_URL` | - | Origin of a self-hosted Umami, `https://umami.example.com` |
 | `UMAMI_WEBSITE_ID` | - | Umami website id; both Umami variables are needed |
-| `GLITCHTIP_API_DSN` | - | **secret.** Parsed into `Config` (`GlitchtipDSN`); no command of this repository reads it |
 
 A malformed value stops `harness-web` at startup: `client error tracking: "<redacted>" is not a DSN (want https://<key>@<host>/<project>)`, `client analytics: the Umami URL and the website id go together`, `client analytics: "x" is not an origin (want https://umami.example.com)`. With a browser setting the UI's Content-Security-Policy widens to exactly those origins.
 

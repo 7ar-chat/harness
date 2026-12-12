@@ -13,7 +13,7 @@ import (
 )
 
 // Harness runs the suite of store.HarnessStore and store.HistoryStore: summaries, plans, titles, search, the pending
-// question, goals, feedback, compactions, and edit-and-resend / undo (superseded messages).
+// question, feedback, compactions, and edit-and-resend / undo (superseded messages).
 func Harness(t *testing.T, f Factory) {
 	t.Helper()
 	t.Run("Summary", func(t *testing.T) { harnessSummary(t, f) })
@@ -21,8 +21,6 @@ func Harness(t *testing.T, f Factory) {
 	t.Run("Title", func(t *testing.T) { harnessTitle(t, f) })
 	t.Run("Search", func(t *testing.T) { harnessSearch(t, f) })
 	t.Run("Question", func(t *testing.T) { harnessQuestion(t, f) })
-	t.Run("Goal", func(t *testing.T) { harnessGoal(t, f) })
-	t.Run("GoalRuns", func(t *testing.T) { harnessGoalRuns(t, f) })
 	t.Run("Feedback", func(t *testing.T) { harnessFeedback(t, f) })
 	t.Run("Compaction", func(t *testing.T) { harnessCompaction(t, f) })
 	t.Run("Replace", func(t *testing.T) { harnessReplace(t, f) })

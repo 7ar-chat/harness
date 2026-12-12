@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -76,17 +75,6 @@ func artGet(t *testing.T, s Store, id string) *store.Artifact {
 		t.Fatalf("GetArtifact(%s): %v", id, err)
 	}
 	return a
-}
-
-// artSince is the "listing started" instant of MarkArtifactDeleted for a test that advanced its clock by at least an
-// hour: everything stored before the advance is unchanged since then, everything written after it is not.
-func artSince(t *testing.T, s Store) time.Time {
-	t.Helper()
-	now, err := s.Clock(context.Background())
-	if err != nil {
-		t.Fatalf("Clock: %v", err)
-	}
-	return now.Add(-30 * time.Minute)
 }
 
 func artMust(t *testing.T, what string, err error) {

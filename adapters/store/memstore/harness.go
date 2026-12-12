@@ -14,7 +14,6 @@ import (
 type harness struct {
 	superseded  map[string]bool // msgKey
 	summaries   map[string]store.ThreadSummary
-	goals       map[string]*store.Goal               // by thread id
 	feedback    map[string]map[string]store.Feedback // thread id → message id
 	compactions []store.Compaction
 }
@@ -23,7 +22,6 @@ func (h *harness) init() {
 	if h.superseded == nil {
 		h.superseded = map[string]bool{}
 		h.summaries = map[string]store.ThreadSummary{}
-		h.goals = map[string]*store.Goal{}
 		h.feedback = map[string]map[string]store.Feedback{}
 	}
 }
@@ -44,18 +42,6 @@ func runKind(kind string) string {
 	return kind
 }
 
-func copyGoal(g *store.Goal) *store.Goal {
-	if g == nil {
-		return nil
-	}
-	cp := *g
-	if g.LastVerdict != nil {
-		v := *g.LastVerdict
-		cp.LastVerdict = &v
-	}
-	return &cp
-}
-
 func (s *Store) harnessViewLocked(t *store.Thread) {
 	s.h.init()
 	t.Plan = append([]store.PlanItem(nil), t.Plan...)
@@ -64,7 +50,6 @@ func (s *Store) harnessViewLocked(t *store.Thread) {
 		q.Options = append([]store.QuestionOption(nil), q.Options...)
 		t.PendingQuestion = &q
 	}
-	t.Goal = copyGoal(s.h.goals[t.ID])
 	t.PendingApproval = copyApproval(s.pendingApprovalLocked(t.ID))
 }
 
@@ -104,13 +89,6 @@ func (s *Store) prepareRunLocked(t *thread, in store.NewRun) (func(runID string)
 			return nil, store.ErrQuestionPending
 		default: // a new message (also an edit) implicitly cancels the question
 			result = &store.Message{Role: store.RoleTool, ToolCallID: p.ToolCallID, Content: store.ImplicitCancelResult}
-		}
-	}
-	var goal *store.Goal
-	if in.GoalID != "" {
-		goal = s.h.goals[t.ID]
-		if goal == nil || goal.ID != in.GoalID || goal.Status != store.GoalActive || goal.TurnsUsed >= goal.MaxTurns {
-			return nil, store.ErrGoalInactive
 		}
 	}
 	return func(runID string) {
@@ -153,10 +131,6 @@ func (s *Store) prepareRunLocked(t *thread, in store.NewRun) (func(runID string)
 		}
 		if !decided {
 			t.PendingQuestion = nil
-		}
-		if goal != nil {
-			goal.TurnsUsed++
-			goal.UpdatedAt = s.now()
 		}
 	}, nil
 }
@@ -287,88 +261,6 @@ func (s *Store) SetGeneratedTitle(_ context.Context, threadID, title string) (bo
 	}
 	t.Title, t.TitleSource = title, store.TitleGenerated
 	return true, nil
-}
-
-func (s *Store) PutGoal(_ context.Context, login, threadID, text string, maxTurns int) (*store.Goal, error) {
-	text = store.CleanText(text)
-	if maxTurns < 1 || maxTurns > 20 {
-		return nil, store.ErrInvalidData // CHECK (max_turns BETWEEN 1 AND 20)
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.h.init()
-	if _, err := s.ownedLocked(login, threadID); err != nil {
-		return nil, err
-	}
-	now := s.now()
-	g := &store.Goal{ID: uuid.NewString(), ThreadID: threadID, Text: text, Status: store.GoalActive, MaxTurns: maxTurns, CreatedAt: now, UpdatedAt: now}
-	s.h.goals[threadID] = g
-	return copyGoal(g), nil
-}
-
-func (s *Store) GetGoal(_ context.Context, login, threadID string) (*store.Goal, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.h.init()
-	if _, err := s.ownedLocked(login, threadID); err != nil {
-		return nil, err
-	}
-	g := s.h.goals[threadID]
-	if g == nil {
-		return nil, store.ErrNotFound
-	}
-	return copyGoal(g), nil
-}
-
-func (s *Store) ClearGoal(_ context.Context, login, threadID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.h.init()
-	if _, err := s.ownedLocked(login, threadID); err != nil {
-		return err
-	}
-	g := s.h.goals[threadID]
-	if g == nil {
-		return store.ErrNotFound
-	}
-	g.Status, g.UpdatedAt = store.GoalCleared, s.now()
-	return nil
-}
-
-func (s *Store) ThreadGoal(_ context.Context, threadID string) (*store.Goal, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.h.init()
-	return copyGoal(s.h.goals[threadID]), nil
-}
-
-func (s *Store) UpdateGoal(_ context.Context, threadID string, u store.GoalUpdate) (*store.Goal, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.h.init()
-	g := s.h.goals[threadID]
-	if g == nil || g.ID != u.ID || g.Status != store.GoalActive {
-		return copyGoal(g), nil
-	}
-	v := u.Verdict
-	v.Reason = store.CleanText(v.Reason)
-	if v.Blockers != nil {
-		v.Blockers = make([]string, len(u.Verdict.Blockers))
-		for i, b := range u.Verdict.Blockers {
-			v.Blockers[i] = store.CleanText(b)
-		}
-	}
-	g.LastVerdict = &v
-	if u.EvalFailed {
-		g.EvalFailures++
-	} else {
-		g.EvalFailures = 0
-	}
-	if u.Status != "" {
-		g.Status = u.Status
-	}
-	g.UpdatedAt = s.now()
-	return copyGoal(g), nil
 }
 
 // feedbackTargetLocked finds the visible assistant message messageID of the user's threads.

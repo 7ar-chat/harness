@@ -76,7 +76,7 @@ func preview(s string) string {
 // Fork creates a new thread owned by user holding a copy of the history of
 // threadID up to and including message uptoMessageID ("" copies everything).
 // The copy ends at a boundary the model can continue from: it never stops
-// between an assistant tool call and its results. Summaries, goals and
+// between an assistant tool call and its results. Summaries and
 // approvals are not copied; the plan is recomputed from the copied messages.
 func (x Sessions) Fork(ctx context.Context, user, threadID, uptoMessageID string) (*store.Thread, error) {
 	src, err := x.s.GetThread(ctx, user, threadID)

@@ -1,7 +1,6 @@
 package artifacts_test
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -89,16 +88,6 @@ func TestPreviewReportsMissingVersionsAndContent(t *testing.T) {
 	if !errors.Is(noVersion, store.ErrNotFound) || !errors.Is(noBlob, artifacts.ErrBlobNotFound) {
 		t.Fatalf("version %v blob %v", noVersion, noBlob)
 	}
-}
-
-// previewWriteFails stores content but refuses the cached preview.
-type previewWriteFails struct{ *failBlobs }
-
-func (p *previewWriteFails) Put(ctx context.Context, key string, data []byte) error {
-	if strings.HasPrefix(key, "preview/") {
-		return errors.New("bucket full")
-	}
-	return p.failBlobs.Put(ctx, key, data)
 }
 
 func TestDeliverTypesTheFileByName(t *testing.T) {

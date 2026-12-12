@@ -68,7 +68,7 @@ const threadCols = `t.id::text, t.user_login, t.title, t.pinned_at, coalesce(t.s
 	ar.id::text, ar.status, ` + threadHarnessCols + `, ` + threadNotifyCols
 
 const threadFrom = ` FROM work_threads t
-	LEFT JOIN work_runs ar ON ar.thread_id = t.id AND ar.status IN ('queued', 'running')` + threadHarnessFrom + threadNotifyFrom
+	LEFT JOIN work_runs ar ON ar.thread_id = t.id AND ar.status IN ('queued', 'running')` + threadNotifyFrom
 
 func scanThread(row pgx.Row) (*store.Thread, error) {
 	var t store.Thread

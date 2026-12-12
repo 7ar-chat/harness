@@ -73,13 +73,6 @@ func TestEveryMutationReportsAJournalFailureAfterClose(t *testing.T) {
 		{"SetPendingQuestion", func() error {
 			return s.SetPendingQuestion(ctx, threadID, &store.PendingQuestion{InterruptID: "i", Question: "q"})
 		}},
-		{"PutGoal", func() error { _, err := s.PutGoal(ctx, "alice", queued.ID, "g", 2); return err }},
-		{"ClearGoal", func() error { return s.ClearGoal(ctx, "alice", threadID) }},
-		{"UpdateGoal", func() error {
-			g := must(s.ThreadGoal(ctx, threadID))
-			_, err := s.UpdateGoal(ctx, threadID, store.GoalUpdate{ID: g.ID, Verdict: store.GoalVerdict{Reason: "r"}})
-			return err
-		}},
 		{"SetFeedback", func() error { return s.SetFeedback(ctx, "alice", feedbackOn, store.Feedback{Sentiment: "dislike"}) }},
 		{"DeleteFeedback", func() error { return s.DeleteFeedback(ctx, "alice", feedbackOn) }},
 		{"RecordCompaction", func() error { return s.RecordCompaction(ctx, store.Compaction{ThreadID: threadID, Trigger: "manual"}) }},

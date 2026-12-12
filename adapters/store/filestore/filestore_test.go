@@ -68,8 +68,6 @@ func populate(t *testing.T, s *Store) (threadID, runID string) {
 	ok(t, s.SetThreadPlan(ctx, th.ID, []store.PlanItem{{ID: "1", Title: "step", Status: store.PlanPending}}))
 	ok(t, s.SetThreadSummary(ctx, th.ID, store.ThreadSummary{Text: "sum", ThroughPosition: 1}))
 	ok(t, s.RecordCompaction(ctx, store.Compaction{ThreadID: th.ID, RunID: run.ID, Trigger: "auto", TokensBefore: 10, TokensAfter: 5}))
-	_, err = s.PutGoal(ctx, "alice", th.ID, "ship it", 3)
-	ok(t, err)
 	ok(t, s.SetFeedback(ctx, "alice", must(s.ListMessages(ctx, th.ID))[3].ID, store.Feedback{Sentiment: "like", Comment: "nice"}))
 	ok(t, s.CreateApproval(ctx, &store.Approval{ID: "ap1", Kind: store.ApprovalKindRiskyTool, ThreadID: th.ID, RunID: run.ID, ToolCallID: "c9", ToolName: "bash",
 		ToolInputPreview: "rm", Status: store.ApprovalPending}))
@@ -87,7 +85,6 @@ type snapshot struct {
 	Run      *store.Run
 	Events   []store.Event
 	Summary  store.ThreadSummary
-	Goal     *store.Goal
 	Feedback map[string]store.Feedback
 	Comps    []store.Compaction
 	Approval *store.Approval
@@ -103,7 +100,6 @@ func snap(t *testing.T, s *Store, threadID, runID string) snapshot {
 	sn.Run = must(s.GetRun(ctx, runID))
 	sn.Events = must(s.ListEvents(ctx, runID, 0, 0))
 	sn.Summary = must(s.GetThreadSummary(ctx, threadID))
-	sn.Goal = must(s.GetGoal(ctx, "alice", threadID))
 	sn.Feedback = must(s.ListFeedback(ctx, threadID))
 	sn.Comps = must(s.ListCompactions(ctx, threadID))
 	sn.Approval = must(s.GetApproval(ctx, "ap1"))
@@ -125,7 +121,7 @@ func TestRoundTripEveryPersistedEntityAcrossARestart(t *testing.T) {
 	after := snap(t, s2, threadID, runID)
 
 	// Assert
-	if len(before.Messages) != 4 || before.Thread.PinnedAt == nil || before.Goal == nil || len(before.Comps) != 1 || before.Approval == nil {
+	if len(before.Messages) != 4 || before.Thread.PinnedAt == nil || len(before.Comps) != 1 || before.Approval == nil {
 		t.Fatalf("test setup incomplete: %+v", before)
 	}
 	// Approvals pending on a completed run show on the thread view.

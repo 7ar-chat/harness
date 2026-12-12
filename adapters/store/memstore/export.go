@@ -18,7 +18,6 @@ type ThreadState struct {
 	RunSkills  map[string][]string
 	Approvals  []store.Approval
 	Summary    *store.ThreadSummary
-	Goal       *store.Goal
 	Feedback   map[string]store.Feedback
 	Superseded []string // ids of the messages hidden by an edit
 	Compaction []store.Compaction
@@ -72,7 +71,7 @@ func (s *Store) ExportThread(id string) (ThreadState, []*store.Message, bool) {
 		return ThreadState{}, nil, false
 	}
 	st := ThreadState{Thread: t.Thread, Deleted: t.deleted, DeletedAt: t.deletedAt, RunSkills: map[string][]string{}}
-	st.Thread.ActiveRun, st.Thread.PendingApproval, st.Thread.Goal, st.Thread.LastRun, st.Thread.Unread = nil, nil, nil, nil, false
+	st.Thread.ActiveRun, st.Thread.PendingApproval, st.Thread.LastRun, st.Thread.Unread = nil, nil, nil, false
 	for _, r := range s.runs {
 		if r.ThreadID == id {
 			st.Runs = append(st.Runs, *r)
@@ -96,7 +95,6 @@ func (s *Store) ExportThread(id string) (ThreadState, []*store.Message, bool) {
 	if sum, ok := s.h.summaries[id]; ok {
 		st.Summary = &sum
 	}
-	st.Goal = copyGoal(s.h.goals[id])
 	if fb := s.h.feedback[id]; len(fb) > 0 {
 		st.Feedback = map[string]store.Feedback{}
 		for k, v := range fb {
@@ -148,11 +146,6 @@ func (s *Store) ImportThread(st ThreadState) {
 	delete(s.h.summaries, id)
 	if st.Summary != nil {
 		s.h.summaries[id] = *st.Summary
-	}
-	if st.Goal != nil {
-		s.h.goals[id] = copyGoal(st.Goal)
-	} else {
-		delete(s.h.goals, id)
 	}
 	s.h.feedback[id] = st.Feedback
 	for _, m := range st.Superseded {

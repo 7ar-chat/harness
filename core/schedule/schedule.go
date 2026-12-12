@@ -180,15 +180,6 @@ type Store interface {
 	RunOfThread(ctx context.Context, threadID string) (*Run, error)
 }
 
-// ValidStatus reports whether s is one of the Status constants.
-func ValidStatus(s string) bool {
-	switch s {
-	case StatusRunning, StatusSucceeded, StatusFailed, StatusTimeout, StatusCancelled, StatusSkipped:
-		return true
-	}
-	return false
-}
-
 // Normalize applies the defaults and checks the fields every store requires; whether Cron parses and Timezone exists is
 // the scheduler's to check (it owns the cron library).
 func (s *Schedule) Normalize() error {
