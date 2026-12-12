@@ -163,13 +163,13 @@ With `OPENSANDBOX_CREDENTIAL_PROXY=true`, the egress sidecar adds authentication
 
 ### The sandbox image
 
-`OPENSANDBOX_IMAGE` must provide `bash` 4+, GNU coreutils (`realpath -m -z`, `mv -T`, `stat -c`, `base64 -w0`), `findutils`, `setsid`, and `python3`, with a writable `/workspace`. BusyBox and Alpine images fail those checks. The default `python:3.11-slim` has this required tier, but not `rg`, `git`, poppler or LibreOffice: enough for a tools-only agent, with no document work and no workspace checkpoints.
+`OPENSANDBOX_IMAGE` must provide `bash` 4+, GNU coreutils (`realpath -m -z`, `mv -T`, `stat -c`, `base64 -w0`), `findutils`, `setsid`, and `python3`, with a writable `/workspace`. BusyBox and Alpine images fail those checks. The default `python:3.11-slim` has this required tier, but not `rg` or `git`: enough for a tools-only agent, with no workspace checkpoints.
 
 `sandbox-image/` in the repository holds a complete image and a lifecycle-server configuration:
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | Debian bookworm with Python 3.11, Node 22, LibreOffice, poppler, pandoc, ripgrep, git and the Office and data libraries. Extra CA certificates go in `certs/`; mirrors through build args. |
+| `Dockerfile` | Two targets: `base` (Debian bookworm, Python 3.11, ripgrep, git and the shell tools) and `dev` (base plus Go, Node, make and a C compiler; the default build). Extra CA certificates go in `certs/`; mirrors through build args. |
 | `opensandbox.toml` | Lifecycle server configuration for a local Docker runtime: loopback bind, dropped capabilities, `no-new-privileges`, a pids limit and the `dns+nft` egress sidecar. |
 
 ```bash

@@ -588,7 +588,7 @@ func parseAgents(doc *fileDoc, v any, errf func(string, ...any) error) error {
 			allowed = map[string]string{"model": "EXPLORE_MODEL"}
 		case "compaction":
 			allowed = map[string]string{"model": "COMPACTION_MODEL"}
-		case "title", "goal_judge":
+		case "title":
 			return errf("agents.%s is not available yet: that role uses the model of the run", role)
 		default:
 			return errf("unknown key %q (roles: default, explore, compaction)", "agents."+role)

@@ -7,7 +7,7 @@ The store holds the durable state of the harness: threads, messages, runs, event
 
 | | `memstore` | `filestore` | `pgstore` | `teamstore` | `s3blobs` |
 |---|---|---|---|---|---|
-| Holds | everything | threads, messages, runs, event logs, approvals, goals, feedback, summaries, memory entries | everything | users, projects, members, invites, connectors, audit | artifact contents only |
+| Holds | everything | threads, messages, runs, event logs, approvals, feedback, summaries, memory entries | everything | users, projects, members, invites, connectors, audit | artifact contents only |
 | Survives restart | no | yes | yes | `Mem` with a file: yes; `PG`: yes | yes |
 | Processes | one | one (directory lock) | many | like its backing store | many |
 | Needs | nothing | a directory | Postgres | none, a file or Postgres | an S3-compatible bucket |
@@ -123,7 +123,7 @@ On `Open`, every run that was queued or running when the previous process died i
 
 ### What persists
 
-Threads (title, pin, plan, pending question), messages, runs, event logs, approvals, goals, feedback, summaries, compactions and memory entries are journaled. Artifacts, blobs, workspace git archives and sandbox ids stay in memory, and are rebuilt or recreated on demand.
+Threads (title, pin, plan, pending question), messages, runs, event logs, approvals, feedback, summaries, compactions and memory entries are journaled. Artifacts, blobs, workspace git archives and sandbox ids stay in memory, and are rebuilt or recreated on demand.
 
 <div class="callout note">
 

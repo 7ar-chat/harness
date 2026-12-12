@@ -81,14 +81,13 @@ Besides user commands, the harness runs fixed scripts (first line `# work:<name>
 | `job-start` / `job-wait` / `job-status` / `job-kill` | background jobs | bash, `setsid`, `base64`, `tail -F -s`, `stat -c`, `kill`, fractional `sleep`; optional `pkill` |
 | `sweep` | stale staged uploads and job records | `find -mmin -delete`, `ls -1dt`, `tail -n +N` |
 | `search` | `search_files` | `rg` preferred, else `python3` |
-| `extract` / `render` | `read_file`/`view_file` on PDF and Office | `python3` with `pypdf`, `markitdown`; poppler; LibreOffice |
 | workspace checkpoints | per-thread git history | `git`, `tar`, `gzip` |
 
-Required in every image: a writable `/workspace` (that exact path), `/tmp` and `/skills`, owned by the user commands run as; `bash` 4+ on `PATH`; GNU coreutils (`realpath` with `-m -e -z`, `mv -T`, `stat -c`, `head`, `tail -F -s`, `base64 -w0 -d`, `tr`, `touch`, `sleep` with fractions, and the rest); `findutils`; `setsid`; `python3` 3.8+ with the standard library. Recommended: `ripgrep`, `git`, `tar`, `procps`. Optional for documents: LibreOffice, poppler-utils, pandoc and the Python packages.
+Required in every image: a writable `/workspace` (that exact path), `/tmp` and `/skills`, owned by the user commands run as; `bash` 4+ on `PATH`; GNU coreutils (`realpath` with `-m -e -z`, `mv -T`, `stat -c`, `head`, `tail -F -s`, `base64 -w0 -d`, `tr`, `touch`, `sleep` with fractions, and the rest); `findutils`; `setsid`; `python3` 3.8+ with the standard library. Recommended: `ripgrep`, `git`, `tar`, `procps`.
 
 <div class="callout note">
 
-**BusyBox and Alpine fail.** They lack `realpath -m -z`, `stat -c`, `base64 -w0` and `mv -T`: install GNU coreutils there. The default `OPENSANDBOX_IMAGE` (`python:3.11-slim`) has the required tier but not `rg`, `git`, poppler or LibreOffice: fine for a tools-only agent, no document work and no checkpoints. `sandbox-image/Dockerfile` in the repository satisfies all three tiers. The conformance failures name the missing tool.
+**BusyBox and Alpine fail.** They lack `realpath -m -z`, `stat -c`, `base64 -w0` and `mv -T`: install GNU coreutils there. The default `OPENSANDBOX_IMAGE` (`python:3.11-slim`) has the required tier but not `rg` or `git`: fine for a tools-only agent, no checkpoints. `sandbox-image/Dockerfile` in the repository satisfies both tiers. The conformance failures name the missing tool.
 
 </div>
 

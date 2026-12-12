@@ -56,14 +56,13 @@ Column "Project" says whether `<repo>/.har/config.yml` may set the key (`yes`), 
 | `session_header` | `LLM_SESSION_HEADER` | user | request header that carries the thread id |
 | `cache_ttl` | `LLM_CACHE_TTL` | user | `5m` or `1h` (Anthropic prompt cache) |
 | `timeout_seconds` | `LLM_TIMEOUT_SECONDS` | user | integer |
-| `profile` | `AGENT_PROFILE` | yes | `work`, `coding`, `lean` (the coding agent with shell, read and edit only) or `minimal` |
+| `profile` | `AGENT_PROFILE` | yes | `coding`, the only profile (also the default) |
 | `tools` | `AGENT_TOOLS` | yes | list (`+name`, `-name`, or a bare list that replaces the default set) |
 | `code_checks` | `CODE_CHECKS` | yes | `.ext=command;...` syntax checks after file edits |
 | `context_windows` | `LLM_CONTEXT_WINDOWS` | yes | map `model: tokens` |
 | `reasoning_models` | `LLM_REASONING_MODELS` | yes | list |
 | `vision_models` | `LLM_VISION_MODELS` | yes | list |
 | `model_labels` | `LLM_MODEL_LABELS` | yes | map `model: label` |
-| `prompt_variants` | `LLM_PROMPT_VARIANTS` | yes | map `model: variant` |
 | `presets` | `LLM_PRESETS` | user | the stops of the thinking slider, written as one string |
 | `default_preset` | `LLM_DEFAULT_PRESET` | user | |
 | `providers` | (none) | user | named providers, see [below](#providers) |
@@ -128,7 +127,6 @@ A backend other than the three is refused in the file: `sandbox.backend must be 
 | Key | Environment variable | Project |
 |---|---|---|
 | `skills.dir` | `SKILLS_DIR` | yes |
-| `skills.in_coding` | `SKILLS_IN_CODING` | yes |
 | `memory.write_mode` | `HARNESS_MEMORY_WRITE_MODE` | yes |
 | `memory.delete_mode` | `HARNESS_MEMORY_DELETE_MODE` | yes |
 | `memory.default_scope` | `HARNESS_MEMORY_DEFAULT_SCOPE` | yes |
@@ -138,7 +136,6 @@ A backend other than the three is refused in the file: `sandbox.backend must be 
 | `memory.max_content_bytes` | `HARNESS_MEMORY_MAX_CONTENT_BYTES` | yes |
 | `memory.consolidation_hours` | `HARNESS_MEMORY_CONSOLIDATION_HOURS` | yes |
 | `memory.deleted_retention_days` | `HARNESS_MEMORY_DELETED_RETENTION_DAYS` | yes |
-| `memory.in_coding` | `MEMORY_IN_CODING` | yes |
 
 See [Skills](/docs/concepts/skills/) and [Memory](/docs/concepts/memory/).
 

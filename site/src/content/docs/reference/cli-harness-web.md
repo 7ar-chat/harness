@@ -21,9 +21,9 @@ On start it prints `harness-web: http://<addr>/  (model <id>)` on stdout. Withou
 |---|---|---|
 | `-addr` | `HARNESS_WEB_ADDR`, else `127.0.0.1:8080` | Listen address. |
 | `-model` | `LLM_DEFAULT_MODEL` | Default model id. It must be allowed (`LLM_MODELS`), else `model "<id>" is not allowed (LLM_MODELS)`. |
-| `-local` | off | Work on the current directory: sets `SANDBOX_BACKEND=local` and `AGENT_PROFILE=coding` unless already set, and keeps threads, runs and event logs on disk (`harness.OpenLocalStore`, `LOCAL_STATE_DIR`). |
+| `-local` | off | Work on the current directory: sets `SANDBOX_BACKEND=local` unless already set, and keeps threads, runs and event logs on disk (`harness.OpenLocalStore`, `LOCAL_STATE_DIR`). |
 | `-user` | `local` | Login of the single local user. |
-| `-team` | on when `OIDC_ISSUER` is set or `HARNESS_TEAM=1` | Team mode: OIDC login, projects, shared threads. See [Run team mode](/docs/guides/team-mode/). It also sets `MEMORY_IN_CODING=true` and `HARNESS_MEMORY_EXTRACT=true` unless already set. |
+| `-team` | on when `OIDC_ISSUER` is set or `HARNESS_TEAM=1` | Team mode: OIDC login, projects, shared threads. See [Run team mode](/docs/guides/team-mode/). It also sets `HARNESS_MEMORY_EXTRACT=true` unless already set. |
 | `-dev-users` | off | Team mode on a loopback address without OIDC: act as the user named by the `X-Harness-User` header (development only). |
 
 Exit codes: `0` after a clean shutdown or `-h`, `1` for any startup refusal (`harness-web: <reason>` on stderr), `2` for a flag parse error.

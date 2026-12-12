@@ -3,7 +3,7 @@ title: "Titles, project docs, commands"
 description: "Three small features around a conversation: model-written thread titles, the instruction files (AGENTS.md and friends) loaded into the coding prompt, and custom slash commands."
 ---
 
-Three features make a conversation easier to find and to steer: **titles** name a thread from its first exchange, **project docs** put the repository's and the user's instruction files in front of the coding agent, and **commands** turn markdown files into reusable `/slash` prompts. All three are in the `work` and `coding` [profiles](/docs/concepts/features-profiles/) (commands are a host feature of the TUI and the HTTP API, not a profile feature).
+Three features make a conversation easier to find and to steer: **titles** name a thread from its first exchange, **project docs** put the repository's and the user's instruction files in front of the coding agent, and **commands** turn markdown files into reusable `/slash` prompts. Project docs are in the `coding` [profile](/docs/concepts/features-profiles/); titles are added with `harness.Titles()` (commands are a host feature of the TUI and the HTTP API, not a profile feature).
 
 ## Titles
 
@@ -23,7 +23,7 @@ A thread whose title was not set by the user starts with a title derived from it
 
 ## Project docs
 
-For the **coding** prompt variant (`AGENT_PROFILE=coding`), the `projectdocs` feature reads the instruction files that tell an agent how to build and test a project, and adds them to the system prompt. The other variants get nothing from it. Everything but the user's own file is read through the sandbox, so it works with remote sandboxes.
+The `projectdocs` feature reads the instruction files that tell an agent how to build and test a project, and adds them to the system prompt. Everything but the user's own file is read through the sandbox, so it works with remote sandboxes.
 
 ### What is read
 

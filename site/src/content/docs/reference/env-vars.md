@@ -33,7 +33,6 @@ description: "Every environment variable the harness reads, grouped by prefix, w
 | `LLM_PRESETS` | `fast=gpt-5.6-terra:low,balanced=gpt-5.6-terra:medium,thinking=gpt-5.6-sol:medium,deep=gpt-5.6-sol:high` | The stops of the thinking slider, `id=model:effort,...`. `none` disables it. The built-in value is dropped (and logged) when its models are not in `LLM_MODELS` / `LLM_REASONING_MODELS`; an explicit value is validated strictly |
 | `LLM_DEFAULT_PRESET` | `balanced` | The stop of new threads; must be in `LLM_PRESETS` |
 | `LLM_REASONING_EFFORTS` | `gpt-5.6-sol=none\|low\|medium\|high\|xhigh,gpt-5.6-terra=none\|low\|medium\|high\|xhigh` | `model=effort\|effort,...`: the efforts a model accepts. A reasoning model not listed accepts `minimal`, `low`, `medium`, `high`. Known efforts: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` |
-| `LLM_PROMPT_VARIANTS` | `gpt-5.6-sol=gpt-5.6,gpt-5.6-terra=gpt-5.6` | `model=variant,...` with the variants `coding`, `deepseek`, `default`, `gpt-5.6`. Not listed: `coding` under `AGENT_PROFILE=coding`, `deepseek` for a name containing `deepseek`, else `default`. Under the coding profile the default value is ignored unless the variable is set |
 | `LLM_RESPONSES_MODELS` | `gpt-5.6-sol,gpt-5.6-terra` | Models called through the OpenAI Responses API (`{base}/responses`); `none` sends every model to Chat Completions. Only the `openai` provider has one |
 | `LLM_STREAM_IDLE_SECONDS` | `90` | Longest gap between two chunks of a model stream (at least 1) |
 | `LLM_CALL_MAX_SECONDS` | `1200` | Ceiling of one model call whatever the stream sends (at least 1) |
@@ -48,19 +47,17 @@ See [LLM providers](/docs/integrations/llm-providers/).
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `AGENT_PROFILE` | - (`work`) | `work`, `coding` or `minimal`; else `AGENT_PROFILE must be work, coding or minimal, got "x"` |
-| `AGENT_TOOLS` | - | Comma list over the profile's tools: `+name` adds, `-name` removes, a bare list replaces the set. `memory` stands for the memory tools, `skills` for `load_skill` |
+| `AGENT_PROFILE` | - | `coding` (the only profile) or unset; else `AGENT_PROFILE must be coding, got "x"` |
+| `AGENT_TOOLS` | - | Comma list over the default tools: `+name` adds, `-name` removes, a bare list replaces the set. `memory` stands for the memory tools, `skills` for `load_skill` |
 | `AGENT_MAX_STEPS` | `60` | Model steps per run (values below 1 become 1) |
 | `AGENT_MAX_TOOL_OUTPUT_CHARS` | `30000` | Tool output is cut beyond this |
 | `AGENT_TOOL_OUTPUT_SPILL_CHARS` | `20000` | Longer tool outputs are written to `/workspace/.work/tool-output/`. Must not exceed `AGENT_MAX_TOOL_OUTPUT_CHARS` |
-| `AGENT_PERMISSIONS` | - (`ask` on the local backend) | `ask`, `auto-edit`, `yolo`, `yolo-unsafe` or `readonly`. Applies to the local backend and the coding profile |
+| `AGENT_PERMISSIONS` | - (`ask` on the local backend) | `ask`, `auto-edit`, `yolo`, `yolo-unsafe` or `readonly`. Unset on a remote sandbox: `yolo`, with interactive runs still asking for risky calls |
 | `AGENT_PERMISSIONS_ALLOW` | - | Extra allow rules, separated by newlines or `;;`. Replaces the files' rules when set |
 | `AGENT_PERMISSIONS_ASK` | - | Extra ask rules, same form |
 | `AGENT_PERMISSIONS_DENY` | - | Extra deny rules, same form |
 | `EXPLORE_MODEL` | - (the run's model) | Model of the read-only explore sub-agent; added to `LLM_MODELS` when missing |
-| `CODE_CHECKS` | - | `.ext=command;...` syntax checks run after `write_file` / `edit_file`; `{path}` is the file. On by default with `AGENT_PROFILE=coding` |
-| `SKILLS_IN_CODING` | false | Keep `load_skill` and the skills index in the coding profile when no skill is installed |
-| `MEMORY_IN_CODING` | false | Keep the memory tools and prompt in the coding profile |
+| `CODE_CHECKS` | - | `.ext=command;...` syntax checks run after `write_file` / `edit_file`; `{path}` is the file. Adds to or overrides the built-in checks |
 
 See [Features and profiles](/docs/concepts/features-profiles/) and [Approvals and permissions](/docs/concepts/approvals-permissions/).
 
@@ -87,7 +84,7 @@ See [Compaction](/docs/concepts/compaction/).
 | `OPENSANDBOX_IMAGE` | `python:3.11-slim` | Image of new sandboxes |
 | `OPENSANDBOX_USE_SERVER_PROXY` | `false` | Reach sandboxes through the server's proxy |
 | `OPENSANDBOX_CREDENTIAL_PROXY` | `false` | Create sandboxes with the egress sidecar's credential vault so GitHub authentication is added outside the sandbox. Needs opensandbox-server 0.2.0 or later and egress 1.1.1 or later in dns+nft mode |
-| `SANDBOX_IMAGES` | - | `profile=image,profile=image`: the image a sandbox starts from per agent profile (`AGENT_PROFILE`, `work` when unset). Meaning of the image follows the backend: OpenSandbox container image, E2B template, Daytona snapshot. No entry: the backend default |
+| `SANDBOX_IMAGES` | - | `profile=image,...`: the image a sandbox starts from per agent profile (always `coding`). Meaning of the image follows the backend: an OpenSandbox container image, an E2B template, a Daytona snapshot |
 | `E2B_API_KEY` | - | **secret.** E2B API key for `SANDBOX_BACKEND=e2b`. Unset: the `e2b` entry of `~/.har/auth.json` (`harness auth login e2b`) |
 | `E2B_TEMPLATE`, `E2B_DOMAIN` | `base`, `e2b.app` | E2B template sandboxes start from, and the domain of a self-hosted E2B |
 | `DAYTONA_API_KEY` | - | **secret.** Daytona API key for `SANDBOX_BACKEND=daytona`. Unset: the `daytona` entry of `auth.json` |
@@ -149,7 +146,6 @@ Redis is the shared event log, queue and coordination for several processes ([Re
 | `ARTIFACTS_S3_CREATE_BUCKET` | false | Create the bucket at startup when missing (local RustFS) |
 | `AWS_ACCESS_KEY_ID` | - | **secret.** Access key |
 | `AWS_SECRET_ACCESS_KEY` | - | **secret.** Secret key |
-| `PREVIEW_MAX_CONCURRENCY` | `2` | Office-to-PDF conversions per process |
 | `HARNESS_PURGE_AFTER_DAYS` | `30` | Deleted threads are hard-deleted this many days later (0 or less: never) |
 | `HARNESS_BLOB_GC_GRACE_HOURS` | `24` | A content blob is collected after this many hours without a referencing version (0 or less: 24) |
 | `HARNESS_WORKSPACE_CHECKPOINTS` | `true` | Local Git checkpoint of `/workspace` before every turn, with per-file history, diff and restore |
@@ -227,7 +223,7 @@ See [Run team mode](/docs/guides/team-mode/) and [Security model](/docs/operatio
 
 </div>
 
-`harness-web -local` sets `SANDBOX_BACKEND=local` and `AGENT_PROFILE=coding`, and `-team` sets `MEMORY_IN_CODING=true` and `HARNESS_MEMORY_EXTRACT=true`, each only when the variable is not already set.
+`harness-web -local` sets `SANDBOX_BACKEND=local`, and `-team` sets `HARNESS_MEMORY_EXTRACT=true`, each only when the variable is not already set.
 
 ## OIDC_*
 

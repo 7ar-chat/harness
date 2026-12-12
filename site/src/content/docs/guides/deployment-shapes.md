@@ -46,7 +46,7 @@ cfg, _ := config.Load() // LLM_*, SANDBOX_*, OPENSANDBOX_*, MAX_SANDBOXES_PER_US
 h, err := harness.New(harness.Options{
 	Config:   cfg,
 	Store:    durableStore, // nil: memory, lost on restart; filestore.Open(dir) for one node
-	Features: append(harness.ProfileWork(), ordersFeature(db)),
+	Features: append(harness.ProfileCoding(), ordersFeature(db)),
 })
 go h.Run(ctx) // executes queued runs in this process
 
@@ -94,7 +94,7 @@ h, err := harness.New(harness.Options{
 	Config:   cfg,
 	Store:    store,
 	Infra:    &infra,
-	Features: append(harness.ProfileWork(), ordersFeature(db)), // identical on both sides
+	Features: append(harness.ProfileCoding(), ordersFeature(db)), // identical on both sides
 })
 ```
 

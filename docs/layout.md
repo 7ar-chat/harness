@@ -32,7 +32,7 @@ adapters/                      implementations of the ports
   sandbox/{local,opensandbox,backends}   your machine (trusted), OpenSandbox (remote), the SANDBOX_BACKEND registry
   blobs/s3blobs/               S3-compatible blob store
 features/                      optional capabilities a host switches on (never import each other)
-  permissions/ projectdocs/ explore/ plan/ mcp/ memory/ skills/ goals/ titles/ verify/ artifacts/ (+ artifacts/workspace)
+  permissions/ projectdocs/ explore/ plan/ mcp/ memory/ skills/ titles/ artifacts/ (+ artifacts/workspace)
   executors/ (run_executor: external coding-agent CLIs in the sandbox)
   factory/{tasks,triggers,delegate,forge,review,budget,policy,lessons}   the agent factory (one unit; see docs/factory.md); forge holds the GitHub, GitLab and Gitea providers behind factory.Forge
   workflows/                   the engine of workflow runs over the factory's tasks (docs/workflows.md)

@@ -44,7 +44,7 @@ ss.Delete(ctx, "alice", threadID)
 
 `adapters/store/filestore` wraps the in-memory store and appends every change to
 `<dir>/journal.jsonl` (JSON lines, upsert records, one `write(2)` per batch). Threads, messages,
-runs, plans, summaries, compactions, goals, approvals and event logs persist; artifacts, blobs
+runs, plans, summaries, compactions, approvals and event logs persist; artifacts, blobs
 and sandbox ids stay in memory. A `kill -9` loses nothing and can only tear the last
 line, which is cut at the next start; fsync happens every 500 ms and on `Close` (`SyncAlways` /
 `SyncNever` via `filestore.Open(dir, filestore.Options{…})`). Runs that were in flight when the

@@ -30,7 +30,7 @@ bin/harness-web -local        # UI on http://127.0.0.1:8080</code></pre>
         <h3>4. Inside your own app</h3>
 <pre><code>h, _ := harness.New(harness.Options&#123;Config: cfg&#125;)
 go h.Run(ctx)
-run, _ := h.Send(ctx, "alice", th.ID, "Make a chart of …", opts)
+run, _ := h.Send(ctx, "alice", th.ID, "Fix the failing test", opts)
 for ev := range h.Events(ctx, run.ID, 0) &#123; … &#125;</code></pre>
       </div>
     </div>

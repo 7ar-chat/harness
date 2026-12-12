@@ -99,7 +99,6 @@ The smaller modules are released with the root module and can be used on their o
 | `github.com/7ar-chat/harness/features/artifacts/workspace` | `root` | Git history of a thread's `/workspace`: checkpoints, diffs, restores. |
 | `github.com/7ar-chat/harness/features/commands` | `root` | Custom commands: markdown prompt templates invoked by name. |
 | `github.com/7ar-chat/harness/features/explore` | `root` | The `explore` tool: a read-only sub-agent. |
-| `github.com/7ar-chat/harness/features/goals` | `root` | A goal per thread, judged after each run, continued while unmet. |
 | `github.com/7ar-chat/harness/features/mcp` | `root` | Exposes the tools of configured MCP servers (behind `mcpfeature`). |
 | `github.com/7ar-chat/harness/features/memory` | `root` | Long-term memory service: entries, search, write policy, recall, consolidation. |
 | `github.com/7ar-chat/harness/features/memory/memorytools` | `root` | The `memory_*` tools backed by the memory service. |
@@ -107,10 +106,8 @@ The smaller modules are released with the root module and can be used on their o
 | `github.com/7ar-chat/harness/features/plan` | `root` | The agent tools `update_plan` and `ask_user`. |
 | `github.com/7ar-chat/harness/features/projectdocs` | `root` | `AGENTS.md` and other agents' instruction files in the prompt. |
 | `github.com/7ar-chat/harness/features/skills` | `root` | Skill registry: `SKILL.md` folders. |
-| `github.com/7ar-chat/harness/features/skills/skillsfs` | `root` | The embedded built-in skills. |
 | `github.com/7ar-chat/harness/features/skills/skilltools` | `root` | The `load_skill` tool. |
 | `github.com/7ar-chat/harness/features/titles` | `root` | Short model-written thread titles. |
-| `github.com/7ar-chat/harness/features/verify` | `root` | Runs the checkers of deliverables written under `/workspace/outputs/`. |
 
 ### Hosts
 

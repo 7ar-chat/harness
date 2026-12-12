@@ -3,12 +3,12 @@ title: The store
 description: "What the harness persists and where (threads, runs, messages, events and more), the store interfaces, and the three backends: memory by default, a local file journal, Postgres."
 ---
 
-The **store** is the persistence port of the harness: threads, runs, messages and the event log of each run, plus the data of the optional capabilities (artifacts, plans, goals, approvals, memory). You pass one as `Options.Store`; with none, `harness.New` uses an in-memory store. Choose by how many processes you run and whether a restart may lose conversations:
+The **store** is the persistence port of the harness: threads, runs, messages and the event log of each run, plus the data of the optional capabilities (artifacts, plans, approvals, memory). You pass one as `Options.Store`; with none, `harness.New` uses an in-memory store. Choose by how many processes you run and whether a restart may lose conversations:
 
 | Backend | Package | Use it for | Survives a restart | Several processes |
 |---|---|---|---|---|
 | Memory (default) | `adapters/store/memstore` | tests, demos, a throwaway process | no | no |
-| File journal | `adapters/store/filestore` | CLI, TUI, desktop, a single-node server | threads, messages, runs, events, approvals, goals, memory | no (one process per directory) |
+| File journal | `adapters/store/filestore` | CLI, TUI, desktop, a single-node server | threads, messages, runs, events, approvals, memory | no (one process per directory) |
 | Postgres | `adapters/store/pgstore` | web plus workers, production | everything | yes |
 
 Which backend a deployment uses is also a [deployment shape](/docs/guides/deployment-shapes/); the connection details are on [Stores](/docs/integrations/stores/).
@@ -20,7 +20,7 @@ The ports live in `core/store`. A package asks for the smallest interface it use
 | Interface | Holds |
 |---|---|
 | `store.Store` | The core: threads, runs, messages, the event journal (`AppendEvents`, `ListEvents`, `LastEvent`), run claiming and heartbeats, `InterruptStaleRuns`. Everything the engine needs to run a conversation. |
-| `store.Full` | `Store` plus the stores of the optional capabilities: artifacts and blobs, skills, plans/goals/feedback (`HarnessStore`), approvals, memory, notifications. Memory, file and Postgres backends implement it. |
+| `store.Full` | `Store` plus the stores of the optional capabilities: artifacts and blobs, skills, plans and feedback (`HarnessStore`), approvals, memory, notifications. Memory, file and Postgres backends implement it. |
 | `harness.Store` | `store.Full` plus `sandbox.Store` (thread to sandbox mapping) and `store.WorkspaceGitStore`. This is the type of `Options.Store`. |
 
 `store.Full` holds the types of every capability, so a feature cannot bring its own tables without a change to `core/store` ([Known gaps](https://github.com/7ar-chat/harness/blob/main/docs/architecture.md#known-gaps) in the architecture notes). A feature that needs more than `store.Store` asks for it with `harness.StoreAs[T](b)`, which fails `New` with `feature "x" needs a store implementing <type>` if the store lacks it, for instance a custom store passed as `Options.Store` that omits an extension.
@@ -134,7 +134,7 @@ Deleting a thread is a soft delete; the retention job hard-deletes it later.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HARNESS_PURGE_AFTER_DAYS` | `30` | Deleted threads are hard-deleted this many days after deletion, with their runs, messages, events, artifacts, goals and feedback. `<= 0` disables the purge. |
+| `HARNESS_PURGE_AFTER_DAYS` | `30` | Deleted threads are hard-deleted this many days after deletion, with their runs, messages, events, artifacts and feedback. `<= 0` disables the purge. |
 | `HARNESS_BLOB_GC_GRACE_HOURS` | `24` | A content blob is only deleted after it has had no artifact version referencing it for this long. |
 | `APPROVAL_TTL_HOURS` | `72` | A pending approval older than this expires (a job runs every minute). |
 | `HARNESS_MEMORY_DELETED_RETENTION_DAYS` | `30` | Deleted memory entries are purged after this many days. |

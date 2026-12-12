@@ -99,7 +99,7 @@ project file is an error naming the file, the key and where it belongs (`~/.har/
 | `provider: <name>`: one you defined, or `openai` / `anthropic` | `providers` (any definition), `base_url`, `api_key_env`, `api_key` |
 | `default_model`, `explore_model`, `limits.compaction_model` and the `agents:` section, each checked against **your** model list | `models`, `presets`, `default_preset` (which models exist) |
 | `profile`, `tools`, `code_checks` | `session_header`, `cache_ttl`, `timeout_seconds` |
-| `limits.*`, `skills.*`, `memory.*`, `context_windows`, `prompt_variants`, ... | the whole `sandbox:` section (`backend`, `url`, `image`, `api_key_env`, `workspace`, `egress_*`, limits ...) and `env:` |
+| `limits.*`, `skills.*`, `memory.*`, `context_windows`, ... | the whole `sandbox:` section (`backend`, `url`, `image`, `api_key_env`, `workspace`, `egress_*`, limits ...) and `env:` |
 | `permissions`: `ask`, `deny` and a `mode` as strict as yours or stricter | `mcp.allow_stdio` |
 | instruction files, skills, nested `AGENTS.md` (data, as before) | `permissions.allow` and looser modes (unless trusted), MCP servers (unless trusted) |
 
@@ -143,10 +143,10 @@ Maps roles to the model (and profile) they use; it is allowed in both files, and
 | Key | Sets | Notes |
 |---|---|---|
 | `agents.default.model` | `LLM_DEFAULT_MODEL` | the model of new runs |
-| `agents.default.profile` | `AGENT_PROFILE` | `work`, `coding`, `lean` (the coding agent with shell, read and edit only) or `minimal` |
+| `agents.default.profile` | `AGENT_PROFILE` | `coding`, the only profile (also the default) |
 | `agents.explore.model` | `EXPLORE_MODEL` | the read-only explore sub-agent |
 | `agents.compaction.model` | `COMPACTION_MODEL` | summarising old context |
-| `agents.title`, `agents.goal_judge`, `agents.default.reasoning_effort` | | not available yet (the title and goal-judge calls use the model of the run; the effort comes from `default_preset`): rejected |
+| `agents.title`, `agents.default.reasoning_effort` | | not available yet (the title call uses the model of the run; the effort comes from `default_preset`): rejected |
 
 ```yaml
 # <repo>/.har/config.yml
@@ -179,12 +179,12 @@ This table is the schema of the **user file**; a project file accepts the subset
 | `session_header` | `LLM_SESSION_HEADER` | |
 | `cache_ttl` | `LLM_CACHE_TTL` | `5m` or `1h` |
 | `timeout_seconds` | `LLM_TIMEOUT_SECONDS` | |
-| `profile` | `AGENT_PROFILE` | `work`, `coding`, `lean` (the coding agent with shell, read and edit only) or `minimal` |
+| `profile` | `AGENT_PROFILE` | `coding`, the only profile (also the default) |
 | `tools` | `AGENT_TOOLS` | list (`+name`, `-name`) |
 | `code_checks` | `CODE_CHECKS` | |
 | `context_windows` | `LLM_CONTEXT_WINDOWS` | map `model: tokens` |
 | `reasoning_models`, `vision_models` | `LLM_REASONING_MODELS`, `LLM_VISION_MODELS` | lists |
-| `model_labels`, `prompt_variants` | `LLM_MODEL_LABELS`, `LLM_PROMPT_VARIANTS` | maps |
+| `model_labels` | `LLM_MODEL_LABELS` | map |
 | `presets`, `default_preset` | `LLM_PRESETS`, `LLM_DEFAULT_PRESET` | |
 | `limits.max_steps` | `AGENT_MAX_STEPS` | |
 | `limits.max_tool_output_chars`, `limits.tool_output_spill` | `AGENT_MAX_TOOL_OUTPUT_CHARS`, `AGENT_TOOL_OUTPUT_SPILL_CHARS` | |
@@ -195,13 +195,13 @@ This table is the schema of the **user file**; a project file accepts the subset
 | `sandbox.use_server_proxy`, `sandbox.credential_proxy`, `sandbox.timeout_seconds`, `sandbox.command_timeout`, `sandbox.cpu`, `sandbox.memory` | `OPENSANDBOX_USE_SERVER_PROXY`, `OPENSANDBOX_CREDENTIAL_PROXY`, `SANDBOX_TIMEOUT_SECONDS`, `SANDBOX_COMMAND_TIMEOUT_SECONDS`, `SANDBOX_CPU`, `SANDBOX_MEMORY` | `credential_proxy` keeps the project's GitHub token outside the sandbox, see [docs/sandbox-adapters.md](sandbox-adapters.md) |
 | `sandbox.egress_allowlist`, `sandbox.egress_unrestricted`, `sandbox.max_sandboxes_per_user` | `SANDBOX_EGRESS_ALLOWLIST`, `SANDBOX_EGRESS_UNRESTRICTED`, `MAX_SANDBOXES_PER_USER` | |
 | `sandbox.workspace`, `sandbox.state_dir` | `LOCAL_WORKSPACE`, `LOCAL_STATE_DIR` | local backend |
-| `sandbox.images` | `SANDBOX_IMAGES` | map `profile: image` (env: `work=harness-office,coding=base`): the image sandboxes start from for the agent profile in use (`AGENT_PROFILE`, `work` when unset), whichever backend: an OpenSandbox container image, an E2B template, a Daytona snapshot. A profile without an entry uses the backend's default (`OPENSANDBOX_IMAGE`, `E2B_TEMPLATE`, `DAYTONA_SNAPSHOT`) |
+| `sandbox.images` | `SANDBOX_IMAGES` | map `profile: image` (env: `coding=harness-dev`): the image sandboxes start from for the agent profile (always `coding`), whichever backend: an OpenSandbox container image, an E2B template, a Daytona snapshot. A profile without an entry uses the backend's default (`OPENSANDBOX_IMAGE`, `E2B_TEMPLATE`, `DAYTONA_SNAPSHOT`) |
 | `sandbox.e2b_template`, `sandbox.e2b_domain` | `E2B_TEMPLATE`, `E2B_DOMAIN` | e2b backend: the template sandboxes start from (default `base`), a self-hosted E2B domain. The key is `E2B_API_KEY` or `harness auth login e2b`, never this file |
 | `sandbox.daytona_url`, `sandbox.daytona_target`, `sandbox.daytona_snapshot` | `DAYTONA_API_URL`, `DAYTONA_TARGET`, `DAYTONA_SNAPSHOT` | daytona backend. The key is `DAYTONA_API_KEY` or `harness auth login daytona` |
 | `permissions.mode` | `AGENT_PERMISSIONS` | `ask`, `auto-edit`, `yolo`, `yolo-unsafe`, `readonly` |
 | `permissions.allow`, `.ask`, `.deny` | `AGENT_PERMISSIONS_ALLOW`, `_ASK`, `_DENY` | lists of rules, merged across the files |
-| `skills.dir`, `skills.in_coding` | `SKILLS_DIR`, `SKILLS_IN_CODING` | |
-| `memory.write_mode`, `.delete_mode`, `.default_scope`, `.embedding_backend`, `.recall_injection`, `.max_entries`, `.max_content_bytes`, `.consolidation_hours`, `.deleted_retention_days`, `.in_coding` | `HARNESS_MEMORY_*`, `MEMORY_IN_CODING` | |
+| `skills.dir` | `SKILLS_DIR` | |
+| `memory.write_mode`, `.delete_mode`, `.default_scope`, `.embedding_backend`, `.recall_injection`, `.max_entries`, `.max_content_bytes`, `.consolidation_hours`, `.deleted_retention_days` | `HARNESS_MEMORY_*` | |
 | `mcp.servers` | `MCP_SERVERS` (merged) | map `name: {command,args,env}` or `{type,url,headers,tools}` |
 | `mcp.allow_stdio` | `HARNESS_MCP_STDIO` | `true`; **user file only** (a project file that sets it is an error) |
 | `agents.<role>.<key>` | see above | roles `default`, `explore`, `compaction` |
@@ -429,13 +429,11 @@ benchmarks and the end-to-end suite read. Each is listed once, with what it does
 |---|---|
 | `E2E_POSTGRES` | `host:port:user:password:database`: `npm run e2e` (web) runs the whole app on that Postgres instead of its file stores |
 | `HARNESS_TEST_S3_ENDPOINT`, `HARNESS_TEST_S3_ACCESS_KEY`, `HARNESS_TEST_S3_SECRET_KEY` | an S3-compatible store for the S3 tests; they are skipped without them |
-| `HARNESS_TEST_PYTHON` | the `python3` (with openpyxl, python-docx and lxml) the document-skill tests use |
 | `HARNESS_EVAL_EMBEDDING_KEY`, `HARNESS_EVAL_EMBEDDING_MODEL` | an embeddings API for the memory retrieval evaluation against a real model |
 | `HARNESS_PROMPT_DUMP` | a directory: the prompt-variant test writes the rendered prompts there, to measure them |
 | `PROMPTSIZE_PROFILE` | the profile whose prompt size the prompt-size test measures (default `coding`) |
 | `LLMTEST_CHAT_ONLY` | set: the test model rig answers without tool calls |
 | `HARNESS_FAKE_MCP`, `FAKE_MCP_FLAG` | make the MCP test binary act as a fake MCP server, and the flag it echoes back |
-| `CHECK_LOG` | the file the verification test checkers append their calls to |
 | `BENCH_TASKS`, `BENCH_TIER`, `BENCH_OUT`, `BENCH_MIN_PASS`, `BENCH_NO_CACHE_KEY` | the live benchmark: the tasks (comma separated) or tier to run, the JSON report to write, the number of passes required (default 0), and `1` to not send a prompt-cache key |
 | `TERM_PROGRAM` | read by the terminal UI to tell which terminal it runs in (set by the terminal itself) |
 | `WEBSITE_ADDR`, `WEBSITE_DATA_DIR` | the example website: its listen address (default `:8080`) and the directory it keeps its data in |

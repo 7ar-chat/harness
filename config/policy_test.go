@@ -84,7 +84,6 @@ func TestAProjectSelectsAmongTheModelsTheUserConfigured(t *testing.T) {
 		{"unknown provider", "provider: evil\n", nil, []string{`provider "evil"`, "is not configured by you", "providers.evil", "~/.har/config.yml"}},
 		{"builtin provider", "provider: anthropic\n", func(c *config.Config) bool { return c.LLMProvider == "anthropic" }, nil},
 		{"title role", "agents:\n  title: {model: big}\n", nil, []string{"agents.title is not available yet"}},
-		{"goal_judge role", "agents:\n  goal_judge: {model: big}\n", nil, []string{"agents.goal_judge is not available yet"}},
 		{"reasoning_effort", "agents:\n  default: {reasoning_effort: high}\n", nil, []string{"agents.default.reasoning_effort is not available yet"}},
 		{"unknown role", "agents:\n  planner: {model: big}\n", nil, []string{`"agents.planner"`}},
 		{"unknown agent key", "agents:\n  explore: {temperature: 1}\n", nil, []string{`"agents.explore.temperature"`}},

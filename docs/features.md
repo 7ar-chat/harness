@@ -15,7 +15,6 @@ Skills are discovered from, lowest to highest precedence (a later source replace
 
 | Source | Where | Notes |
 | --- | --- | --- |
-| `builtin` | embedded in the binary (`features/skills/skillsfs/builtin`) | `docx`, `pptx`, `xlsx`, `pdf`, `charts`; `Options.BuiltinSkills` replaces them |
 | `extra` | `Options.ExtraSkills` (an `fs.FS`) | the embedding product's own skills |
 | `user` | `SKILLS_DIR`, `~/.har/skills`, `~/.agents/skills`, `~/.claude/skills` (in that order) | one folder per skill; the last two only with the local backend |
 | `project` | `<repo>/.har/skills`, `<repo>/.agents/skills`, `<repo>/.claude/skills` (in that order) | the host's repository with the local backend; with a remote backend the sandbox's own `/workspace/.har/skills`, `.agents/skills`, `.claude/skills`, read through the sandbox API per thread and merged over the global skills for that thread's runs. Fenced as untrusted text; symbolic links are not followed; at most 64 skills of 500 files / 8 MiB each |
@@ -29,7 +28,7 @@ Skills are discovered from, lowest to highest precedence (a later source replace
 
 The folder name is the skill name. `RunOptions.Skills: []string{"release-notes"}` attaches a skill to a
 run (its `SKILL.md` goes into the system prompt and its files are installed before the first sandbox
-command); the built-ins are only listed and installed on demand. An optional `requires: [other-skill]`
+command). No skill is built in. An optional `requires: [other-skill]`
 frontmatter list installs dependencies with a skill. Packages are validated (entry count, depth, file
 and total size, safe paths) when loaded; an invalid folder is logged and skipped.
 
@@ -37,25 +36,25 @@ and total size, safe paths) when loaded; an invalid folder is logged and skipped
 
 `harness.New` builds a small core (store, models, sandboxes, infrastructure, the agent loop, the runtime) and
 installs **features** on top of it. A feature is a set of tools, prompt sections, hooks and jobs that belong
-together. A host chooses its set with `Options.Features`; left nil, the profile named by `AGENT_PROFILE` is used.
+together. A host chooses its set with `Options.Features`; left nil, the one built-in profile is used.
 
 | Profile | Constructor | Features (in order) |
 |---|---|---|
-| work (default) | `harness.ProfileWork()` | Sandbox, Codecheck(false), Skills, MCP, Plan, ProjectDocs, Artifacts, Workspace, Titles, Verify, Goals, Memory, ToolProfile(false), Permissions(false) |
-| coding | `harness.ProfileCoding()` | the same with Codecheck(true), Explore, ToolProfile(true), Permissions(true) |
-| minimal | `harness.ProfileMinimal()` | Sandbox, Plan |
+| coding | `harness.ProfileCoding()` | Sandbox, Codecheck, MCP, ProjectDocs, ToolProfile, Permissions |
 
-`AGENT_PROFILE=work|coding|minimal` picks the profile when `Options.Features` is nil; the tool list and prompt
-of work and coding are byte-identical to what they were before features existed. Features install in list
-order, and that order is the order of tools and prompt sections. A feature that builds on another says so
-(`Workspace` needs `Artifacts`, `Explore` and `Codecheck` need `Sandbox`) and `New` fails with a clear error
-if it is missing or listed twice.
+The model's tools are `execute_command` (with `job_output` and `job_kill`), `read_file` and `edit_file`;
+`AGENT_TOOLS` adds or removes some. Everything else is composed on top. `harness-web` and `harness-worker` add
+Explore, Skills, Plan (with `ask_user` and `update_plan`), Artifacts, Workspace, Titles, Memory, Browser and Roles
+(`app/product/features.go`).
 
-Compose your own set from the constructors (`Sandbox()`, `Skills()`, `Memory()`, `Goals()`...), drop what you
-do not want, add your own:
+Features install in list order, and that order is the order of tools and prompt sections. A feature that builds
+on another says so (`Workspace` needs `Artifacts`, `Explore` and `Codecheck` need `Sandbox`) and `New` fails with
+a clear error if it is missing or listed twice.
+
+Compose your own set from the constructors (`Sandbox()`, `Skills()`, `Memory()`, `Plan()`...), add your own:
 
 ```go
-features := append(harness.ProfileMinimal(), harness.Memory(), harness.Titles(), myAudit)
+features := append(harness.ProfileCoding(), harness.Memory(), harness.Titles(), myAudit)
 h, err := harness.New(harness.Options{Config: cfg, Features: features})
 ```
 
@@ -75,9 +74,9 @@ contributes:
 | Builder method | Contributes |
 |---|---|
 | `AddTools(providers...)`, `WrapTools(f)` | tool providers; a wrapper over the whole registry (filters, auditing) |
-| `Section(f)`, `ContextSection(f)`, `TailSection(f)` | static prompt section; dynamic section in the final context block; per-run reminder at the end of each request |
+| `Section(f)`, `ContextSection(f)` | static prompt section; dynamic section in the final context block |
 | `BeforeTool(h)`, `ToolHook(h)`, `RunStart(h)`, `StepNote(f)` | gate tool calls; observe tool results; run before a run's first step; add a `<system-reminder>` note to the next model call when news appears mid-run (not persisted) |
-| `SetAnswers`, `SetImages`, `SetChecker`, `Configure(f)` | final-answer review, image attachment, deliverable checker (one each); a free-form mutator of `agent.Harness` |
+| `SetAnswers`, `SetImages`, `Configure(f)` | final-answer review, image attachment (one each); a free-form mutator of `agent.Harness` |
 | `EndOfRun(h)`, `Job(j)`, `SetPurger(p)`, `Background(f)` | end-of-run `runtime.Hook`; periodic job (run by one runtime at a time); retention job; goroutine started once `New` succeeded |
 | `SandboxTools(f)`, `PrepareSandbox(f)`, `OnSandboxCreate(f)` | chain onto the sandbox tools' options (`OnAcquire`, `BeforeCommand`, `CheckWrite`...); run when a sandbox is created |
 | `RequireSandbox()`, `Require(names...)`, `StoreAs[T](b)` | fail with a clear error when no backend is configured, a feature is missing, or the store lacks an extension |
@@ -85,7 +84,7 @@ contributes:
 | `After(f)` | run once every feature is installed |
 
 The built-in features publish their services on the builder (`b.Artifacts`, `b.Workspace`, `b.Skills`,
-`b.Installer`, `b.Memory`, `b.Verifier`; nil until installed). The wiring of the built-ins lives in
+`b.Installer`, `b.Memory`; nil until installed). The wiring of the built-ins lives in
 `features_core.go` and `features_state.go`; they use the same `Builder` a host's feature does. Example, a tool
 plus a prompt section plus a hook (this is `TestACustomFeatureAddsAToolAPromptSectionAndAHook`):
 
@@ -96,7 +95,7 @@ ping := harness.FeatureFunc("ping", func(b *harness.Builder) error {
 	b.ToolHook(auditHook) // agent.ToolHook: AfterTool(ctx, run, toolCallID, toolName)
 	return nil
 })
-h, err := harness.New(harness.Options{Config: cfg, Features: append(harness.ProfileMinimal(), ping)})
+h, err := harness.New(harness.Options{Config: cfg, Features: append(harness.ProfileCoding(), ping)})
 ```
 
 ## Agent factory

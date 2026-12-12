@@ -97,7 +97,7 @@ The user (the user file, the environment, the flags) owns every endpoint, key an
 | `provider`: one you defined, or `openai` / `anthropic` | `providers`, `base_url`, `api_key_env`, `api_key` |
 | `default_model`, `explore_model`, `limits.compaction_model` and the `agents:` section, each checked against your model list | `models`, `presets`, `default_preset`, `discover_models` |
 | `profile`, `tools`, `code_checks` | `session_header`, `cache_ttl`, `timeout_seconds` |
-| `limits.*`, `skills.*`, `memory.*`, `context_windows`, `reasoning_models`, `vision_models`, `model_labels`, `prompt_variants`, `mcp.call_timeout_seconds` | the whole `sandbox:` section and `env:` |
+| `limits.*`, `skills.*`, `memory.*`, `context_windows`, `reasoning_models`, `vision_models`, `model_labels`, `mcp.call_timeout_seconds` | the whole `sandbox:` section and `env:` |
 | `permissions`: `ask`, `deny`, and a `mode` as strict as yours or stricter | `mcp.allow_stdio` |
 | `permissions.allow`, looser modes and `mcp.servers` only when the project is [trusted](#trust) | |
 
@@ -153,11 +153,11 @@ Modes rank from strictest to loosest: `readonly`, `ask` (also the empty mode), `
 | Key | Sets | Notes |
 |---|---|---|
 | `agents.default.model` | `LLM_DEFAULT_MODEL` | the model of new runs |
-| `agents.default.profile` | `AGENT_PROFILE` | `work`, `coding`, `lean` (the coding agent with shell, read and edit only) or `minimal` |
+| `agents.default.profile` | `AGENT_PROFILE` | `coding`, the only profile (also the default) |
 | `agents.explore.model` | `EXPLORE_MODEL` | the read-only explore sub-agent |
 | `agents.compaction.model` | `COMPACTION_MODEL` | summarising old context |
 
-Other roles are refused: `agents.title` and `agents.goal_judge` fail with `agents.<role> is not available yet: that role uses the model of the run`, `agents.default.reasoning_effort` with `... is not available yet: choose a preset (default_preset) in your user file`, any other role with `unknown key "agents.foo" (roles: default, explore, compaction)`.
+Other roles are refused: `agents.title` fails with `agents.<role> is not available yet: that role uses the model of the run`, `agents.default.reasoning_effort` with `... is not available yet: choose a preset (default_preset) in your user file`, any other role with `unknown key "agents.foo" (roles: default, explore, compaction)`.
 
 ```yaml
 # <repo>/.har/config.yml

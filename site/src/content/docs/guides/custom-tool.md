@@ -87,7 +87,7 @@ func main() {
 	h, err := harness.New(harness.Options{
 		Config:   cfg,
 		Models:   llmtest.Factory{M: model},
-		Features: harness.ProfileMinimal(),
+		Features: harness.ProfileCoding(),
 		Tools:    []tools.Provider{orderTools{memOrders{"alice/A-1042": "shipped 2026-10-20"}}},
 	})
 	check(err)

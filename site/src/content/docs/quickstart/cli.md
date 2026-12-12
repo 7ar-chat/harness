@@ -21,7 +21,7 @@ The key goes to `~/.har/auth.json` (mode 0600, in a 0700 directory), never into 
 A typical terminal setup for a coding agent on this machine, with everything in the environment:
 
 ```bash
-AGENT_PROFILE=coding SANDBOX_BACKEND=local LLM_PROVIDER=anthropic \
+SANDBOX_BACKEND=local LLM_PROVIDER=anthropic \
 LLM_MODELS=claude-sonnet-5-5 LLM_DEFAULT_MODEL=claude-sonnet-5-5 harness
 ```
 

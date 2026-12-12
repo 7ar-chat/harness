@@ -21,7 +21,7 @@ harness-web: http://127.0.0.1:8080/  (model gpt-5.6-terra)
 
 The model shown is `-model` or `LLM_DEFAULT_MODEL`; configure the provider like the CLI does ([config.yml](/docs/reference/config-yml/) or `LLM_*` variables, key from `harness auth login` or `LLM_API_KEY`). Open the URL in a browser.
 
-`-local` sets `SANDBOX_BACKEND=local` and `AGENT_PROFILE=coding` unless they are already set, and keeps sessions on disk (`LOCAL_STATE_DIR`, default `~/.har/sessions`). The agent's commands then run on your machine with your rights.
+`-local` sets `SANDBOX_BACKEND=local` unless it is already set, and keeps sessions on disk (`LOCAL_STATE_DIR`, default `~/.har/sessions`). The agent's commands then run on your machine with your rights.
 
 <div class="callout warning">
 

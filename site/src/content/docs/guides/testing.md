@@ -51,7 +51,7 @@ func New(cfg *config.Config, models llm.Factory, backend sandbox.Backend, orders
 		Config:   cfg,
 		Models:   models,
 		Backend:  backend,
-		Features: harness.ProfileWork(),
+		Features: append(harness.ProfileCoding(), harness.Titles()),
 		Tools:    []tools.Provider{orderTools{orders}},
 	})
 }
@@ -292,7 +292,7 @@ The last test above uses `Err`: the run ends with `RUN_ERROR` as its terminal ev
 
 <div class="callout note">
 
-**Script by call, not by position, when the profile has more than one model call per run.** The work profile also generates a thread title with a model call that has no tools. `NewFunc` with the `len(c.Tools) == 0` branch (as in `callThenAnswer`) keeps the script stable; with `llmtest.New` the title call would consume a turn meant for the agent. `ProfileMinimal` has no title call.
+**Script by call, not by position, when the profile has more than one model call per run.** With `Titles()`, the harness also generates a thread title with a model call that has no tools. `NewFunc` with the `len(c.Tools) == 0` branch (as in `callThenAnswer`) keeps the script stable; with `llmtest.New` the title call would consume a turn meant for the agent. `ProfileCoding` alone has no title call.
 
 </div>
 

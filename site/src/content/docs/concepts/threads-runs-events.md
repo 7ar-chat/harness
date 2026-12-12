@@ -149,8 +149,8 @@ The types live in `core/store`. Every method on the facade takes the user's logi
 
 | Type | What it is | Fields worth knowing |
 |---|---|---|
-| `store.Thread` | A conversation. | `ID`, `UserLogin`, `Title`, `ActiveRun` (the queued or running run, if any), `Plan`, `Goal`, `PendingQuestion`, `PendingApproval` |
-| `store.Run` | One execution on a thread. | `Status`, `Kind` (`chat`, `goal`, `compact`), `Model`, `Sandbox`, `Mode`, `Error`/`ErrorCode`, `LastSeq`, `RuntimeID`, `HeartbeatAt` |
+| `store.Thread` | A conversation. | `ID`, `UserLogin`, `Title`, `ActiveRun` (the queued or running run, if any), `Plan`, `PendingQuestion`, `PendingApproval` |
+| `store.Run` | One execution on a thread. | `Status`, `Kind` (`chat`, `compact`), `Model`, `Sandbox`, `Mode`, `Error`/`ErrorCode`, `LastSeq`, `RuntimeID`, `HeartbeatAt` |
 | `store.Message` | A persisted chat message. | `Role` (`user`, `assistant`, `tool`, `reasoning`), `Content`, `ToolCalls`, `ToolCallID`, `Position`, `RunID` |
 | `store.Event` | One persisted AG-UI event of a run. | `Seq`, `Type`, `Data` (the full event JSON) |
 
@@ -193,7 +193,7 @@ A run's log is a sequence of [AG-UI](https://docs.ag-ui.com) events: JSON object
 | Tools | `TOOL_CALL_START`, `TOOL_CALL_ARGS`, `TOOL_CALL_END`, `TOOL_CALL_RESULT` |
 | Other | `STATE_SNAPSHOT`, `CUSTOM` |
 
-`CUSTOM` events carry a `name` and a `value`. The names defined as constants are `work.tool_output` (live output of a running tool), `work.steer`, `work.usage`, `work.subagent`, `work.compaction`, `work.title`, `work.goal`, `work.memory`, `work.approval` and `work.retry` (a model call is being retried). Features add their own, such as artifact and verification events; a client should ignore names it does not know.
+`CUSTOM` events carry a `name` and a `value`. The names defined as constants are `work.tool_output` (live output of a running tool), `work.steer`, `work.usage`, `work.subagent`, `work.compaction`, `work.title`, `work.memory`, `work.approval` and `work.retry` (a model call is being retried). Features add their own, such as artifact and verification events; a client should ignore names it does not know.
 
 **Order.** `agui.CheckOrder(events)` verifies what strict AG-UI clients require, and the harness's own tests run it over recorded runs: `RUN_STARTED` first and only once; every `*_START` closed by its `*_END` with the same id; content and args only inside an open span; at most one terminal event and nothing after it.
 

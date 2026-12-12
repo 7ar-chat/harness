@@ -24,7 +24,7 @@ build when a rule is broken, so this page describes what the test enforces.
 | 0 foundation | `ai/*`, `core/{agui,store,sandbox,blobs,layout}`, `config`, `modelinfo`, `engine/syncx`, `prompts` | `core/` only (`core` never imports `config`); `ai/*` imports nothing of this repository outside `ai/` | Messages and tool vocabulary, model clients, events, domain types and the ports: what the rest of the system agrees on |
 | 2 engine | `engine/*` | layers 0, 2 | The run loop (persistence, approvals, steering), tool registry, run runtime, in-memory queue and event log |
 | 3 plug-ins | `adapters/*`, `coding/*` | layers 0, 2; **not each other's group** | Implementations of the ports (Postgres, Redis, S3, OpenSandbox, local) and the coding toolset |
-| 4 features | `features/*` | layers 0, 2, 3 (`coding`) | Optional capabilities (memory, skills, goals, permissions…). A feature never imports another feature |
+| 4 features | `features/*` | layers 0, 2, 3 (`coding`) | Optional capabilities (memory, skills, plans, permissions…). A feature never imports another feature |
 | 5 hosts | `harness` (facade), `hosts/*` | everything below | The facade composes the engine and features; hosts drive it |
 | 6 product | `app/product` | `hosts/httpapi`, `hosts/client`, the facade, `core/`, the engine's extension API | Teams, identity, connectors, assistant |
 | 9 tooling | `app/cmd/*`, `bench`, `longtest`, `examples` | anything | Composition roots and tests |
@@ -61,7 +61,7 @@ background-job registry), `core/blobs` (content store). Adapters implement them 
 engine; the engine and features depend on the port, never on a backend.
 
 **`store.Store` is the small core** (threads, runs, messages, events, sandbox mapping). `store.Full` adds the stores of
-the optional capabilities (artifacts, skills, goals and plans, approvals, memory, notifications). A package asks for
+the optional capabilities (artifacts, skills, plans, approvals, memory, notifications). A package asks for
 the smallest interface it uses; the memory, file and Postgres backends implement `Full`.
 
 **Features plug in through `harness.Feature` / `Builder`**: tools, prompt sections, hooks and jobs. The built-in
@@ -108,7 +108,7 @@ keeps only the web-only shapes. Add a DTO by listing it in `types.go` and runnin
 * There is one agent loop, `ai/agent.Loop`. It owns the shape of a run (steps, the budget, the order of the phases,
   one recovery attempt when a call fails with no answer, `EndStep` after every started step) and asks a `Policy`
   for everything else. `engine/agent` is the policy of a persisted run (`runPolicy`: AG-UI step events, steering,
-  compaction, guards, verification, approvals, storing each answer and result, the rules for when a run is over);
+  compaction, guards, approvals, storing each answer and result, the rules for when a run is over);
   `features/explore` runs the same loop through `ai/agent.Run`, whose policy keeps the conversation in a slice.
   The mechanics are shared too: `Caller` (a streamed call under a watchdog with retry and backoff; the AG-UI
   translator is its `Attempt`), `Schedule` and `Parallel` (read-only calls batched, the rest alone, results in call

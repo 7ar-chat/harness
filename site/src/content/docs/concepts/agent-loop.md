@@ -15,7 +15,7 @@ BeginStep -> Request -> Call [-> Recover -> Request -> Call] -> Replied -> Next 
 
 | Phase | What the harness's policy does |
 |---|---|
-| `BeginStep` | Emits `STEP_STARTED` (`step-1`, `step-2`, ...), injects pending [steers](#steering), runs [compaction](/docs/concepts/compaction/) if the history is near the context window, checks changed deliverables, adds step notes and budget reminders. |
+| `BeginStep` | Emits `STEP_STARTED` (`step-1`, `step-2`, ...), injects pending [steers](#steering), runs [compaction](/docs/concepts/compaction/) if the history is near the context window, adds step notes and budget reminders. |
 | `Request` | Builds the model input. On the last step (or when the run is stuck on failing calls) it appends a nudge and forbids new tool calls. |
 | `Call` | Streams the model call as AG-UI events, under the [watchdog](#model-calls-watchdog-and-retries). |
 | `Recover` | Asked once, only when the call failed with no answer: after a context overflow it compacts the history and the same step is tried again. Any other failure is not recovered here. |
@@ -115,7 +115,7 @@ A model call is a stream under `ai/agent.Caller`:
 
 The tool calls of one answer run in the model's order, with one exception: **consecutive read-only calls run in parallel**, at most 4 at a time. A tool is read-only when it implements `ReadOnly() bool` and returns true (and no approval gate stands in front of it). Results are emitted and stored in call order whatever the order of completion, so the log is deterministic. Everything else runs alone.
 
-Among the sandbox tools, `read_file`, `view_file`, `search_files`, `list_files` and `job_output` are read-only; `execute_command`, `write_file`, `edit_file` and `job_kill` are not. See [Tools](/docs/concepts/tools/).
+Among the sandbox tools, `read_file`, `search_files`, `list_files` and `job_output` are read-only; `execute_command`, `write_file`, `edit_file` and `job_kill` are not. See [Tools](/docs/concepts/tools/).
 
 A panic in a tool is caught and becomes an error result; one broken tool does not end the run. A tool that needs the user (`ask_user`, or a risky call in interactive mode) stops the run after its step, with an [interrupt outcome](/docs/concepts/threads-runs-events/#interrupts).
 
@@ -141,9 +141,8 @@ The policy watches for runs that are stuck and nudges the model before it wastes
 | Failed calls | 8 in a row | The next step is forced to answer without tools. |
 | Empty answer | No text and no tool call | One nudge, then `empty_answer`. |
 | Stop reminders | A tool (for example the plan) objects to the model stopping | Up to 2 reminders per run. |
-| Late-budget reminder | Periodically from step 9 on | A "step N of M" note with open plan items and unverified deliverables. |
+| Late-budget reminder | Periodically from step 9 on | A "step N of M" note with open plan items. |
 
-Features add their own checks, for example [verification](/docs/concepts/verify-and-explore/) refuses to let the agent finish on an unverified deliverable.
 
 ## Steering
 
@@ -215,7 +214,7 @@ func main() {
 	tool := slow{started: make(chan struct{}), release: make(chan struct{})}
 	h, err := harness.New(harness.Options{
 		Config: cfg, Models: llmtest.Factory{M: model},
-		Features: harness.ProfileMinimal(), Tools: []tools.Provider{tool},
+		Features: harness.ProfileCoding(), Tools: []tools.Provider{tool},
 	})
 	check(err)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

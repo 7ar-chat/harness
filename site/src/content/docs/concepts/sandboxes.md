@@ -139,7 +139,7 @@ Blank-import the package in your `main` and run with `SANDBOX_BACKEND=rest`. A l
 | `off` | `harness.SandboxOff` | No sandbox tools, the no-sandbox prompt, `Backend.Create` is never called. |
 | `on` | `harness.SandboxOn` | Like `auto`, but `Send` fails with `ErrInvalidRequest` wrapping `ErrNoSandbox` when there is no backend. |
 
-The mode is stored on the run. A resumed run, a goal turn and a [compaction](/docs/concepts/compaction/) keep the mode of the thread's latest run. Features that need a sandbox (command permissions, workspace checkpoints, project docs, verification) switch themselves off for `off` runs. Decide the mode on the server; do not forward a browser-supplied value.
+The mode is stored on the run. A resumed run and a [compaction](/docs/concepts/compaction/) keep the mode of the thread's latest run. Features that need a sandbox (command permissions, workspace checkpoints, project docs) switch themselves off for `off` runs. Decide the mode on the server; do not forward a browser-supplied value.
 
 ## Lifecycle
 

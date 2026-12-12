@@ -26,7 +26,7 @@ For every run, the provider connects to each configured server (HTTP, SSE or a l
 - **Results.** A result is capped at 1 MiB of text, keeping the head and the last 2000 characters; larger output is handled by the agent's [output spill](/docs/concepts/agent-loop/).
 - **Timeouts.** Connecting and listing tools is bounded by 15 seconds per server. One tool call is bounded by `MCP_CALL_TIMEOUT_SECONDS` (default 120; `mcp.call_timeout_seconds` in `config.yml`). A call that takes longer fails with `the MCP tool call timed out after 2m0s; try again later or with a smaller request`.
 - **Failures are local.** A server that cannot be reached is logged (`mcp server unavailable, skipping`) and skipped; the run goes on without its tools.
-- **Read-only tools.** A tool annotated `readOnlyHint` by its server is treated as read-only: it may run in parallel with others and it stays available in [plan mode](/docs/concepts/plan-and-goals/). All other MCP tools are removed from plan runs.
+- **Read-only tools.** A tool annotated `readOnlyHint` by its server is treated as read-only: it may run in parallel with others and it stays available in [plan mode](/docs/concepts/plan-mode/). All other MCP tools are removed from plan runs.
 - **No sandbox needed.** MCP tools are remote calls; they work with `Sandbox: off` runs.
 
 The connection is per run, so credentials in `headers` are used for every user of the process. Pass per-user credentials through a [custom tool provider](/docs/guides/custom-tool/) instead of the shared MCP configuration.
@@ -66,7 +66,7 @@ A stdio server (`command` instead of `url`) is a program started on your machine
 
 | Piece | Package |
 |---|---|
-| Feature constructor `harness.MCP()` (in the `work` and `coding` profiles; `minimal` has none) | `harness` |
+| Feature constructor `harness.MCP()` (in the `coding` profile) | `harness` |
 | Implementation, registered by the blank import | `github.com/7ar-chat/harness/mcpfeature` |
 | Provider, bridge, approval tool | `github.com/7ar-chat/harness/features/mcp` |
 | Definitions, merge and trust checks | `config/mcp.go`, `config/trust.go` |

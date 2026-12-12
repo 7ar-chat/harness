@@ -3,7 +3,7 @@ title: Add a custom feature
 description: "Package tools, prompt sections and hooks that belong together as a Feature, see what the Builder offers, and share services between features."
 ---
 
-A feature is the unit the harness uses to add a capability: a set of tools, prompt sections, hooks and background jobs that belong together (memory, skills, permissions and goals are all features). Write your own when a tool needs a prompt section, a hook around tool calls or a service shared with another feature. For a single tool, `Options.Tools` is enough ([Add a custom tool](/docs/guides/custom-tool/)). The built-in set and profiles are described in [Features and profiles](/docs/concepts/features-profiles/).
+A feature is the unit the harness uses to add a capability: a set of tools, prompt sections, hooks and background jobs that belong together (memory, skills, permissions and plans are all features). Write your own when a tool needs a prompt section, a hook around tool calls or a service shared with another feature. For a single tool, `Options.Tools` is enough ([Add a custom tool](/docs/guides/custom-tool/)). The built-in set and profiles are described in [Features and profiles](/docs/concepts/features-profiles/).
 
 ## A complete example: an audit feature
 
@@ -144,13 +144,13 @@ func main() {
 
 	// Report must come after Audit; swapping them fails harness.New.
 	_, err = harness.New(harness.Options{Config: cfg, Models: llmtest.Factory{M: model},
-		Features: append(harness.ProfileMinimal(), &Report{}, Audit())})
+		Features: append(harness.ProfileCoding(), &Report{}, Audit())})
 	fmt.Println("wrong order:", err)
 
 	report := &Report{}
 	h, err := harness.New(harness.Options{
 		Config: cfg, Models: llmtest.Factory{M: model},
-		Features: append(harness.ProfileMinimal(), Audit(), report),
+		Features: append(harness.ProfileCoding(), Audit(), report),
 		Tools:    []tools.Provider{pingTools{}},
 	})
 	check(err)
@@ -201,7 +201,7 @@ type Feature interface {
 
 `harness.FeatureFunc(name, fn)` adapts a function; implement the interface on a type (like `Report` above) when the feature carries state or needs a constructor with arguments. `Install` runs once, in the order of `Options.Features`, while `harness.New` builds the harness. Returning an error aborts `harness.New` and names the feature. A feature without a name, or two features with the same name, also fail `New`.
 
-Compose the list from a profile and your features: `append(harness.ProfileWork(), myFeature)`. `ProfileMinimal` is the sandbox tools and the plan tools only; `ProfileWork` is the full set; `ProfileCoding` adds the explore sub-agent, code checks and the permission layer. Put a feature after the built-ins it uses.
+Compose the list from the profile and your features: `append(harness.ProfileCoding(), myFeature)`. `ProfileCoding` is the sandbox tools, code checks, MCP, the project's instructions, the tool profile and the permission layer. Put a feature after the built-ins it uses.
 
 ## What the Builder offers
 
@@ -214,7 +214,7 @@ The `Builder` gives a feature the environment to read and the places to contribu
 | `b.Config` | the environment-driven configuration |
 | `b.Store` | the persistence (`harness.StoreAs[T](b)` returns it as an interface your feature needs, or an error naming your feature) |
 | `b.Models`, `b.Sandboxes`, `b.Blobs`, `b.Infra`, `b.Options` | models, sandbox manager (`Sandboxes.Enabled()` reports a configured backend), artifact blobs, shared infrastructure, the host's options |
-| `b.Artifacts`, `b.Workspace`, `b.Skills`, `b.Memory`, `b.Verifier`... | services of the built-in features; `nil` until their feature is installed, so install it earlier |
+| `b.Artifacts`, `b.Workspace`, `b.Skills`, `b.Memory`... | services of the built-in features; `nil` until their feature is installed, so install it earlier |
 
 ### Contribute
 
@@ -223,7 +223,7 @@ The `Builder` gives a feature the environment to read and the places to contribu
 | `AddTools(providers...)` | tool providers, before `Options.Tools` |
 | `WrapTools(func(tools.Provider) tools.Provider)` | wraps the whole tool registry (filters, auditing); the first wrapper is innermost |
 | `Section(s)` | a static system-prompt section (`func(ctx, agent.Input) string`; `""` adds nothing) |
-| `TailSection(s)`, `ContextSection(s)` | text in the reminder at the end of each request (keeps the system prompt a cacheable prefix), or in the final context block |
+| `ContextSection(s)` | text in the final context block of the system prompt |
 | `RunStart(h)` | a hook run before the first step of every run (not compactions); it must not fail the run |
 | `ToolHook(h)` | an observer of every tool result; it may return metadata stored on the tool message |
 | `BeforeTool(h)` | a gate before a tool call executes (the interactive approvals use this) |
@@ -234,7 +234,7 @@ The `Builder` gives a feature the environment to read and the places to contribu
 | `Configure(f)` | an escape hatch: change the agent's configuration after every feature contributed |
 | `After(f)` | run `f` once every feature is installed |
 
-`SetAnswers`, `SetChecker`, `SetImages` and `SetPurger` each take one implementation per harness and return an error if another feature already set it.
+`SetAnswers`, `SetImages` and `SetPurger` each take one implementation per harness and return an error if another feature already set it.
 
 ### Order, requirements and shared services
 

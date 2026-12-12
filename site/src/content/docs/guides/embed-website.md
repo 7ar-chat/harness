@@ -73,12 +73,12 @@ func ordersFeature(orders Orders) harness.Feature {
 }
 ```
 
-Build the harness with the work profile plus your feature. Leave `Backend` nil to let `SANDBOX_BACKEND` / `OPENSANDBOX_URL` choose; with neither, there are no sandbox tools at all.
+Build the harness with the coding profile plus your feature. Leave `Backend` nil to let `SANDBOX_BACKEND` / `OPENSANDBOX_URL` choose; with neither, there are no sandbox tools at all.
 
 ```go
 h, err := harness.New(harness.Options{
 	Config:   cfg,
-	Features: append(harness.ProfileWork(), ordersFeature(orders)),
+	Features: append(harness.ProfileCoding(), ordersFeature(orders)),
 })
 go h.Run(ctx) // executes queued runs in this process
 ```

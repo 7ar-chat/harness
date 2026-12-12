@@ -36,7 +36,6 @@ func main() {
 	os.Setenv("LLM_MODELS", "m")
 	os.Setenv("LLM_DEFAULT_MODEL", "m")
 	os.Setenv("SANDBOX_BACKEND", "none")
-	os.Setenv("AGENT_PROFILE", "work") // no permission policy: the plain interactive gate
 	cfg, err := config.Load()
 	check(err)
 
@@ -144,7 +143,7 @@ func init() { approvals.RegisterRisky("refund_order", "send_email") }
 
 ### ask_user
 
-`ask_user` is a tool of the [plan feature](/docs/concepts/plan-and-goals/): the model asks a question (with optional choices) and the run ends with an `ask_user` interrupt. Answer it with `Resume{InterruptID, Reason: "ask_user", Text: "..."}`. It does not need `Interactive`.
+`ask_user` is a tool of the [plan feature](/docs/concepts/plan-mode/): the model asks a question (with optional choices) and the run ends with an `ask_user` interrupt. Answer it with `Resume{InterruptID, Reason: "ask_user", Text: "..."}`. It does not need `Interactive`.
 
 ## Permission modes
 

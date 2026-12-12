@@ -43,12 +43,8 @@ memory and activity of the thread.
 <td width="50%" valign="top"><img src="site/src/assets/budget.webp" alt="Spend against a monthly cap"><br><b>Budgets.</b> Caps per task and per month; a run over the cap is refused with the reason.</td>
 </tr>
 <tr>
-<td valign="top"><img src="site/src/assets/chart.webp" alt="A line chart the agent produced"><br><b>Documents and charts.</b> The sandbox renders charts, decks, memos and spreadsheets, and the harness verifies what it produced.</td>
 <td valign="top"><img src="site/src/assets/ui-memory.webp" alt="The memory panel" height="260"><br><b>Memory.</b> The agent keeps notes across threads, with review and scopes.</td>
-</tr>
-<tr>
-<td valign="top"><img src="site/src/assets/deck-revenue.webp" alt="A board-update slide the agent produced"><br><b>Decks.</b> PowerPoint, Word, Excel and PDF through built-in <a href="docs/features.md">skills</a>.</td>
-<td valign="top"><img src="site/src/assets/memo.webp" alt="A memo the agent produced"><br><b>Memos and reports.</b> Weekly digests and status reports, scheduled or on request.</td>
+<td valign="top"><b>Artifacts and previews.</b> The agent publishes the files it made and serves the app it built from its sandbox.</td>
 </tr>
 </table>
 
@@ -59,7 +55,6 @@ memory and activity of the thread.
 | **Fixes, bumps and refactors that end in a pull request** | A [task](docs/factory.md) from a ticket (Linear, Jira, TAPD) or a chat message: branch, pull request, CI and review loop. You review and merge. |
 | **Recurring jobs** | [Schedules and recipes](docs/workflows.md): a weekly project digest, reports, maintenance runs. |
 | **Reviews with a human gate** | [Workflows](docs/workflows.md) where an agent drafts and a person approves before the next step. |
-| **Business documents** | Decks, memos and spreadsheets built from data the agent can reach. |
 | **Triage from your phone** | "What needs me?" in Telegram or Slack: approve, deny, cancel or answer with buttons. |
 | **Your own tools** | An [MCP server](docs/mcp.md) exposes the work tools to Claude Code, Cursor or Claude Desktop; embed the [engine](docs/embedding.md) in a Go product. |
 
@@ -102,7 +97,7 @@ Select one with `SANDBOX_BACKEND`, or write your own by implementing `sandbox.Ba
 connecting a provider (pick one, paste the key, choose a model; no restart). Or configure everything up front:
 
 ```
-AGENT_PROFILE=coding SANDBOX_BACKEND=local LLM_PROVIDER=anthropic LLM_API_KEY=… \
+SANDBOX_BACKEND=local LLM_PROVIDER=anthropic LLM_API_KEY=… \
 LLM_MODELS=claude-sonnet-5-5 LLM_DEFAULT_MODEL=claude-sonnet-5-5 harness
 ```
 
@@ -119,7 +114,7 @@ h, _ := harness.New(harness.Options{Config: cfg})
 go h.Run(ctx)                                 // consumes queued runs
 
 th, _ := h.NewThread(ctx, "alice", "")
-run, _ := h.Send(ctx, "alice", th.ID, "Make a chart of …", harness.RunOptions{Model: "gpt-5"})
+run, _ := h.Send(ctx, "alice", th.ID, "Fix the failing test", harness.RunOptions{Model: "gpt-5"})
 for ev := range h.Events(ctx, run.ID, 0) {    // AG-UI events, ev.Seq is the resume point
     fmt.Println(ev.Type, string(ev.Data))
 }

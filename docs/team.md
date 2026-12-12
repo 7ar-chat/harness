@@ -256,7 +256,7 @@ model); regression floors fail the test if ranking gets worse. On that benchmark
 question's memory in the top three only a third of the time, which is why embeddings matter.
 
 **Storage.** Postgres, or with the local store the journal (`journal.jsonl`) now persists memory entries too (they were
-volatile before). Coding agents need `MEMORY_IN_CODING=true`; team mode sets it.
+volatile before).
 
 ## Profile and connectors
 

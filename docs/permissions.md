@@ -2,7 +2,8 @@
 
 `SANDBOX_BACKEND=local` runs commands on your machine with your rights, so a permission layer
 (`permissions/`) sits in front of `execute_command`, `write_file` and `edit_file` whenever the local
-backend or `AGENT_PROFILE=coding` is on (the work profile on OpenSandbox is unchanged). Each call is
+backend or the coding profile is on. On a remote sandbox the default mode is `yolo` (only deny rules apply),
+except that the risky calls of interactive runs still wait for the user's approval. Each call is
 allowed, asked or denied; an *ask* pauses the run with the usual approval interrupt and resumes when
 approved, a *deny* never runs and the model gets a clear tool error. Shell lines are split into their
 simple commands (`; && || |`, subshells, `$(...)`, backticks, `bash -c`, `sudo`, `FOO=1 cmd`,

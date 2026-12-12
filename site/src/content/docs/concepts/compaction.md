@@ -101,7 +101,7 @@ The window of a model comes from `LLM_CONTEXT_WINDOWS` (`model=tokens,...`; 1280
 * **HTTP:** `POST /api/threads/{id}/compact`; see the [HTTP API](/docs/reference/http-api/).
 * **Library:** `Harness.Compact(ctx, user, threadID, model)` creates a run of kind `compact`, waits for it, and returns a `CompactResult{Compacted, TokensBefore, TokensAfter}`. It fails with `store.ErrRunActive` when the thread has a run in progress.
 
-A compaction run changes only the summary: it takes no workspace snapshot and no checkpoint archive. A resumed run, a goal turn and a compaction keep the sandbox mode of the thread's latest run.
+A compaction run changes only the summary: it takes no workspace snapshot and no checkpoint archive. A resumed run and a compaction keep the sandbox mode of the thread's latest run.
 
 ## What is persisted
 

@@ -56,7 +56,7 @@ func main() {
 	os.Setenv("LLM_PROVIDER", "openai")
 	os.Setenv("LLM_MODELS", "m")
 	os.Setenv("LLM_DEFAULT_MODEL", "m")
-	os.Setenv("AGENT_TOOLS", "-job_kill,-view_file") // remove two built-in tools
+	os.Setenv("AGENT_TOOLS", "-job_kill,+write_file") // remove one built-in tool, add one
 	cfg, err := config.Load()
 	check(err)
 
@@ -74,7 +74,7 @@ func main() {
 		Config:   cfg,
 		Models:   llmtest.Factory{M: model},
 		Backend:  sandboxtest.NewBackend(),
-		Features: append(harness.ProfileMinimal(), harness.ToolProfile(false)),
+		Features: append(harness.ProfileCoding(), harness.Plan()),
 		Tools:    []tools.Provider{ordersTools{}},
 	})
 	check(err)
@@ -102,17 +102,15 @@ func check(err error) {
 }
 ```
 
-The scripted model records the tools it was offered. The sandbox tools of `ProfileMinimal`, `update_plan`/`ask_user`, and `lookup_order` are there; `job_kill` and `view_file` were removed by `AGENT_TOOLS`:
+The scripted model records the tools it was offered. The profile's `execute_command`, `read_file` and `edit_file`, the plan tools and `lookup_order` are there; `job_kill` was removed and `write_file` added by `AGENT_TOOLS`:
 
 ```text
 ask_user
 edit_file
 execute_command
 job_output
-list_files
 lookup_order
 read_file
-search_files
 update_plan
 write_file
 ```
@@ -152,7 +150,6 @@ Which tools a run has depends on the [features](/docs/concepts/features-profiles
 | `job_output` | `sandbox` | yes | Read the output of a background job. |
 | `job_kill` | `sandbox` | no | Stop a background job. |
 | `read_file` | `sandbox` | yes | Read a text file. |
-| `view_file` | `sandbox` | yes | View a document or image. |
 | `search_files` | `sandbox` | yes | Search text in files. |
 | `write_file` | `sandbox` | no | Create or overwrite a file. |
 | `edit_file` | `sandbox` | no | Edit a file in place. |
@@ -168,7 +165,7 @@ The sandbox tools are offered only when a backend is configured and the run's sa
 
 ## Selecting tools with AGENT_TOOLS
 
-`AGENT_TOOLS` (config.yml `tools`) is a comma list applied over the profile's default tools by the `toolprofile` feature, which is part of the `work` and `coding` profiles:
+`AGENT_TOOLS` (config.yml `tools`) is a comma list applied over the default tools by the `toolprofile` feature, which is part of the `coding` profile. By default the sandbox tools are `execute_command`, `job_output`, `job_kill`, `read_file` and `edit_file`; `write_file`, `search_files` and `list_files` are built in but left out.
 
 | Entry | Meaning |
 |---|---|
@@ -179,15 +176,15 @@ The sandbox tools are offered only when a backend is configured and the run's sa
 | `skills` | Stands for `load_skill`, and hides the skills index. |
 
 ```bash
-AGENT_TOOLS="-execute_command,-memory"        # work profile minus shell access and memory
-AGENT_PROFILE=coding AGENT_TOOLS="+memory"    # coding profile with the memory tools back
+AGENT_TOOLS="+write_file,+search_files"   # two more sandbox tools
+AGENT_TOOLS="-execute_command,-memory"    # no shell, no memory tools
 ```
 
-Tools that are not built in (yours, MCP) are always offered unless you remove them by name; a bare list does not remove them. The `coding` profile starts without `view_file`, `load_skill` (unless the user has skills of their own, or `SKILLS_IN_CODING` is set) and the memory tools (unless `MEMORY_IN_CODING` is set). In the coding profile `view_file` also needs a vision model in `LLM_VISION_MODELS`, even when `+view_file` adds it.
+Tools that are not built in (yours, MCP) are always offered unless you remove them by name; a bare list does not remove them.
 
 <div class="callout note">
 
-**`AGENT_TOOLS` needs the `toolprofile` feature.** `ProfileMinimal()` does not include it, so with the minimal profile the variable has no effect. Add `harness.ToolProfile(false)` to your feature list, as the program above does, or use `ProfileWork()` or `ProfileCoding()`.
+**`AGENT_TOOLS` needs the `toolprofile` feature.** A feature list you write without `ProfileCoding()` or `ToolProfile()` ignores the variable.
 
 </div>
 

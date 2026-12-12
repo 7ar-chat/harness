@@ -7,7 +7,7 @@ A run streams its progress as [AG-UI](https://docs.ag-ui.com) events: run and st
 
 ## A real run
 
-A run of the minimal profile with an application tool `lookup_order` and a scripted model (timestamps removed, ids shortened):
+A run with an application tool `lookup_order` and a scripted model (timestamps removed, ids shortened):
 
 ```text
  1 {"protocolVersion":"1.0","runId":"…","threadId":"…","type":"RUN_STARTED"}
@@ -112,11 +112,9 @@ Each interrupt in `outcome.interrupts`:
 | `work.subagent` | The `explore` sub-agent works (see below). | `toolCallId`, `phase`, `agent`, `step`, `model`, `usage`, plus per phase. |
 | `work.approval` | A risky tool call needs a decision, or got one. | `phase` (`required` or `resolved`) and `approval` (the approval record, `status` `pending`, `resolved` or `cancelled`). |
 | `work.compaction` | Context compaction. | `phase` (`started`, `completed`, `failed`, `cancelled`), `trigger` (`auto` or `manual`), `tokensBefore`, and on completion `tokensAfter` and `summarizedMessages`. |
-| `work.goal` | The thread's goal was judged or changed. | `text`, `status` (`active`, `met`, `exhausted`, `cleared`), `turnsUsed`, `maxTurns`, `createdAt`, `updatedAt`, and `lastVerdict` (`met`, `reason`, `blockers`, `at`), `nextRunId`. |
 | `work.memory` | The agent changed its memory. | `action` (`created`, `updated`, `proposed`, `deleted`), `id`, `path`, `title`, `text`, `status`, `contentHash`; `proposal`, `mode`, `proposed` when relevant. |
 | `work.artifact` | A file under `/workspace` became (or changed as) an artifact. | `artifactId`, `path`, `name`, `version`, `sizeBytes`, `mimeType`, `kind`, `change` (`created`, `updated`, `deleted`), `toolCallId` (absent for end-of-run snapshots). |
 | `work.artifact_skipped` | A workspace file is not saved. | `path`, `sizeBytes`, `maxBytes`, `reason` (`too_large`), `toolCallId`. |
-| `work.verification` | A checker ran on a deliverable, or an answer's verification summary. | Per file: `toolCallId`, `path`, `checker`, `ok`, `summary`. Per answer: `messageId`, `verified`, `failed`, `unverified`. |
 | `work.retry` | Before a new attempt of a failed model call. | `attempt` (the new attempt number), `reason` (the error class of the failed attempt, for example `transient`, `rate_limited` or `timeout`). |
 
 ### `work.subagent`

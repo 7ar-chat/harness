@@ -6,7 +6,7 @@ import Layout from '../layouts/Layout.astro';
   <div class="wrap">
     <p class="eyebrow">Compared with open-source alternatives</p>
     <h1 class="h2">Where 7ar fits, and where it doesn't</h1>
-    <p class="sub">The strongest open-source agents are coding agents for one developer. 7ar's bet is different: a self-hosted agent for a <em>team</em> that produces documents as well as code. If you only need a fast terminal pair-programmer, pick one of the others.</p>
+    <p class="sub">The strongest open-source agents are coding agents for one developer. 7ar's bet is different: a self-hosted coding agent for a <em>team</em>. If you only need a fast terminal pair-programmer, pick one of the others.</p>
 
     <div class="tablewrap">
       <table>
@@ -34,9 +34,6 @@ import Layout from '../layouts/Layout.astro';
             <td>MIT</td><td>MIT</td><td>Apache-2.0</td><td>Apache-2.0</td><td>Apache-2.0</td></tr>
           <tr><th>Written in</th>
             <td class="us">Go</td><td>TypeScript</td><td>TypeScript</td><td>TypeScript</td><td>Python</td><td>Rust</td></tr>
-          <tr><th>Produces Office and PDF files, and checks the render</th>
-            <td class="us yes">Built in: docx, pptx, xlsx, pdf, charts skills; render and verify</td>
-            <td class="no">Not documented</td><td class="no">Not documented</td><td class="no">Not documented</td><td class="no">Not documented</td><td class="no">Not documented</td></tr>
           <tr><th>Sandboxed execution</th>
             <td class="us yes">Container per thread (OpenSandbox), egress deny-by-default; or local</td>
             <td>Sandboxed runtimes (Enterprise)</td>
@@ -84,7 +81,7 @@ import Layout from '../layouts/Layout.astro';
       <div class="card">
         <h3>Where 7ar is different</h3>
         <ul>
-          <li><strong>Deliverables, not just diffs:</strong> render and verify for documents is part of the loop.</li>
+          <li><strong>Unattended delivery:</strong> tasks end in pull requests with CI and review loops, budgets and policies.</li>
           <li><strong>Teams out of the box:</strong> shared sessions, roles, audit, memory and a global assistant are in the open code, not a paid tier.</li>
           <li><strong>Containment by default:</strong> one container per thread, no network unless allowed.</li>
           <li><strong>Small and embeddable:</strong> one ~30 MB Go binary, ~20 MB idle, with a stable client contract for your own front end.</li>

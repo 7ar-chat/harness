@@ -67,7 +67,7 @@ The secret was redacted before storage. The untrusted write became a proposal (`
 
 ## Install it
 
-`harness.Memory()` is part of the `work` profile. In the `coding` profile the memory tools and prompt are left out unless `MEMORY_IN_CODING=true` (they cost tokens in every request and a coding agent rarely needs them); `harness-web -team` turns it on for you. `AGENT_TOOLS` with `+memory` or `-memory` adds or removes the whole `memory_*` group. See [Features and profiles](/docs/concepts/features-profiles/).
+`harness.Memory()` is not part of the built-in profile: add it (`append(harness.ProfileCoding(), harness.Memory())`; the web product does). `AGENT_TOOLS` with `-memory` removes the whole `memory_*` group. See [Features and profiles](/docs/concepts/features-profiles/).
 
 A user can switch their memory off; the tools and recall then disappear for that user.
 

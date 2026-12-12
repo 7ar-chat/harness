@@ -33,8 +33,7 @@ Every method takes the user's login: it is the tenancy boundary. Threads, runs, 
 | `Backend` | `sandbox.Backend` | Provides the sandboxes. Default: the backend `SANDBOX_BACKEND` names, else OpenSandbox when `OPENSANDBOX_URL` is set, else none (no sandbox tools). See [Sandboxes](/docs/concepts/sandboxes/). |
 | `Blobs` | `artifacts.Blobs` | Artifact contents. Default: the Store. `adapters/blobs/s3blobs` for S3. |
 | `Infra` | `*harness.Infra` | What several processes share. Every part optional; a missing one is in-process. See [Infrastructure](/docs/concepts/infra/). |
-| `Features` | `[]harness.Feature` | Capabilities to install, in order. Default: the profile of `AGENT_PROFILE`. See [Features and profiles](/docs/concepts/features-profiles/). |
-| `BuiltinSkills` | `fs.FS` | `<name>/SKILL.md` folders. Default: the built-in skills (`features/skills/skillsfs`). |
+| `Features` | `[]harness.Feature` | Capabilities to install, in order. Default: `ProfileCoding()`. See [Features and profiles](/docs/concepts/features-profiles/). |
 | `ExtraSkills` | `fs.FS` | More skill folders, added after the built-ins and before the user directory (`SKILLS_DIR`). |
 | `Tools` | `[]tools.Provider` | Host-defined tools. See [Add a custom tool](/docs/guides/custom-tool/). |
 | `Hooks` | `[]runtime.Hook` | Run at the end of every run, after the harness' own. |
@@ -88,8 +87,8 @@ A `Feature` is `Name() string` plus `Install(*Builder) error`: a set of tools, p
 
 | Constructor | Name constant | Contributes |
 |---|---|---|
-| `Sandbox()` | `FeatureSandbox` | `execute_command`, `job_output`, `job_kill`, `read_file`, `view_file`, `search_files`, `write_file`, `edit_file`, `list_files`. Nothing without a backend. |
-| `Codecheck(coding)` | `FeatureCodecheck` | Syntax check appended to `write_file` / `edit_file` results. Requires Sandbox. |
+| `Sandbox()` | `FeatureSandbox` | `execute_command`, `job_output`, `job_kill`, `read_file`, `search_files`, `write_file`, `edit_file`, `list_files`. Nothing without a backend. |
+| `Codecheck()` | `FeatureCodecheck` | Syntax check appended to `write_file` / `edit_file` results. Requires Sandbox. |
 | `Explore()` | `FeatureExplore` | The read-only `explore` sub-agent (`LLM_EXPLORE_MODEL`). Requires Sandbox. |
 | `Skills()` | `FeatureSkills` | `load_skill`, the skills index, installation into sandboxes. Publishes `Builder.Skills`, `Builder.Installer`. |
 | `MCP()` | `FeatureMCP` | Tools of the configured MCP servers. Needs `import _ ".../mcpfeature"`. |
@@ -98,16 +97,14 @@ A `Feature` is `Name() string` plus `Install(*Builder) error`: a set of tools, p
 | `Artifacts()` | `FeatureArtifacts` | Snapshots of produced files, previews, retention purge. Publishes `Builder.Artifacts`. |
 | `Workspace()` | `FeatureWorkspace` | Git checkpoints of `/workspace` before every turn. Requires Artifacts. Publishes `Builder.Workspace`. |
 | `Titles()` | `FeatureTitles` | Names new threads from their first exchange. |
-| `Verify()` | `FeatureVerify` | Deliverable checkers. Requires Artifacts. Publishes `Builder.Verifier`. |
-| `Goals()` | `FeatureGoals` | A goal judged after every run; continues while unmet. |
 | `Memory()` | `FeatureMemory` | Memory tools, recall and consolidation. Publishes `Builder.Memory`. |
-| `ToolProfile(coding)` | `FeatureToolProfile` | The tool allow-list and `AGENT_TOOLS` overrides. |
-| `Permissions(coding)` | `FeaturePermissions` | Allow / ask / deny rules and modes in front of the tools; git snapshots on the local backend. |
+| `ToolProfile()` | `FeatureToolProfile` | The default tool list and `AGENT_TOOLS` overrides. |
+| `Permissions()` | `FeaturePermissions` | Allow / ask / deny rules and modes in front of the tools; git snapshots on the local backend. |
 
-Profiles are ready-made lists: `ProfileWork()` (everything; `AGENT_PROFILE=work` or unset), `ProfileCoding()` (`AGENT_PROFILE=coding`: work plus explore, code checks and permissions, with the lean tool allow-list) and `ProfileMinimal()` (sandbox and plan tools only). `ProfileNamed(name)` maps an `AGENT_PROFILE` value: `coding`, `minimal`, anything else is work.
+The one ready-made list is `ProfileCoding()` (sandbox, code checks, MCP, project instructions, tool profile, permissions); it is the default.
 
 ```go
-feats := append(harness.ProfileMinimal(), harness.FeatureFunc("orders", func(b *harness.Builder) error {
+feats := append(harness.ProfileCoding(), harness.FeatureFunc("orders", func(b *harness.Builder) error {
 	b.AddTools(myTools{})
 	return nil
 }))
@@ -116,18 +113,18 @@ h, err := harness.New(harness.Options{Config: cfg, Features: feats})
 
 ### Builder
 
-A feature sees the environment through the `Builder`: `Config`, `Store`, `Models`, `Sandboxes`, `Blobs`, `Infra`, `Options`, and the services earlier features published (`Artifacts`, `Workspace`, `Skills`, `Installer`, `Memory`, `Verifier`; nil until installed, so install the provider earlier in the list). It contributes through these methods:
+A feature sees the environment through the `Builder`: `Config`, `Store`, `Models`, `Sandboxes`, `Blobs`, `Infra`, `Options`, and the services earlier features published (`Artifacts`, `Workspace`, `Skills`, `Installer`, `Memory`; nil until installed, so install the provider earlier in the list). It contributes through these methods:
 
 | Method | Adds |
 |---|---|
 | `AddTools(...tools.Provider)` | Tool providers, before `Options.Tools`. |
-| `Section(s)`, `TailSection(s)`, `ContextSection(s)` | A static system-prompt section; a section in the reminder at the end of every request; a dynamic section of the final context block. |
+| `Section(s)`, `ContextSection(s)` | A static system-prompt section; a dynamic section of the final context block. |
 | `StepNote(n)` | A note source asked before every model call. |
 | `BeforeTool(h)`, `ToolHook(h)`, `WrapTools(w)` | A gate before tool calls; an observer of results; a wrapper of the whole registry. |
 | `RunStart(h)`, `EndOfRun(h)` | A hook before the first step; a hook at the end of every run. |
 | `Job(j)`, `Background(f)` | A periodic maintenance job; a goroutine started once `New` returns. |
 | `SandboxTools(f)`, `OnSandboxCreate(f)`, `PrepareSandbox(f)` | Options of the sandbox tools; functions run when a sandbox is created. |
-| `SetChecker`, `SetAnswers`, `SetImages`, `SetPurger` | The single-owner slots (an error when a second feature sets one). |
+| `SetAnswers`, `SetImages`, `SetPurger` | The single-owner slots (an error when a second feature sets one). |
 | `Configure(f)` | Change the agent's configuration after every feature contributed. |
 | `After(f)` | Run once every feature is installed. |
 | `Has(name)`, `Require(names...)`, `RequireSandbox()` | Test or demand other features. |

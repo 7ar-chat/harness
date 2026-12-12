@@ -193,7 +193,6 @@ These per-model tables default to the GPT-5.6 models. A deployment with other mo
 | `LLM_CONTEXT_WINDOWS` | `gpt-5.6-sol=272000,gpt-5.6-terra=272000` | `model=tokens` (at least 1000). Models not listed get 128000; DeepSeek ids get 1,000,000. |
 | `LLM_MAX_OUTPUT_TOKENS` | unset | `model=tokens`: output reserved below the window for compaction (16000 by default, plus a 20,000 margin). Not sent to the provider. |
 | `LLM_MODEL_LABELS` | the GPT-5.6 labels | `model=Label` names shown in model pickers. |
-| `LLM_PROMPT_VARIANTS` | `gpt-5.6` for both | `model=variant`; unlisted models use `deepseek` when the name contains it, else `default`. |
 
 DeepSeek ids (`deepseek/...` or `DeepSeek-...`) in `LLM_MODELS` get a 1M window, join the reasoning models and have their reasoning content passed back, unless you list them yourself (`LLM_REASONING_PASSBACK_MODELS`).
 

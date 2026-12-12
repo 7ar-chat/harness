@@ -51,7 +51,7 @@ h, err := harness.New(harness.Options{
     Config:   cfg,
     Store:    durableStore,                  // nil: memory (lost on restart); filestore.Open(dir) for one node
     Backend:  nil,                           // nil: chosen by SANDBOX_BACKEND / OPENSANDBOX_URL; none => no sandbox tools
-    Features: append(harness.ProfileWork(), ordersFeature(db)), // your tools, prompt sections, hooks
+    Features: append(harness.ProfileCoding(), ordersFeature(db)), // your tools, prompt sections, hooks
 })
 go h.Run(ctx)                                // executes queued runs in this process
 
@@ -116,11 +116,11 @@ crashed worker's runs are finished as `interrupted` by another.
 | `off` | yours only | no-sandbox prompt | never | same as `auto` |
 | `on` | like `auto` | like `auto` | like `auto` | `Send` fails: `ErrInvalidRequest` wrapping `ErrNoSandbox` (HTTP 400) |
 
-The mode is stored on the run: resumed runs, goal turns and compactions of a
+The mode is stored on the run: resumed runs and compactions of a
 thread keep the mode of its latest run, so a conversation that started without
 a sandbox cannot grow one by an approval round-trip. Features that need a sandbox
 (command permissions, code checks, project docs, workspace checkpoints, artifact
-snapshots, verification, explore) switch themselves off for `off` runs and for
+snapshots, explore) switch themselves off for `off` runs and for
 harnesses with no backend: no errors, no prompt text about them.
 
 A sensible policy: `off` for support, Q&A and API/MCP tools; `auto` when the

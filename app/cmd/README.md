@@ -2,15 +2,15 @@
 
 The binaries: `harness` (terminal client), `harness-web`, `harness-worker` and `bench`.
 
-## Coding profile
+## The coding profile
 
-`AGENT_PROFILE=coding` switches the system prompt to a software-engineering one (orient with search, read
-before edit, smallest change, run the project's own build/tests before finishing, no commits or
-destructive commands unless asked) and puts the repository's instructions (`AGENTS.md`, else `CLAUDE.md`
-or `GEMINI.md`, plus `.har/instructions.md` and your `~/.har/AGENTS.md`; see [configuration](../../docs/configuration.md#configuration-files-and-standards)) into the prompt. An explicit `LLM_PROMPT_VARIANTS` still wins per model. Typical terminal setup:
+The harness is a coding agent: a shell, `read_file` and `edit_file` in a sandbox, syntax checks of written files, the
+repository's instructions (`AGENTS.md`, else `CLAUDE.md` or `GEMINI.md`, plus `.har/instructions.md` and your
+`~/.har/AGENTS.md`; see [configuration](../../docs/configuration.md#configuration-files-and-standards)) in the prompt, and
+the permission layer. Typical terminal setup:
 
 ```
-AGENT_PROFILE=coding SANDBOX_BACKEND=local LLM_PROVIDER=anthropic LLM_API_KEY=… \
+SANDBOX_BACKEND=local LLM_PROVIDER=anthropic LLM_API_KEY=… \
 LLM_MODELS=claude-sonnet-5-5 LLM_DEFAULT_MODEL=claude-sonnet-5-5 harness
 ```
 

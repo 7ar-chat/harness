@@ -219,9 +219,9 @@ type Config struct {
 	// output spill, in-run masking, output reserve, reasoning passback, MCP call
 	// timeout, DeepSeek defaults.
 	Loop
-	// Harness v3 (stream C2): LLM_PROMPT_VARIANTS, LLM_REASONING_EFFORTS (prompts.go).
+	// Harness v3 (stream C2): LLM_REASONING_EFFORTS (prompts.go).
 	ProfileAndEfforts
-	// Tool and prompt selection per profile: AGENT_TOOLS, SKILLS_IN_CODING, MEMORY_IN_CODING (toolprofile.go).
+	// Tool selection: AGENT_TOOLS (toolprofile.go).
 	ToolProfile
 	// Stream R: models called through the Responses API (LLM_RESPONSES_MODELS, responses.go).
 	Responses

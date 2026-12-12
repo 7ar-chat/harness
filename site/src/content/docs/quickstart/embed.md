@@ -161,7 +161,7 @@ func main() {
 	}
 	h, err := harness.New(harness.Options{
 		Config:   cfg, // models and sandbox backend come from the configuration
-		Features: append(harness.ProfileWork(), ordersFeature()),
+		Features: append(harness.ProfileCoding(), ordersFeature()),
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -239,7 +239,7 @@ Other calls on the same `Harness` are `Steer` (add a message to a running run), 
 
 The second tab is the shape of `examples/website`, cut down to its core. There is no scripted model and no explicit `Models` or `Backend`: `config.Load()` supplies the provider, base URL, key and models from your files and environment, and `harness.New` builds the model clients and the sandbox backend from it. Two other differences:
 
-- `Features: append(harness.ProfileWork(), ordersFeature())` installs the default work profile and adds a `harness.Feature` that registers the tool with `b.AddTools`. A feature is the unit for adding tools, prompt sections and hooks; see [Features and profiles](/docs/concepts/features-profiles/) and [Add a custom feature](/docs/guides/custom-feature/).
+- `Features: append(harness.ProfileCoding(), ordersFeature())` installs the default coding profile and adds a `harness.Feature` that registers the tool with `b.AddTools`. A feature is the unit for adding tools, prompt sections and hooks; see [Features and profiles](/docs/concepts/features-profiles/) and [Add a custom feature](/docs/guides/custom-feature/).
 - `httpapi.New(h, httpapi.Options{...})` is the ready-made JSON and Server-Sent Events API. `Authenticate` maps a request to your user id; it is the only place that trusts a credential, so verify a session or token there, never a bare header from a browser as this sketch does. `NoUI: true` leaves out the embedded browser UI because the site has its own. See [Embed in a website](/docs/guides/embed-website/) and [HTTP API](/docs/reference/http-api/).
 
 To run it, give `config.Load` a model:

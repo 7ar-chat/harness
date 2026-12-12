@@ -75,7 +75,7 @@ func node(cfg *config.Config, st harness.Store, rdb redis.UniversalClient, id st
 	infra := redisinfra.Infra(rdb, st)
 	h, err := harness.New(harness.Options{
 		Config: cfg, Store: st, Infra: &infra, RuntimeID: id,
-		Models: llmtest.Factory{M: model}, Features: harness.ProfileMinimal(),
+		Models: llmtest.Factory{M: model}, Features: harness.ProfileCoding(),
 	})
 	if err != nil {
 		panic(err)

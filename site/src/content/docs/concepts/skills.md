@@ -1,6 +1,6 @@
 ---
 title: Skills
-description: "Packaged instructions and helper scripts the agent loads on demand: the SKILL.md format, where skills are found, how they reach the sandbox, and the built-in document skills."
+description: "Packaged instructions and helper scripts the agent loads on demand: the SKILL.md format, where skills are found, and how they reach the sandbox."
 ---
 
 A skill is a folder with a `SKILL.md` and optional helper files. The model sees a one-line index of the available skills in its system prompt, reads one with the `load_skill` tool when a request matches, and the skill's files appear under `/skills/<name>/` in the sandbox. Use skills to teach the agent a repeatable procedure (a house report format, a release process) without growing every prompt.
@@ -122,7 +122,7 @@ release-notes/
 ---
 name: release-notes
 description: Draft release notes from merged PRs.
-requires: [docx]
+requires: [style-guide]
 ---
 Instructions in Markdown. Run `python3 /skills/release-notes/scripts/collect.py` ...
 ```
@@ -142,7 +142,6 @@ Sources are read from lowest to highest precedence; a later source replaces a sk
 
 | Source | Location | Notes |
 |---|---|---|
-| `builtin` | Embedded in the binary (`features/skills/skillsfs`) | `docx`, `pptx`, `xlsx`, `pdf`, `charts`. `Options.BuiltinSkills` replaces the whole set. |
 | `extra` | `Options.ExtraSkills` | The embedding product's own skills. |
 | `user` | `SKILLS_DIR`, `~/.har/skills`; with the local backend also `~/.agents/skills` and `~/.claude/skills` | One folder per skill. |
 | `project` | `<repo>/.har/skills`, `.agents/skills`, `.claude/skills` | With the local backend, read from the host repository. With a remote backend, read per thread from the sandbox's `/workspace/.har/skills` (and the two others). Treated as untrusted text. |
@@ -158,18 +157,6 @@ Sources are read from lowest to highest precedence; a later source replaces a sk
 * **Index.** The system prompt lists every available skill with its description.
 * **`load_skill`** (`name`) returns the `SKILL.md` body and the file list. It starts nothing: the skill's folder is installed into a sandbox that is already running, otherwise on the first command that needs it. An unknown name returns `unknown skill "x"; available skills: ...`.
 * **`/skills/<name>/`** holds the files, offered read-only to the model. They are installed once per sandbox and skill revision, only for skills a run loads, requests, or names in a command.
-* **`RunOptions.Skills`** (`skills` on `POST .../runs`) attaches skills explicitly: their `SKILL.md` goes into the system prompt and their files are installed before the first command. Built-ins are listed and installed on demand.
+* **`RunOptions.Skills`** (`skills` on `POST .../runs`) attaches skills explicitly: their `SKILL.md` goes into the system prompt and their files are installed before the first command.
 
-In the `coding` profile `load_skill` and the index are offered only when the user installed or attached skills; `SKILLS_IN_CODING=true` keeps them always. `AGENT_TOOLS` can add or remove the `skills` group. See [Features and profiles](/docs/concepts/features-profiles/).
-
-## Built-in skills
-
-| Skill | For |
-|---|---|
-| `docx` | Create, edit and check Word documents, with a JSON spec builder, tracked changes and PDF conversion. |
-| `pptx` | Create, edit and check PowerPoint decks, including native charts and layout checks. |
-| `xlsx` | Create, edit and check Excel workbooks with live formulas, recalculated and checked for errors. |
-| `pdf` | Extract, merge, split, fill forms, watermark and produce PDFs. |
-| `charts` | Static charts as PNG or SVG with matplotlib or seaborn, checked before embedding. |
-
-They need the tools of a full sandbox image (Python, LibreOffice, poppler); see [Sandbox backends](/docs/integrations/sandbox-backends/). To read a document without producing one, `read_file` is enough and no skill is needed.
+The skills feature is not part of the built-in profile: add `harness.Skills()` (the web product does). `AGENT_TOOLS` can remove the `skills` group. No skill is built in. See [Features and profiles](/docs/concepts/features-profiles/).

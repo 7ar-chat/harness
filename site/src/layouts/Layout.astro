@@ -5,7 +5,6 @@ interface Props { title: string; description: string; path: string; }
 const { title, description, path } = Astro.props;
 const url = new URL(path, Astro.site).href;
 const nav = [
-  { href: '/showcase/', label: 'Showcase' },
   { href: '/product/', label: 'Product' },
   { href: '/compare/', label: 'Compare' },
   { href: '/docs/', label: 'Docs' },
