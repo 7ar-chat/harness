@@ -258,5 +258,4 @@ func (s *scriptedSteers) ReopenSteers(context.Context, string) error {
 	return s.reopenErr
 }
 
-
 var _ = strings.TrimSpace
