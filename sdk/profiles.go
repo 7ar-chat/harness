@@ -33,6 +33,14 @@ func ProfileCoding() []Feature {
 	}
 }
 
+// ProfileLean is the coding agent with the smallest requests (AGENT_PROFILE=lean): shell, read and edit, a short
+// prompt, the project's instructions, MCP when configured and the permission layer.
+func ProfileLean() []Feature {
+	return []Feature{
+		Sandbox(), Codecheck(true), MCP(), ProjectDocs(), ToolProfile(true), Permissions(true),
+	}
+}
+
 // ProfileMinimal is the smallest useful agent: the sandbox tools and the plan
 // tools, with no artifacts, memory, skills, goals or titles.
 func ProfileMinimal() []Feature {
@@ -40,11 +48,13 @@ func ProfileMinimal() []Feature {
 }
 
 // ProfileNamed returns the feature set of a profile name (AGENT_PROFILE):
-// "coding", "minimal", anything else the work profile.
+// "coding", "lean", "minimal", anything else the work profile.
 func ProfileNamed(name string) []Feature {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "coding":
 		return ProfileCoding()
+	case "lean":
+		return ProfileLean()
 	case "minimal":
 		return ProfileMinimal()
 	}

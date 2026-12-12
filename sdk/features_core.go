@@ -104,6 +104,7 @@ func Codecheck(coding bool) Feature {
 		b.SandboxTools(func(o *sandboxtools.Options) {
 			o.CheckWrite = check
 			o.Coding = coding
+			o.Lean = strings.EqualFold(strings.TrimSpace(b.Config.AgentProfile), "lean")
 		})
 		return nil
 	}}

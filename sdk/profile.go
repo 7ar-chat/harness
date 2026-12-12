@@ -18,6 +18,9 @@ var builtinTools = append([]string{"execute_command", "job_output", "job_kill", 
 	"search_files", "write_file", "edit_file", "list_files", "explore", "load_skill", "update_plan", "ask_user"},
 	memorytools.Names...)
 
+// leanTools are the built-in tools of AGENT_PROFILE=lean; the job tools go with execute_command's background runs.
+var leanTools = []string{"execute_command", "job_output", "job_kill", "read_file", "edit_file"}
+
 // toolGroups are the AGENT_TOOLS names standing for several tools.
 var toolGroups = map[string][]string{"memory": memorytools.Names, "skills": {"load_skill"}}
 
@@ -57,6 +60,12 @@ func newProfile(cfg *config.Config, reg *skills.Registry, coding bool) *profile 
 		}
 		if cfg.SkillsInCoding {
 			p.allow["load_skill"] = true
+		}
+	}
+	if strings.EqualFold(strings.TrimSpace(cfg.AgentProfile), "lean") {
+		p.allow = map[string]bool{}
+		for _, n := range leanTools {
+			p.allow[n] = true
 		}
 	}
 	var bare, add []string

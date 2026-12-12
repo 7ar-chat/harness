@@ -12,6 +12,11 @@ Long output is cut (head and tail kept); when truncated is true, outputPath (and
 A command still running after timeoutSeconds (default 120, max 1800) keeps running as a background job and the result is {jobId, status: "running", stdoutTail, stderrTail}; background: true returns that at once. Then use job_output and job_kill.
 Use search_files rather than grep, read_file rather than cat. Never delete /workspace/.work/jobs/ (the commands' output files).`
 
+const execDescLean = `Run a bash command (cwd /workspace). Returns JSON {stdout, stderr, exitCode, truncated?, outputPath?}; a non-zero exitCode is reported, not raised.
+Long output is cut (head and tail kept); outputPath then holds it all. A command still running after timeoutSeconds (default 120, max 1800) continues as a background job (jobId): use job_output and job_kill.`
+
+const readDescLean = `Read a text file (path absolute or relative to /workspace) as numbered lines. offset is the 1-based first line, limit the number of lines (default 2000).`
+
 const readDescCoding = `Read a text file (path absolute or relative to /workspace): numbered lines like "cat -n". offset is the 1-based first line (default 1), limit the number of lines (default 2000); a page also stops at about 18,000 characters and its last line gives the offset to continue with.
 Images (PNG, JPEG, WEBP, GIF) are shown to models that can see images. Other binary files are refused: inspect them with execute_command.`
 

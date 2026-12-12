@@ -143,7 +143,7 @@ Maps roles to the model (and profile) they use; it is allowed in both files, and
 | Key | Sets | Notes |
 |---|---|---|
 | `agents.default.model` | `LLM_DEFAULT_MODEL` | the model of new runs |
-| `agents.default.profile` | `AGENT_PROFILE` | `work`, `coding` or `minimal` |
+| `agents.default.profile` | `AGENT_PROFILE` | `work`, `coding`, `lean` (the coding agent with shell, read and edit only) or `minimal` |
 | `agents.explore.model` | `EXPLORE_MODEL` | the read-only explore sub-agent |
 | `agents.compaction.model` | `COMPACTION_MODEL` | summarising old context |
 | `agents.title`, `agents.goal_judge`, `agents.default.reasoning_effort` | | not available yet (the title and goal-judge calls use the model of the run; the effort comes from `default_preset`): rejected |
@@ -179,7 +179,7 @@ This table is the schema of the **user file**; a project file accepts the subset
 | `session_header` | `LLM_SESSION_HEADER` | |
 | `cache_ttl` | `LLM_CACHE_TTL` | `5m` or `1h` |
 | `timeout_seconds` | `LLM_TIMEOUT_SECONDS` | |
-| `profile` | `AGENT_PROFILE` | `work`, `coding` or `minimal` |
+| `profile` | `AGENT_PROFILE` | `work`, `coding`, `lean` (the coding agent with shell, read and edit only) or `minimal` |
 | `tools` | `AGENT_TOOLS` | list (`+name`, `-name`) |
 | `code_checks` | `CODE_CHECKS` | |
 | `context_windows` | `LLM_CONTEXT_WINDOWS` | map `model: tokens` |

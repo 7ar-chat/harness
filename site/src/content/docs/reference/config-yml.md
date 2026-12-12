@@ -56,7 +56,7 @@ Column "Project" says whether `<repo>/.har/config.yml` may set the key (`yes`), 
 | `session_header` | `LLM_SESSION_HEADER` | user | request header that carries the thread id |
 | `cache_ttl` | `LLM_CACHE_TTL` | user | `5m` or `1h` (Anthropic prompt cache) |
 | `timeout_seconds` | `LLM_TIMEOUT_SECONDS` | user | integer |
-| `profile` | `AGENT_PROFILE` | yes | `work`, `coding` or `minimal` |
+| `profile` | `AGENT_PROFILE` | yes | `work`, `coding`, `lean` (the coding agent with shell, read and edit only) or `minimal` |
 | `tools` | `AGENT_TOOLS` | yes | list (`+name`, `-name`, or a bare list that replaces the default set) |
 | `code_checks` | `CODE_CHECKS` | yes | `.ext=command;...` syntax checks after file edits |
 | `context_windows` | `LLM_CONTEXT_WINDOWS` | yes | map `model: tokens` |

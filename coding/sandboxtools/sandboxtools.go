@@ -77,6 +77,8 @@ type Options struct {
 	// Coding describes the tools for a coding agent (AGENT_PROFILE=coding): no
 	// document features in read_file, execute_command and the like (coding.go).
 	Coding bool
+	// Lean drops the mentions of tools the lean profile does not offer (AGENT_PROFILE=lean).
+	Lean bool
 }
 
 // Provider is the sandbox tools provider.
@@ -146,6 +148,9 @@ func (p *Provider) Tools(_ context.Context, rc tools.RunContext) ([]ai.BaseTool,
 	}
 	if p.opts.Coding {
 		d = codingDescriptions
+		if p.opts.Lean {
+			d.exec, d.read = execDescLean, readDescLean
+		}
 		readTool = func() (ai.InvokableTool, error) {
 			return ai.InferTool("read_file", d.read, withRecreateNotice(b.readCoding, readNotice))
 		}

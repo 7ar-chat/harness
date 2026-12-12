@@ -21,6 +21,8 @@ const (
 	DeepSeek = "deepseek"
 	// Coding is the software-engineering prompt (AGENT_PROFILE=coding).
 	Coding = "coding"
+	// Lean is the short prompt of AGENT_PROFILE=lean.
+	Lean = "lean"
 )
 
 // Part is an optional section of the prompt that a variant may leave out.
@@ -43,6 +45,7 @@ var registry = map[string]variant{
 	Default:  {base: defaultBase, parts: map[Part]bool{Memory: true, Git: true, Web: true}},
 	GPT56:    {base: gpt56Base, parts: map[Part]bool{Memory: true, Git: true, Web: true}},
 	DeepSeek: {base: deepseekBase, parts: map[Part]bool{Memory: true, Git: true, Web: true}},
+	Lean:     {base: leanBase, parts: map[Part]bool{}},
 	Coding:   {base: codingBase, parts: map[Part]bool{Memory: true, Web: true}},
 }
 

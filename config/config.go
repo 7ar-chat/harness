@@ -381,7 +381,9 @@ func (c *Config) SandboxEnabled() bool { return c.SandboxBackendName() != Backen
 // SandboxProfile is the profile sandboxes are created for: AGENT_PROFILE, "work" when unset. SANDBOX_IMAGES maps it to
 // an image.
 func (c *Config) SandboxProfile() string {
-	if p := strings.ToLower(strings.TrimSpace(c.AgentProfile)); p != "" {
+	if p := strings.ToLower(strings.TrimSpace(c.AgentProfile)); p == "lean" {
+		return "coding" // the lean agent runs in the coding image
+	} else if p != "" {
 		return p
 	}
 	return "work"

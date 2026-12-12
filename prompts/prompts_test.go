@@ -16,7 +16,7 @@ func TestNames_ListsEveryVariantSorted(t *testing.T) {
 	names := prompts.Names()
 
 	// Assert
-	want := []string{prompts.Coding, prompts.DeepSeek, prompts.Default, prompts.GPT56}
+	want := []string{prompts.Coding, prompts.DeepSeek, prompts.Default, prompts.GPT56, prompts.Lean}
 	if !slices.Equal(names, want) {
 		t.Fatalf("Names() = %v, want %v", names, want)
 	}
@@ -101,7 +101,7 @@ func TestRender_VariantsProduceDistinctBases(t *testing.T) {
 	seen := map[string]string{}
 	for _, name := range prompts.Names() {
 		for _, sandbox := range []bool{true, false} {
-			if name == prompts.Coding && !sandbox {
+			if (name == prompts.Coding || name == prompts.Lean) && !sandbox {
 				continue // deliberately identical to the default no-sandbox prompt (tested below)
 			}
 			out := prompts.Prompt{Variant: name, Now: fixedNow, Sandbox: sandbox}.Render("")

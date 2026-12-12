@@ -153,7 +153,7 @@ Modes rank from strictest to loosest: `readonly`, `ask` (also the empty mode), `
 | Key | Sets | Notes |
 |---|---|---|
 | `agents.default.model` | `LLM_DEFAULT_MODEL` | the model of new runs |
-| `agents.default.profile` | `AGENT_PROFILE` | `work`, `coding` or `minimal` |
+| `agents.default.profile` | `AGENT_PROFILE` | `work`, `coding`, `lean` (the coding agent with shell, read and edit only) or `minimal` |
 | `agents.explore.model` | `EXPLORE_MODEL` | the read-only explore sub-agent |
 | `agents.compaction.model` | `COMPACTION_MODEL` | summarising old context |
 

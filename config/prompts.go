@@ -37,9 +37,9 @@ var effortScale = []string{"none", "minimal", "low", "medium", "high", "xhigh"}
 
 func (c *Config) normalizePromptAndEfforts() error {
 	switch strings.ToLower(strings.TrimSpace(c.AgentProfile)) {
-	case "", "work", "coding", "minimal":
+	case "", "work", "coding", "lean", "minimal":
 	default:
-		return fmt.Errorf("AGENT_PROFILE must be work, coding or minimal, got %q", c.AgentProfile)
+		return fmt.Errorf("AGENT_PROFILE must be work, coding, lean or minimal, got %q", c.AgentProfile)
 	}
 	c.LLMPromptVariants = map[string]string{}
 	for _, entry := range trimAll(strings.Split(c.LLMPromptVariantsRaw, ",")) {
@@ -50,7 +50,7 @@ func (c *Config) normalizePromptAndEfforts() error {
 		}
 		c.LLMPromptVariants[model] = variant
 	}
-	if strings.EqualFold(strings.TrimSpace(c.AgentProfile), "coding") {
+	if p := strings.ToLower(strings.TrimSpace(c.AgentProfile)); p == "coding" || p == "lean" {
 		if !c.envIsSet("LLM_PROMPT_VARIANTS") {
 			c.LLMPromptVariants = map[string]string{} // the work defaults do not apply to the coding profile
 		}
@@ -77,6 +77,9 @@ func (c *Config) normalizePromptAndEfforts() error {
 func (c *Config) PromptVariant(model string) string {
 	if v, ok := c.LLMPromptVariants[model]; ok {
 		return v
+	}
+	if strings.EqualFold(strings.TrimSpace(c.AgentProfile), "lean") {
+		return prompts.Lean
 	}
 	if strings.EqualFold(strings.TrimSpace(c.AgentProfile), "coding") {
 		return prompts.Coding
