@@ -80,6 +80,7 @@ func testConfig(t *testing.T) *config.Config {
 	t.Setenv("LLM_PROVIDER", "openai")
 	t.Setenv("LLM_MODELS", "scripted")
 	t.Setenv("LLM_DEFAULT_MODEL", "scripted")
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted solutions write files with it
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)

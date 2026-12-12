@@ -79,6 +79,7 @@ func newRig(t *testing.T, mk Factory, o rigOpts) *rig {
 	t.Setenv("LLM_STEP_RETRIES", "0")
 	t.Setenv("AGENT_PERMISSIONS", "")
 	t.Setenv("AGENT_PERMISSIONS_DENY", "")
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted runs write files with it
 	if o.local {
 		t.Setenv("SANDBOX_BACKEND", "local")
 		if o.workspace == "" {
@@ -94,7 +95,8 @@ func newRig(t *testing.T, mk Factory, o rigOpts) *rig {
 	if o.model == nil {
 		o.model = llmtest.NewFunc(func(c llmtest.Call) llmtest.Turn { return answer(c, "Hi there") })
 	}
-	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: o.model}}
+	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: o.model},
+		Features: append(harness.ProfileCoding(), harness.Skills(), harness.Plan(), harness.Artifacts(), harness.Workspace(), harness.Titles(), harness.Memory())}
 	if !o.local {
 		ho.Backend = sandboxtest.NewBackend()
 	}

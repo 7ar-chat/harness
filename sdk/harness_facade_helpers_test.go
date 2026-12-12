@@ -17,13 +17,13 @@ import (
 	"github.com/7ar-chat/harness/sdk"
 )
 
-// buildFacade builds a harness on the minimal profile and the in-memory sandbox backend; mod adjusts the options.
+// buildFacade builds a harness on the sandbox and plan tools and the in-memory sandbox backend; mod adjusts the options.
 // The runtime is not started: see startFacade.
 func buildFacade(t *testing.T, env map[string]string, model *llmtest.Model, mod func(*harness.Options)) *harness.Harness {
 	t.Helper()
 	o := harness.Options{
 		Config: featureConfig(t, env), Models: llmtest.Factory{M: model},
-		Backend: sandboxtest.NewBackend(), Features: harness.ProfileMinimal(),
+		Backend: sandboxtest.NewBackend(), Features: []harness.Feature{harness.Sandbox(), harness.Plan()},
 	}
 	if mod != nil {
 		mod(&o)
@@ -163,4 +163,10 @@ func writeFile(t *testing.T, dir, name, body string) {
 func readFile(dir, name string) (string, bool) {
 	b, err := os.ReadFile(filepath.Join(dir, name))
 	return strings.TrimSpace(string(b)), err == nil
+}
+
+// composed is the coding profile with the optional features a product adds to it.
+func composed() []harness.Feature {
+	return append(harness.ProfileCoding(), harness.Explore(), harness.Skills(), harness.Plan(), harness.Artifacts(),
+		harness.Workspace(), harness.Titles(), harness.Memory(), harness.Browser(), harness.Roles())
 }

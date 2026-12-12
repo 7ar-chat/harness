@@ -13,6 +13,7 @@ import (
 
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
+	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/agui"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
@@ -32,11 +33,12 @@ func newBackendModel(t *testing.T, interactive bool, model *llmtest.Model) (*tui
 	t.Setenv("LLM_PROVIDER", "openai")
 	t.Setenv("LLM_MODELS", "gpt-test")
 	t.Setenv("LLM_STEP_RETRIES", "0")
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted runs write files with it
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := harness.New(harness.Options{Config: cfg, Models: llmtest.Factory{M: model}, Backend: sandboxtest.NewBackend()})
+	h, err := harness.New(harness.Options{Config: cfg, Features: product.Features(), Models: llmtest.Factory{M: model}, Backend: sandboxtest.NewBackend()})
 	if err != nil {
 		t.Fatal(err)
 	}

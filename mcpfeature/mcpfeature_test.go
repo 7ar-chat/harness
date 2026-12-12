@@ -100,7 +100,7 @@ func TestAPendingProjectServerIsOfferedForApprovalEvenBehindThePermissionLayer(t
 	// Act
 	h, err := harness.New(harness.Options{
 		Config: cfg, Models: llmtest.Factory{M: llmtest.New()},
-		Features: []harness.Feature{harness.Sandbox(), harness.Permissions(false), harness.MCP()}, // the layer wraps the gate before MCP looks for it
+		Features: []harness.Feature{harness.Sandbox(), harness.Permissions(), harness.MCP()}, // the layer wraps the gate before MCP looks for it
 	})
 	if err != nil {
 		t.Fatal(err)

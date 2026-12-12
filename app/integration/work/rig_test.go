@@ -46,7 +46,7 @@ func TestMain(m *testing.M) {
 	home, _ := os.MkdirTemp("", "work-e2e-")
 	defer os.RemoveAll(home)
 	for k, v := range map[string]string{"HOME": home, "LLM_PROVIDER": "openai", "LLM_MODELS": "gpt-test", "AGENT_PERMISSIONS": "",
-		"AGENT_PERMISSIONS_DENY": "", "LLM_DEFAULT_MODEL": "gpt-test"} {
+		"AGENT_PERMISSIONS_DENY": "", "LLM_DEFAULT_MODEL": "gpt-test", "AGENT_TOOLS": "+write_file"} {
 		os.Setenv(k, v)
 	}
 	os.Exit(m.Run())
@@ -132,7 +132,7 @@ func newEnvWith(t *testing.T, o envOpts) *env {
 	}
 	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: e.model()}, Backend: sandboxtest.NewBackend()}
 	ho.Tools = append(ho.Tools, e.sv.Tools())
-	ho.Features = append(harness.ProfileNamed(cfg.AgentProfile), e.sv.Feature(), product.RequirementsFeature(reqs), harness.FactoryFeature(fo))
+	ho.Features = append(product.Features(), e.sv.Feature(), product.RequirementsFeature(reqs), harness.FactoryFeature(fo))
 	ho.MemoryKey = product.MemoryKey(tm)
 	h, err := harness.New(ho)
 	if err != nil {

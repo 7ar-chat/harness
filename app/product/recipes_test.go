@@ -36,7 +36,9 @@ func newRecipeRig(t *testing.T) *recipeRig {
 		team: true, env: map[string]string{"LLM_DEFAULT_MODEL": "gpt-test"},
 		prod: Options{Team: tm, Admins: []string{"alice"}, Recipes: recipestore.NewMem(nil),
 			Schedules: &SchedulesOptions{Store: schedstore.NewMem(), NoRun: true}},
-		mod: func(ho *harness.Options) { ho.Features = append(harness.ProfileMinimal(), harness.FactoryFeature(fo)) },
+		mod: func(ho *harness.Options) {
+			ho.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, harness.FactoryFeature(fo))
+		},
 	})
 	rr := &recipeRig{rig: r}
 	rr.api = r.json("POST", "/api/projects", "alice", `{"name":"api","repoUrl":"https://github.com/x/api"}`, 201)["id"].(string)

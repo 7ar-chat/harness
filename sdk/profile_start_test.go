@@ -7,13 +7,13 @@ import (
 	"github.com/7ar-chat/harness/sdk"
 )
 
-func TestAHarnessStartsWithTheLeanProfile(t *testing.T) {
+func TestAHarnessStartsWithTheCodingProfile(t *testing.T) {
 	// Arrange
 	t.Setenv("LLM_PROVIDER", "openai")
 	t.Setenv("LLM_API_KEY", "k")
 	t.Setenv("LLM_MODELS", "m")
 	t.Setenv("LLM_DEFAULT_MODEL", "m")
-	t.Setenv("AGENT_PROFILE", "lean")
+	t.Setenv("AGENT_PROFILE", "coding")
 	t.Setenv("SANDBOX_BACKEND", "local")
 	t.Setenv("LOCAL_WORKSPACE", t.TempDir())
 	t.Setenv("LOCAL_STATE_DIR", t.TempDir())

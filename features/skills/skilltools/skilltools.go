@@ -35,7 +35,13 @@ type loadInput struct {
 }
 
 // Tools implements tools.Provider.
-func (p *Provider) Tools(_ context.Context, rc tools.RunContext) ([]ai.BaseTool, func(), error) {
+// A run without any skill gets no load_skill: there is nothing to load.
+func (p *Provider) Tools(ctx context.Context, rc tools.RunContext) ([]ai.BaseTool, func(), error) {
+	if p.Installer != nil {
+		if plan, err := p.Installer.Plan(ctx, rc); err == nil && len(plan.Catalog) == 0 && len(plan.Attached) == 0 {
+			return nil, func() {}, nil
+		}
+	}
 	t, err := ai.InferTool("load_skill", loadDesc, func(ctx context.Context, in loadInput) (string, error) {
 		return p.load(ctx, rc, strings.TrimSpace(in.Name))
 	})

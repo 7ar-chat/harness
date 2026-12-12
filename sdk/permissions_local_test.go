@@ -45,6 +45,7 @@ func newPermRig(t *testing.T, env map[string]string, toolName, args string) *per
 	t.Setenv("LOCAL_STATE_DIR", t.TempDir())
 	t.Setenv("AGENT_PERMISSIONS", "")
 	t.Setenv("AGENT_PERMISSIONS_DENY", "")
+	t.Setenv("AGENT_TOOLS", "+write_file")
 	for k, v := range env {
 		t.Setenv(k, v)
 	}

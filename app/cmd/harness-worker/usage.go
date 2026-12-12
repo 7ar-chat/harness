@@ -21,7 +21,7 @@ type featuresFunc = func(ctx context.Context, cfg *config.Config, st harness.Sto
 
 // withUsage adds the usage ledger to the features of a worker that runs against Postgres: a run is finished by the
 // process that executed it, so the worker, not the web tier, books its cost (attributed to the project, the person and
-// the kind of work from the same tables the web tier reads). inner builds the rest (nil: the profile of AGENT_PROFILE).
+// the kind of work from the same tables the web tier reads). inner builds the rest (nil: product.Features).
 // A standalone worker or one without POSTGRES_HOST has no ledger to write to.
 func withUsage(inner featuresFunc, standalone bool) featuresFunc {
 	if _, havePG := os.LookupEnv("POSTGRES_HOST"); standalone || !havePG {
@@ -36,7 +36,7 @@ func withUsage(inner featuresFunc, standalone bool) featuresFunc {
 				return nil, nil, err
 			}
 		} else {
-			features = harness.ProfileNamed(cfg.AgentProfile)
+			features = product.Features()
 		}
 		pool, err := pgstore.NewPool(ctx, cfg.PostgresDSN(), cfg.DBPoolMaxConns, cfg.PingDBAtStartup)
 		if err != nil {

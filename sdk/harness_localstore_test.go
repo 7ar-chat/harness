@@ -31,7 +31,7 @@ func localHarness(t *testing.T, dir string, model *llmtest.Model) (*harness.Harn
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := harness.New(harness.Options{Config: cfg, Store: st, Models: llmtest.Factory{M: model}, Backend: sandboxtest.NewBackend()})
+	h, err := harness.New(harness.Options{Config: cfg, Features: composed(), Store: st, Models: llmtest.Factory{M: model}, Backend: sandboxtest.NewBackend()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,7 +28,7 @@ func sendWith(t *testing.T, o harness.RunOptions) (*harness.Harness, *llmtest.Mo
 		llmtest.Turn{Chunks: llmtest.Text("A title")},
 	)
 	h, err := harness.New(harness.Options{
-		Config: featureConfig(t, nil), Backend: sandboxtest.NewBackend(), Models: llmtest.Factory{M: model},
+		Config: featureConfig(t, nil), Features: composed(), Backend: sandboxtest.NewBackend(), Models: llmtest.Factory{M: model},
 		Tools: []tools.Provider{longtest.ExtraTool("ping", func(context.Context, string) (string, error) { return "pong", nil })},
 	})
 	if err != nil {

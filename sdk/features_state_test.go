@@ -40,7 +40,9 @@ func TestAddToolsIgnoresNilProvidersEvenTypedOnes(t *testing.T) {
 		b.AddTools(nil, typedNil)
 		return nil
 	})
-	h := buildFacade(t, nil, llmtest.New(), func(o *harness.Options) { o.Features = append(harness.ProfileMinimal(), feature) })
+	h := buildFacade(t, nil, llmtest.New(), func(o *harness.Options) {
+		o.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, feature)
+	})
 
 	// Act
 	names := toolNamesOf(t, h)
@@ -59,8 +61,8 @@ func TestCodecheckNeedsTheSandboxAndValidCommands(t *testing.T) {
 		features []harness.Feature
 		want     string
 	}{
-		{"without the sandbox feature", nil, []harness.Feature{harness.Codecheck(true)}, `feature "codecheck" requires feature "sandbox"`},
-		{"a check that is not .ext=command", map[string]string{"CODE_CHECKS": "go=gofmt -l {path}"}, []harness.Feature{harness.Sandbox(), harness.Codecheck(false)}, "CODE_CHECKS"},
+		{"without the sandbox feature", nil, []harness.Feature{harness.Codecheck()}, `feature "codecheck" requires feature "sandbox"`},
+		{"a check that is not .ext=command", map[string]string{"CODE_CHECKS": "go=gofmt -l {path}"}, []harness.Feature{harness.Sandbox(), harness.Codecheck()}, "CODE_CHECKS"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -215,20 +217,18 @@ func writeSkillFile(t *testing.T, base, name, description string) {
 	}
 }
 
-func TestCodingProfileOffersLoadSkillOnlyToRunsThatHaveUserSkills(t *testing.T) {
+func TestLoadSkillIsOfferedOnlyWhenThereIsASkillToLoad(t *testing.T) {
 	// Arrange
 	extra := fstest.MapFS{"house-style/SKILL.md": {Data: []byte("---\nname: house-style\ndescription: \"Our style.\"\n---\n\nBody\n")}}
-	plain := buildFacade(t, nil, llmtest.New(), func(o *harness.Options) { o.Features = harness.ProfileCoding() })
-	withHost := buildFacade(t, nil, llmtest.New(), func(o *harness.Options) { o.Features = harness.ProfileCoding(); o.ExtraSkills = extra })
+	plain := buildFacade(t, nil, llmtest.New(), func(o *harness.Options) { o.Features = append(harness.ProfileCoding(), harness.Skills()) })
+	withHost := buildFacade(t, nil, llmtest.New(), func(o *harness.Options) {
+		o.Features = append(harness.ProfileCoding(), harness.Skills())
+		o.ExtraSkills = extra
+	})
 	ctx := context.Background()
 	thread, _ := plain.NewThread(ctx, "alice", "")
-	_, _, err := plain.Store.CreateRun(ctx, store.NewRun{RunID: "run-explicit", ThreadID: thread.ID, UserLogin: "alice", Model: "gpt-test",
-		Message: store.Message{Role: store.RoleUser, Content: "x"}, Skills: []string{"pdf"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	toolsOf := func(h *harness.Harness, runID string) []string {
-		list, cleanup, err := h.Agent.Tools.Tools(ctx, tools.RunContext{ThreadID: thread.ID, RunID: runID, Login: "alice"})
+	toolsOf := func(h *harness.Harness) []string {
+		list, cleanup, err := h.Agent.Tools.Tools(ctx, tools.RunContext{ThreadID: thread.ID, RunID: "run-none", Login: "alice"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -242,19 +242,14 @@ func TestCodingProfileOffersLoadSkillOnlyToRunsThatHaveUserSkills(t *testing.T) 
 	}
 
 	// Act
-	none := toolsOf(plain, "run-none")
-	requested := toolsOf(plain, "run-explicit")
-	host := toolsOf(withHost, "run-none")
+	none, host := toolsOf(plain), toolsOf(withHost)
 
 	// Assert
-	if contains(none, "load_skill") {
-		t.Fatalf("a coding run with only built-in skills must not carry load_skill: %v", none)
+	if contains(host, "load_skill") == false {
+		t.Fatalf("a host skill needs load_skill: %v", host)
 	}
-	if !contains(requested, "load_skill") {
-		t.Fatalf("a run that explicitly requested a skill needs load_skill: %v", requested)
-	}
-	if !contains(host, "load_skill") {
-		t.Fatalf("a host skill counts as a user skill: %v", host)
+	if contains(none, "load_skill") && len(plain.Skills.List(ctx)) == 0 {
+		t.Fatalf("a run without skills must not carry load_skill: %v", none)
 	}
 }
 

@@ -16,7 +16,6 @@ import (
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/engine/tools"
 	"github.com/7ar-chat/harness/features/projectdocs"
-	"github.com/7ar-chat/harness/prompts"
 )
 
 func TestCursorRuleFilesAreReadLeniently(t *testing.T) {
@@ -142,14 +141,14 @@ func TestSectionIsEmptyWithoutARunASandboxOrAWorkingManager(t *testing.T) {
 	// Arrange
 	e := newEnv(t, "", map[string]string{"AGENTS.md": "text"})
 	run := &store.Run{ID: "r", ThreadID: e.th, UserLogin: "u"}
-	noSandbox := agent.Input{Run: run, Sandbox: false, Variant: prompts.Coding}
-	noRun := agent.Input{Sandbox: true, Variant: prompts.Coding}
+	noSandbox := agent.Input{Run: run, Sandbox: false}
+	noRun := agent.Input{Sandbox: true}
 
 	// Act
 	a, b := e.docs.Section(context.Background(), noSandbox), e.docs.Section(context.Background(), noRun)
-	c := projectdocs.New(projectdocs.Options{}).Section(context.Background(), agent.Input{Run: run, Sandbox: true, Variant: prompts.Coding})
-	d := projectdocs.New(projectdocs.Options{Manager: disabledManager{}}).Section(context.Background(), agent.Input{Run: run, Sandbox: true, Variant: prompts.Coding})
-	f := projectdocs.New(projectdocs.Options{Manager: brokenManager{}}).Section(context.Background(), agent.Input{Run: run, Sandbox: true, Variant: prompts.Coding})
+	c := projectdocs.New(projectdocs.Options{}).Section(context.Background(), agent.Input{Run: run, Sandbox: true})
+	d := projectdocs.New(projectdocs.Options{Manager: disabledManager{}}).Section(context.Background(), agent.Input{Run: run, Sandbox: true})
+	f := projectdocs.New(projectdocs.Options{Manager: brokenManager{}}).Section(context.Background(), agent.Input{Run: run, Sandbox: true})
 
 	// Assert
 	if a != "" || b != "" || c != "" || d != "" || f != "" {
@@ -173,7 +172,7 @@ func TestASandboxThatCouldNotBeAcquiredIsRetriedByTheNextStep(t *testing.T) {
 	e := newEnv(t, "", map[string]string{"AGENTS.md": "text"})
 	fm := &flakyManager{real: e.mgr, failures: 1}
 	d := projectdocs.New(projectdocs.Options{Manager: fm})
-	in := agent.Input{Run: &store.Run{ID: "r", ThreadID: e.th, UserLogin: "u"}, Sandbox: true, Variant: prompts.Coding}
+	in := agent.Input{Run: &store.Run{ID: "r", ThreadID: e.th, UserLogin: "u"}, Sandbox: true}
 
 	// Act
 	first := d.Section(context.Background(), in)
@@ -458,7 +457,7 @@ func (m fixedManager) Get(context.Context, string) (sandbox.Sandbox, error) { re
 func sectionOver(t *testing.T, sb sandbox.Sandbox) (*projectdocs.Docs, string) {
 	t.Helper()
 	d := projectdocs.New(projectdocs.Options{Manager: fixedManager{sb: sb}})
-	in := agent.Input{Run: &store.Run{ID: "r", ThreadID: "t", UserLogin: "u"}, Sandbox: true, Variant: prompts.Coding}
+	in := agent.Input{Run: &store.Run{ID: "r", ThreadID: "t", UserLogin: "u"}, Sandbox: true}
 	return d, d.Section(context.Background(), in)
 }
 
@@ -524,7 +523,7 @@ func TestBuildingThePromptNeverCreatesASandbox(t *testing.T) {
 	}
 	mgr := sandbox.NewManager(be, st, nil, sandbox.ManagerOptions{MaxPerUser: 5})
 	d := projectdocs.New(projectdocs.Options{Manager: mgr})
-	in := agent.Input{Run: &store.Run{ID: "r", ThreadID: th.ID, UserLogin: "u"}, Sandbox: true, Variant: prompts.Coding}
+	in := agent.Input{Run: &store.Run{ID: "r", ThreadID: th.ID, UserLogin: "u"}, Sandbox: true}
 
 	// Act
 	before := d.Section(context.Background(), in)

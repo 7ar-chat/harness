@@ -208,7 +208,9 @@ func TestABeforeToolHookOfAFeatureCanRefuseACallTheModelThenSees(t *testing.T) {
 		}
 		return llmtest.Turn{Chunks: []*ai.Message{llmtest.Finish(llmtest.ToolCall(0, "d1", "danger", "{}"), "tool_calls")}}
 	})
-	h, ctx := facade(t, nil, model, func(o *harness.Options) { o.Features = append(harness.ProfileMinimal(), feature) })
+	h, ctx := facade(t, nil, model, func(o *harness.Options) {
+		o.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, feature)
+	})
 	th, _ := h.NewThread(ctx, "alice", "")
 
 	// Act
@@ -239,7 +241,9 @@ func TestSandboxCreateHooksRunPrepareFirstAndTheirNoticesAreJoined(t *testing.T)
 		})
 		return nil
 	})
-	h := buildFacade(t, nil, llmtest.New(), func(o *harness.Options) { o.Features = append(harness.ProfileMinimal(), feature) })
+	h := buildFacade(t, nil, llmtest.New(), func(o *harness.Options) {
+		o.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, feature)
+	})
 
 	// Act
 	th, _ := h.NewThread(context.Background(), "alice", "")

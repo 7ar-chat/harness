@@ -124,43 +124,6 @@ func TestReadFileTellsWhenFileExceedsByteCap(t *testing.T) {
 	}
 }
 
-func TestReadFileExtractsSelectedPdfPages(t *testing.T) {
-	// A PDF is read as extracted text of the requested pages, after a header giving the page count and the pages shown.
-	// Arrange
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) {
-		sb.PutDoc("/workspace/contract.pdf", sandboxtest.Doc{Parts: []string{"Preamble", "Article 1 - Scope", "Article 2 - Price"}})
-	})
-
-	// Act
-	out, err := f.call(context.Background(), "read_file", `{"path":"contract.pdf","pages":"2-3"}`)
-
-	// Assert
-	if err != nil || !strings.HasPrefix(out, "[document: 3 pages; showing pages 2,3]\n") || !strings.Contains(out, "Article 1 - Scope") ||
-		!strings.Contains(out, "Article 2 - Price") || strings.Contains(out, "Preamble") {
-		t.Fatalf("err %v out %q", err, out)
-	}
-}
-
-func TestReadFileExtractsOneWorkbookSheet(t *testing.T) {
-	// sheet selects one XLSX sheet; an unknown sheet is an error listing the sheets.
-	// Arrange
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) {
-		sb.PutDoc("/workspace/book.xlsx", sandboxtest.Doc{Names: []string{"Data", "Summary"}, Parts: []string{"| a | 1 |", "| total | 9 |"}})
-	})
-
-	// Act
-	out, err := f.call(context.Background(), "read_file", `{"path":"book.xlsx","sheet":"Summary"}`)
-	_, unknown := f.call(context.Background(), "read_file", `{"path":"book.xlsx","sheet":"Nope"}`)
-
-	// Assert
-	if err != nil || !strings.HasPrefix(out, "[document: 2 sheets; showing sheet Summary]") || !strings.Contains(out, "| total | 9 |") || strings.Contains(out, "| a | 1 |") {
-		t.Fatalf("err %v out %q", err, out)
-	}
-	if unknown == nil || !strings.Contains(unknown.Error(), "Data, Summary") {
-		t.Fatalf("unknown %v", unknown)
-	}
-}
-
 func TestReadFileShowsImagesToVisionModels(t *testing.T) {
 	// An image is returned as {path, image: true} and attached for a model that can see images; a model that cannot gets a note instead.
 	// Arrange

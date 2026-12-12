@@ -20,6 +20,14 @@ import (
 type Hook struct {
 	Policy *Policy
 	Inner  *approvals.Gate
+	// GateInteractive keeps the gate's approvals in interactive runs for the calls the policy would let run: the
+	// user asked to approve risky calls, which a remote sandbox's default mode (yolo) must not override.
+	GateInteractive bool
+}
+
+// gates reports whether an allowed call still goes to the interactive gate.
+func (h *Hook) gates(ctx context.Context, run *store.Run, d Decision) bool {
+	return h.GateInteractive && h.Inner != nil && d.Action == Allow && h.Inner.Interactive(ctx, run)
 }
 
 // NeedsApproval implements agent.BeforeToolHook.
@@ -30,6 +38,9 @@ func (h *Hook) NeedsApproval(ctx context.Context, run *store.Run, toolName, argu
 	d, judged := h.Policy.Decide(toolName, arguments)
 	if !judged {
 		return h.Inner != nil && h.Inner.NeedsApproval(ctx, run, toolName, arguments)
+	}
+	if h.gates(ctx, run, d) {
+		return h.Inner.NeedsApproval(ctx, run, toolName, arguments)
 	}
 	if d.Action != Ask {
 		return false
@@ -54,6 +65,9 @@ func (h *Hook) Risky(ctx context.Context, run *store.Run, toolName, arguments st
 	d, judged := h.Policy.Decide(toolName, arguments)
 	if !judged {
 		return h.Inner != nil && h.Inner.Risky(ctx, run, toolName, arguments)
+	}
+	if h.gates(ctx, run, d) {
+		return h.Inner.Risky(ctx, run, toolName, arguments)
 	}
 	return d.Action == Ask
 }

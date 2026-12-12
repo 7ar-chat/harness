@@ -214,7 +214,7 @@ func Run(tb testing.TB, sc Scenario) *Outcome {
 	for k, v := range map[string]string{
 		"LLM_PROVIDER": "openai", "LLM_MODELS": "sim", "LLM_DEFAULT_MODEL": "sim",
 		"SANDBOX_BACKEND": "local", "LOCAL_WORKSPACE": ws, "LOCAL_STATE_DIR": state,
-		"AGENT_PROFILE": "coding", "HARNESS_WORKSPACE_CHECKPOINTS": "false",
+		"AGENT_TOOLS": "+search_files", "HARNESS_WORKSPACE_CHECKPOINTS": "false",
 		"LLM_CONTEXT_WINDOWS": "sim=" + strconv.Itoa(sc.Window), "COMPACTION_THRESHOLD": strconv.FormatFloat(sc.Threshold, 'f', -1, 64),
 		"AGENT_MAX_STEPS": strconv.Itoa(sc.MaxSteps), "LLM_STEP_RETRIES": strconv.Itoa(sc.StepRetries),
 	} {
@@ -320,7 +320,8 @@ func Run(tb testing.TB, sc Scenario) *Outcome {
 		return t
 	}
 
-	h, err := harness.New(harness.Options{Config: cfg, Models: llmtest.Factory{M: llmtest.NewFunc(fn)}, Tools: sc.Tools})
+	h, err := harness.New(harness.Options{Config: cfg, Models: llmtest.Factory{M: llmtest.NewFunc(fn)}, Tools: sc.Tools,
+		Features: append(harness.ProfileCoding(), harness.Plan(), harness.Artifacts(), harness.Titles())})
 	if err != nil {
 		tb.Fatal(err)
 	}

@@ -298,7 +298,7 @@ func TestRepoCheckoutFeatureCloneOnSandboxCreationAndPromptSection(t *testing.T)
 				rc.Factory = factorystore.NewMem(nil) // the factory is on: the agent is told when a pull request is wanted
 			}
 			h, err := harness.New(harness.Options{Config: cnConfig(t), Models: llmtest.Factory{M: model}, Backend: backend,
-				Features: append(harness.ProfileMinimal(), rc.Feature())})
+				Features: append([]harness.Feature{harness.Sandbox(), harness.Plan()}, rc.Feature())})
 			if err != nil {
 				t.Fatal(err)
 			}

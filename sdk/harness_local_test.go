@@ -27,6 +27,7 @@ func TestLocalBackendRunsAgentToolsOnTheHostWorkspace(t *testing.T) {
 	t.Setenv("SANDBOX_BACKEND", "local")
 	t.Setenv("LOCAL_WORKSPACE", ws)
 	t.Setenv("LOCAL_STATE_DIR", t.TempDir())
+	t.Setenv("AGENT_TOOLS", "+write_file")
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +35,7 @@ func TestLocalBackendRunsAgentToolsOnTheHostWorkspace(t *testing.T) {
 	call := func(id, name, args string) llmtest.Turn {
 		return llmtest.Turn{Chunks: []*ai.Message{llmtest.Finish(llmtest.ToolCall(0, id, name, args), "tool_calls")}}
 	}
-	h, err := harness.New(harness.Options{Config: cfg, Models: llmtest.Factory{M: llmtest.New(
+	h, err := harness.New(harness.Options{Config: cfg, Features: composed(), Models: llmtest.Factory{M: llmtest.New(
 		call("c1", "write_file", `{"path":"/workspace/hello.txt","content":"one\ntwo\n"}`),
 		call("c2", "edit_file", `{"path":"/workspace/hello.txt","oldText":"two","newText":"2"}`),
 		call("c3", "execute_command", `{"command":"wc -l < /workspace/hello.txt > /workspace/count.txt"}`),

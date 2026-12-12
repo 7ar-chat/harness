@@ -100,6 +100,7 @@ func newStack(t *testing.T, o stackOpts) *stack {
 	t.Setenv("LLM_STEP_RETRIES", "0")
 	t.Setenv("AGENT_PERMISSIONS", "")
 	t.Setenv("AGENT_PERMISSIONS_DENY", "")
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted runs write files with it
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +111,7 @@ func newStack(t *testing.T, o stackOpts) *stack {
 	}
 	backend := sandboxtest.NewBackend()
 	backend.OnCreate = func(sb *sandboxtest.Sandbox) { sb.SetExec(sandboxtest.FindExec(sb, sandboxtest.ShellExec(sb))) }
-	h, err := harness.New(harness.Options{Config: cfg, Models: llmtest.Factory{M: scriptedModel(holds)}, Backend: backend})
+	h, err := harness.New(harness.Options{Config: cfg, Features: product.Features(), Models: llmtest.Factory{M: scriptedModel(holds)}, Backend: backend})
 	if err != nil {
 		t.Fatal(err)
 	}

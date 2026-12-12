@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func toolNames(o fixedOverhead) string {
@@ -16,35 +18,19 @@ func toolNames(o fixedOverhead) string {
 	return strings.Join(n, ",")
 }
 
-func TestCodingProfileIsLeanerThanWorkByAtLeast40Percent(t *testing.T) {
+func TestTheCodingProfileOffersTheShellReadAndEdit(t *testing.T) {
 	// Arrange / Act
-	work := measure(t, map[string]string{"AGENT_PROFILE": "work"})
-	coding := measure(t, map[string]string{"AGENT_PROFILE": "coding"})
+	o := measure(t, map[string]string{"AGENT_PROFILE": "coding"})
 
 	// Assert
-	work.report(t, "profile=work")
-	coding.report(t, "profile=coding")
-	// codingBefore is the measured coding overhead before the lean profile (21 tools, skills and memory prompts).
-	const codingBefore = 5290
-	after := coding.TotalTools + coding.TotalSystem
-	t.Logf("fixed overhead: work %d tokens, coding before %d, coding now %d (%.1f%% fewer)",
-		work.TotalTools+work.TotalSystem, codingBefore, after, 100*float64(codingBefore-after)/codingBefore)
-	if after*100 > codingBefore*60 {
-		t.Fatalf("coding overhead %d is not at least 40%% below the previous %d", after, codingBefore)
-	}
-	want := "execute_command,job_output,job_kill,read_file,search_files,write_file,edit_file,list_files,explore,update_plan,ask_user,publish_artifact"
-	if got := toolNames(coding); got != want {
+	if got, want := toolNames(o), "execute_command,job_output,job_kill,read_file,edit_file"; got != want {
 		t.Fatalf("coding tools = %s\nwant %s", got, want)
-	}
-	if len(work.Tools) != 21 {
-		t.Fatalf("the work profile has %d tools, want 21: %s", len(work.Tools), toolNames(work))
 	}
 }
 
 func TestCodingToolsAndPromptAreByteStableAcrossBuilds(t *testing.T) {
 	// Arrange / Act
-	a := measure(t, map[string]string{"AGENT_PROFILE": "coding"})
-	b := measure(t, map[string]string{"AGENT_PROFILE": "coding"})
+	a, b := measure(t, nil), measure(t, nil)
 
 	// Assert
 	ja, _ := json.Marshal(a.Tools)
@@ -57,31 +43,38 @@ func TestCodingToolsAndPromptAreByteStableAcrossBuilds(t *testing.T) {
 	}
 }
 
+func TestAComposedFeatureOffersItsToolsAndItsPromptSection(t *testing.T) {
+	// Arrange / Act
+	o := measure(t, nil, harness.Plan(), harness.Artifacts(), harness.Memory())
+
+	// Assert
+	names := "," + toolNames(o) + ","
+	for _, n := range []string{"update_plan", "ask_user", "publish_artifact", "memory_search", "memory_create"} {
+		if !strings.Contains(names, ","+n+",") {
+			t.Errorf("missing %s in %s", n, names)
+		}
+	}
+	if !strings.Contains(o.System, "<memory>") {
+		t.Error("the memory policy is missing from the prompt")
+	}
+}
+
 func TestAgentToolsOverridesTheProfileDefault(t *testing.T) {
 	cases := []struct {
-		name    string
-		profile string
-		env     map[string]string
-		has     []string
-		hasNot  []string
+		name   string
+		spec   string
+		has    []string
+		hasNot []string
 	}{
-		{"coding adds memory", "coding", map[string]string{"AGENT_TOOLS": "+memory"}, []string{"memory_search", "memory_capabilities"}, []string{"load_skill"}},
-		{"coding adds skills", "coding", map[string]string{"AGENT_TOOLS": "+skills"}, []string{"load_skill"}, []string{"memory_search"}},
-		{"SKILLS_IN_CODING", "coding", map[string]string{"SKILLS_IN_CODING": "true"}, []string{"load_skill"}, []string{"memory_get"}},
-		{"MEMORY_IN_CODING", "coding", map[string]string{"MEMORY_IN_CODING": "true"}, []string{"memory_get"}, []string{"load_skill"}},
-		{"coding removes tools", "coding", map[string]string{"AGENT_TOOLS": "-explore,-ask_user"}, []string{"update_plan"}, []string{"explore", "ask_user"}},
-		{"view_file is opt-in", "coding", map[string]string{"AGENT_TOOLS": "+memory"}, nil, []string{"view_file"}},
-		{"view_file with a vision model", "coding", map[string]string{"AGENT_TOOLS": "+view_file", "LLM_VISION_MODELS": "gpt-test"}, []string{"view_file"}, nil},
-		{"bare list is exact", "coding", map[string]string{"AGENT_TOOLS": "read_file,edit_file"}, []string{"read_file", "edit_file"}, []string{"execute_command", "update_plan"}},
-		{"work minus memory", "work", map[string]string{"AGENT_TOOLS": "-memory"}, []string{"view_file", "load_skill"}, []string{"memory_search"}},
+		{"adds a sandbox tool", "+write_file", []string{"write_file", "read_file"}, []string{"list_files"}},
+		{"removes tools", "-job_kill,-ask_user", []string{"update_plan", "job_output"}, []string{"job_kill", "ask_user"}},
+		{"a bare list replaces the sandbox tools", "read_file,edit_file", []string{"read_file", "edit_file", "update_plan"}, []string{"execute_command"}},
+		{"removes a group", "-memory", []string{"update_plan"}, []string{"memory_search", "memory_create"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			// Arrange
-			c.env["AGENT_PROFILE"] = c.profile
-
 			// Act
-			o := measure(t, c.env)
+			o := measure(t, map[string]string{"AGENT_TOOLS": c.spec}, harness.Plan(), harness.Memory())
 
 			// Assert
 			names := "," + toolNames(o) + ","
@@ -95,23 +88,9 @@ func TestAgentToolsOverridesTheProfileDefault(t *testing.T) {
 					t.Errorf("unexpected %s in %s", n, names)
 				}
 			}
+			if c.spec == "-memory" && strings.Contains(o.System, "<memory>") {
+				t.Error("-memory keeps the memory policy")
+			}
 		})
-	}
-}
-
-func TestCodingPromptKeepsMemoryAndSkillsSectionsOnlyWhenEnabled(t *testing.T) {
-	// Arrange / Act
-	lean := measure(t, map[string]string{"AGENT_PROFILE": "coding"})
-	memory := measure(t, map[string]string{"AGENT_PROFILE": "coding", "AGENT_TOOLS": "+memory"})
-
-	// Assert
-	if lean.SectionTok["memory"] != 0 {
-		t.Fatalf("lean coding prompt has a memory section (%d tokens)", lean.SectionTok["memory"])
-	}
-	if lean.SectionTok["skills"] != 0 {
-		t.Fatalf("lean coding prompt has a skills index (%d tokens)", lean.SectionTok["skills"])
-	}
-	if memory.SectionTok["memory"] == 0 {
-		t.Fatal("+memory did not bring the memory policy back")
 	}
 }

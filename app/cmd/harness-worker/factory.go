@@ -16,8 +16,8 @@ import (
 	"github.com/7ar-chat/harness/sdk"
 )
 
-// factoryFeatures is worker.Options.Features when FACTORY=1, nil otherwise (the worker then builds the profile of
-// AGENT_PROFILE as before).
+// factoryFeatures is worker.Options.Features when FACTORY=1, nil otherwise (the worker then builds the
+// product's features).
 //
 // The end-of-run hooks, the open_pr and delegate tools, the policy and the budget guard act in the process that
 // executes a run, so a worker that consumes factory runs must install the factory with the same FACTORY_*
@@ -61,7 +61,7 @@ func factoryFeatures(getenv func(string) string, standalone bool) func(context.C
 			return nil, nil, err
 		}
 		slog.Info("worker: agent factory installed", "dispatcher", o.Run, "github_app", gh != nil)
-		return append(harness.ProfileNamed(cfg.AgentProfile), harness.FactoryFeature(o)), release, nil
+		return append(product.Features(), harness.FactoryFeature(o)), release, nil
 	}
 }
 

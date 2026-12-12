@@ -65,7 +65,8 @@ func newRig(t *testing.T, o rigOptions) *rig {
 		})
 	}
 	r := &rig{backend: sandboxtest.NewBackend()}
-	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: o.model}}
+	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: o.model},
+		Features: append(harness.ProfileCoding(), harness.Skills(), harness.Plan(), harness.Artifacts(), harness.Workspace(), harness.Titles(), harness.Memory())}
 	switch {
 	case o.backend != nil:
 		ho.Backend = o.backend

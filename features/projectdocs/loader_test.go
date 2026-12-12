@@ -14,7 +14,6 @@ import (
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/engine/tools"
 	"github.com/7ar-chat/harness/features/projectdocs"
-	"github.com/7ar-chat/harness/prompts"
 )
 
 // env is a loader over a fake sandbox holding files.
@@ -50,7 +49,7 @@ func newEnv(t *testing.T, userDir string, files map[string]string) *env {
 }
 
 func (e *env) prompt(run string) string {
-	in := agent.Input{Run: &store.Run{ID: run, ThreadID: e.th, UserLogin: "u"}, Sandbox: true, Variant: prompts.Coding}
+	in := agent.Input{Run: &store.Run{ID: run, ThreadID: e.th, UserLogin: "u"}, Sandbox: true}
 	return e.docs.Section(context.Background(), in)
 }
 
@@ -121,18 +120,16 @@ func TestWithoutAgentsMdTheCompanionFilesComeBeforeTheRootFile(t *testing.T) {
 	}
 }
 
-func TestOnlyGeminiMdIsEnoughAndTheVariantsOtherThanCodingGetNothing(t *testing.T) {
+func TestOnlyGeminiMdIsEnough(t *testing.T) {
 	// Arrange
 	e := newEnv(t, "", map[string]string{"GEMINI.md": "gemini text"})
-	in := agent.Input{Run: &store.Run{ID: "r", ThreadID: e.th, UserLogin: "u"}, Sandbox: true, Variant: prompts.Default}
 
 	// Act
 	got := e.prompt("r")
-	other := e.docs.Section(context.Background(), in)
 
 	// Assert
-	if !strings.Contains(got, "gemini text") || other != "" {
-		t.Fatalf("got %q other %q", got, other)
+	if !strings.Contains(got, "gemini text") {
+		t.Fatalf("got %q", got)
 	}
 }
 

@@ -51,7 +51,7 @@ func wbEnv(t *testing.T) {
 	t.Setenv("LOCAL_WORKSPACE", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("HAR_HOME", filepath.Join(t.TempDir(), "har"))
-	for _, k := range []string{"SANDBOX_BACKEND", "OPENSANDBOX_URL", "AGENT_PROFILE", "MEMORY_IN_CODING", "HARNESS_MEMORY_EXTRACT", "HARNESS_ALLOW_LOCAL_SANDBOX"} {
+	for _, k := range []string{"SANDBOX_BACKEND", "OPENSANDBOX_URL", "AGENT_PROFILE", "HARNESS_MEMORY_EXTRACT", "HARNESS_ALLOW_LOCAL_SANDBOX"} {
 		t.Setenv(k, "")
 	}
 	wbUnset(t, "POSTGRES_HOST", "REDIS_HOST", "GITHUB_APP_ID")
@@ -827,8 +827,8 @@ func TestTeamServerWithoutOIDCActsAsTheLocalUserAndSaysSo(t *testing.T) {
 	if !strings.Contains(s.stderr.String(), "everyone is erin") {
 		t.Errorf("no notice that the server has no login: %q", s.stderr.String())
 	}
-	if got := os.Getenv("MEMORY_IN_CODING"); got != "true" {
-		t.Errorf("team mode did not enable shared memory, MEMORY_IN_CODING=%q", got)
+	if got := os.Getenv("HARNESS_MEMORY_EXTRACT"); got != "true" {
+		t.Errorf("team mode did not propose memories after runs, HARNESS_MEMORY_EXTRACT=%q", got)
 	}
 }
 

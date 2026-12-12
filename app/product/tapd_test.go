@@ -91,7 +91,9 @@ func newTapdEnv(t *testing.T, allowPrivate bool) *tapdEnv {
 	tm := newCnFaultTeam()
 	cnUsers(t, tm, "alice", "bob", "carol", "dave")
 	prod := Options{Team: tm, Requirements: e.reqs, SecretKey: cnKey, ProjectData: &ProjectDataOptions{Store: e.pd, NoJob: true, TapdAllowPrivate: allowPrivate}}
-	e.rig = newRig(t, rigOpts{team: true, prod: prod, mod: func(ho *harness.Options) { ho.Features = append(harness.ProfileMinimal(), RequirementsFeature(e.reqs)) }})
+	e.rig = newRig(t, rigOpts{team: true, prod: prod, mod: func(ho *harness.Options) {
+		ho.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, RequirementsFeature(e.reqs))
+	}})
 	e.project = e.json("POST", "/api/projects", "alice", `{"name":"api"}`, 201)["id"].(string)
 	e.json("PUT", "/api/projects/"+e.project+"/members/bob", "alice", `{"role":"member"}`, 204)
 	e.json("PUT", "/api/projects/"+e.project+"/members/carol", "alice", `{"role":"viewer"}`, 204)

@@ -11,7 +11,6 @@ import (
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/agent"
 	"github.com/7ar-chat/harness/features/projectdocs"
-	"github.com/7ar-chat/harness/prompts"
 )
 
 func manager(t *testing.T, files map[string]string) (sandbox.Manager, string) {
@@ -34,25 +33,20 @@ func manager(t *testing.T, files map[string]string) (sandbox.Manager, string) {
 	return mgr, th.ID
 }
 
-func input(thread, variant string) agent.Input {
-	return agent.Input{Run: &store.Run{ThreadID: thread, UserLogin: "u"}, Sandbox: true, Variant: variant}
+func input(thread string) agent.Input {
+	return agent.Input{Run: &store.Run{ThreadID: thread, UserLogin: "u"}, Sandbox: true}
 }
 
-func TestSectionRendersAgentsMdForTheCodingVariantOnly(t *testing.T) {
+func TestSectionRendersAgentsMd(t *testing.T) {
 	// Arrange
 	mgr, th := manager(t, map[string]string{"/workspace/AGENTS.md": "Run `make test`.\n"})
-	sec := projectdocs.Section(mgr)
 
 	// Act
-	coding := sec(context.Background(), input(th, prompts.Coding))
-	other := sec(context.Background(), input(th, prompts.Default))
+	got := projectdocs.Section(mgr)(context.Background(), input(th))
 
 	// Assert
-	if !strings.Contains(coding, "Run `make test`.") || !strings.Contains(coding, `file="AGENTS.md"`) {
-		t.Fatalf("coding section %q", coding)
-	}
-	if other != "" {
-		t.Fatalf("default variant got %q", other)
+	if !strings.Contains(got, "Run `make test`.") || !strings.Contains(got, `file="AGENTS.md"`) {
+		t.Fatalf("section %q", got)
 	}
 }
 
@@ -63,8 +57,8 @@ func TestSectionFallsBackToClaudeMdAndSkipsWhenAbsent(t *testing.T) {
 	withClaude, empty := projectdocs.Section(m1), projectdocs.Section(m2)
 
 	// Act
-	a := withClaude(context.Background(), input(th1, prompts.Coding))
-	b := empty(context.Background(), input(th2, prompts.Coding))
+	a := withClaude(context.Background(), input(th1))
+	b := empty(context.Background(), input(th2))
 
 	// Assert
 	if !strings.Contains(a, `file="CLAUDE.md"`) || !strings.Contains(a, "use tabs") {

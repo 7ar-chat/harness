@@ -46,7 +46,7 @@ func docsRole() roles.Role {
 		Model: "gpt-test", ReasoningEffort: "low", DenyTools: []string{"ping"}, Skills: []string{"writing"}, Enabled: true, Version: 1}
 }
 
-// sendAsRole plays one run in a work-profile harness with the role registry and returns the first model request.
+// sendAsRole plays one run in a composed harness with the role registry and returns the first model request.
 func sendAsRole(t *testing.T, res roles.Resolver, o harness.RunOptions) (*harness.Harness, *llmtest.Model, *store.Run, error) {
 	t.Helper()
 	model := llmtest.New(
@@ -54,7 +54,7 @@ func sendAsRole(t *testing.T, res roles.Resolver, o harness.RunOptions) (*harnes
 		llmtest.Turn{Chunks: llmtest.Text("A title")},
 	)
 	h, err := harness.New(harness.Options{
-		Config: featureConfig(t, nil), Backend: sandboxtest.NewBackend(), Models: llmtest.Factory{M: model}, Roles: res,
+		Config: featureConfig(t, nil), Features: composed(), Backend: sandboxtest.NewBackend(), Models: llmtest.Factory{M: model}, Roles: res,
 		Tools: []tools.Provider{longtest.ExtraTool("ping", func(context.Context, string) (string, error) { return "pong", nil })},
 	})
 	if err != nil {
@@ -105,7 +105,7 @@ func TestARunInARoleGetsItsPromptAndToolLimitsAndRecordsIt(t *testing.T) {
 	if slices.Contains(names, "ping") {
 		t.Errorf("a denied tool is offered: %v", names)
 	}
-	if !slices.Contains(names, "read_file") || !slices.Contains(names, "write_file") {
+	if !slices.Contains(names, "read_file") || !slices.Contains(names, "edit_file") {
 		t.Errorf("the other tools must stay: %v", names)
 	}
 	got, err := h.Store.RunSkills(context.Background(), run.ID)

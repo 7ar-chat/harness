@@ -27,8 +27,7 @@ import (
 // A Feature is an optional capability of the harness: a set of tools, prompt
 // sections, hooks and background jobs that belong together (permissions,
 // memory, skills, goals...). A host picks the features it wants with
-// Options.Features (or a named profile: ProfileCoding, ProfileWork,
-// ProfileMinimal) and may add its own.
+// Options.Features (or ProfileCoding) and may add its own.
 //
 // Install is called once, in the order of Options.Features, while the harness
 // is being built. It reads the environment from the Builder (configuration,

@@ -46,7 +46,6 @@ func Skills() Feature {
 		installer := &skills.Installer{Registry: reg, Shared: b.Infra.Installs, Messages: b.Store,
 			SandboxProject: !b.Config.LocalSandbox(), Sandboxes: b.Sandboxes}
 		b.Skills, b.Installer = reg, installer
-		b.prof.reg = reg
 
 		b.SandboxTools(func(o *sandboxtools.Options) {
 			prev := o.OnAcquire
@@ -61,8 +60,8 @@ func Skills() Feature {
 			o.AfterFailedCommand = installer.AfterFailedCommand
 		})
 		b.AddTools(&skilltools.Provider{Registry: reg, Installer: installer, Sandbox: b.Sandboxes})
-		b.Section(b.prof.skillsSection(installer.PromptSection))
-		b.StepNote(agent.StepNote(b.prof.skillsSection(installer.StepNote)))
+		b.Section(b.prof.section(skills.LoadSkillTool, installer.PromptSection))
+		b.StepNote(agent.StepNote(b.prof.section(skills.LoadSkillTool, installer.StepNote)))
 		return nil
 	}}
 }
@@ -144,12 +143,12 @@ func Workspace() Feature {
 				svc.OnAcquire(ctx, rc, sb) // "Before AI turn" checkpoint of a sandbox created mid-run
 			}
 		})
-		b.Section(agent.Part(prompts.Git, func(ctx context.Context, in agent.Input) string {
+		b.Section(func(ctx context.Context, in agent.Input) string {
 			if svc.PromptSection(ctx, in) == "" {
 				return ""
 			}
 			return prompts.GitCheckpoints
-		}))
+		})
 		b.RunStart(svc)
 		b.EndOfRun(workspace.EndOfRunHook{Svc: svc})
 		return nil
@@ -216,8 +215,8 @@ func Memory() Feature {
 			b.EndOfRun(&memory.Extractor{Svc: svc, Models: b.Models, SupportsReasoning: b.Config.SupportsReasoning})
 		}
 		b.AddTools(memorytools.New(svc))
-		b.Section(b.prof.memorySection(memory.PromptSection(svc)))
-		b.ContextSection(b.prof.memorySection(memory.RecallSection(svc)))
+		b.Section(b.prof.section("memory_search", memory.PromptSection(svc)))
+		b.ContextSection(b.prof.section("memory_search", memory.RecallSection(svc)))
 		b.Job(runtime.Job{Name: "memory-consolidation", Every: time.Duration(max(cfg.MemoryConsolidationHours, 0)) * time.Hour,
 			Run: memory.Consolidator{Store: b.Store, Retention: time.Duration(max(cfg.MemoryDeletedRetentionDays, 0)) * 24 * time.Hour}.Run})
 		return nil

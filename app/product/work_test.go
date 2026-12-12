@@ -176,7 +176,7 @@ func newWorkEnv(t *testing.T, judge WorkJudge, gk work.Gatekeeper) *workEnv {
 	model := llmtest.NewFunc(func(c llmtest.Call) llmtest.Turn { return llmtest.Turn{Chunks: llmtest.Text("ok")} })
 	e.rig = newRig(t, rigOpts{team: true, model: model, prod: prod, env: map[string]string{"LLM_DEFAULT_MODEL": "gpt-test"},
 		mod: func(ho *harness.Options) {
-			ho.Features = append(harness.ProfileMinimal(), harness.Memory(), RequirementsFeature(e.reqs), harness.FactoryFeature(fo))
+			ho.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, harness.Memory(), RequirementsFeature(e.reqs), harness.FactoryFeature(fo))
 			ho.MemoryKey = MemoryKey(e.tm)
 		}})
 	if e.f = e.h.FactoryOf(); e.f == nil {

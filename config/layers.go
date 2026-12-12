@@ -285,7 +285,6 @@ var schema = map[string]any{
 	"reasoning_models": f("LLM_REASONING_MODELS", kList),
 	"vision_models":    f("LLM_VISION_MODELS", kList),
 	"model_labels":     f("LLM_MODEL_LABELS", kMap),
-	"prompt_variants":  f("LLM_PROMPT_VARIANTS", kMap),
 	"presets":          f("LLM_PRESETS", kStr),
 	"default_preset":   f("LLM_DEFAULT_PRESET", kStr),
 
@@ -333,8 +332,7 @@ var schema = map[string]any{
 	},
 
 	"skills": map[string]any{
-		"dir":       f("SKILLS_DIR", kStr),
-		"in_coding": f("SKILLS_IN_CODING", kBool),
+		"dir": f("SKILLS_DIR", kStr),
 	},
 
 	"memory": map[string]any{
@@ -348,7 +346,6 @@ var schema = map[string]any{
 		"max_content_bytes":      f("HARNESS_MEMORY_MAX_CONTENT_BYTES", kInt),
 		"consolidation_hours":    f("HARNESS_MEMORY_CONSOLIDATION_HOURS", kInt),
 		"deleted_retention_days": f("HARNESS_MEMORY_DELETED_RETENTION_DAYS", kInt),
-		"in_coding":              f("MEMORY_IN_CODING", kBool),
 	},
 	// "mcp", "env" and the api_key_env keys are handled in code.
 }

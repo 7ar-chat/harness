@@ -19,16 +19,6 @@ import (
 	"github.com/7ar-chat/harness/engine/tools"
 )
 
-const execDesc = `Run a bash command in this conversation's isolated Linux sandbox (cwd /workspace; python3, node, LibreOffice and
-the skill scripts are installed). Returns JSON {stdout, stderr, exitCode, truncated?, outputPath?}; a non-zero exitCode is
-reported, not raised. Prefer writing a script with write_file and running it over long one-liners.
-Output: stdout keeps its first 4,000 and last 8,000 bytes, stderr its first 1,000 and last 3,000; when cut, truncated is true
-and outputPath (and stderrPath) name the file holding the full output: page it with read_file or search_files.
-Long commands: a command still running after timeoutSeconds (default 120, max 1800) is not killed; it keeps running as a
-background job and the result is {jobId, status: "running", stdoutTail, stderrTail}. background: true returns that at once.
-Then use job_output (wait for it, read its output) and job_kill. Use search_files rather than grep, read_file rather than cat.
-/workspace/.work/jobs/ holds the commands' output files: never delete it (no rm -rf /workspace/.work).`
-
 // RemovedJobNote is the stderr of a command that deleted its own job
 // directory (%s: the directory, %d: the exit code). Round 3, A11.
 const RemovedJobNote = "[the command deleted its own output files (%s/, e.g. with rm -rf /workspace/.work), so its output is lost; it exited with code %d. Do not delete /workspace/.work/jobs/: keep your scratch files in a folder of their own under /workspace/.work/]"

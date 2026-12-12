@@ -42,7 +42,7 @@ func TestLocalPermissionsAskOnFirstUseOfAStdioMCPServerToolOnly(t *testing.T) {
 	var ran []string
 	h, ctx := facade(t, env, callingModel(), func(o *harness.Options) {
 		o.Backend = nil
-		o.Features = []harness.Feature{harness.Sandbox(), harness.Plan(), harness.Permissions(false)}
+		o.Features = []harness.Feature{harness.Sandbox(), harness.Plan(), harness.Permissions()}
 		for _, name := range []string{"fs__read", "web__lookup"} {
 			o.Tools = append(o.Tools, longtest.ExtraTool(name, func(context.Context, string) (string, error) {
 				ran = append(ran, name)
@@ -81,7 +81,7 @@ func TestLocalPermissionsKeepTheBeforeToolHooksOfOtherFeatures(t *testing.T) {
 	env := map[string]string{"SANDBOX_BACKEND": "local", "LOCAL_WORKSPACE": t.TempDir(), "LOCAL_STATE_DIR": t.TempDir(), "AGENT_PERMISSIONS": "yolo"}
 	h, ctx := facade(t, env, callingModel(), func(o *harness.Options) {
 		o.Backend = nil
-		o.Features = []harness.Feature{harness.Sandbox(), harness.Plan(), guard, harness.Permissions(false)}
+		o.Features = []harness.Feature{harness.Sandbox(), harness.Plan(), guard, harness.Permissions()}
 	})
 	th, _ := h.NewThread(ctx, "alice", "")
 

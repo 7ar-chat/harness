@@ -24,6 +24,7 @@ import (
 	"github.com/7ar-chat/harness/adapters/store/memstore"
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
+	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/core/store"
@@ -118,6 +119,7 @@ func newRig(t *testing.T) *rig {
 	t.Setenv("AGENT_PERMISSIONS", "")
 	t.Setenv("AGENT_PERMISSIONS_DENY", "")
 	t.Setenv("HARNESS_WORKSPACE_CHECKPOINTS", "true")
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted runs write files with it
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +136,7 @@ func newRig(t *testing.T) *rig {
 func (r *rig) boot() {
 	r.t.Helper()
 	r.shutdown()
-	h, err := harness.New(harness.Options{Config: r.cfg, Store: r.st, Backend: r.backend, Models: llmtest.Factory{M: r.model}})
+	h, err := harness.New(harness.Options{Config: r.cfg, Features: product.Features(), Store: r.st, Backend: r.backend, Models: llmtest.Factory{M: r.model}})
 	if err != nil {
 		r.t.Fatal(err)
 	}

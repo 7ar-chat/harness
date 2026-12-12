@@ -84,28 +84,19 @@ func Sandbox() Feature {
 	}}
 }
 
-// Codecheck adds a syntax check to the notice of write_file and edit_file
-// (the coding agent's immediate feedback; AGENT_CODE_CHECKS adds commands).
-// With coding false it only installs when AGENT_CODE_CHECKS is set. It
-// requires the Sandbox feature.
-func Codecheck(coding bool) Feature {
+// Codecheck adds a syntax check to the notice of write_file and edit_file, the agent's immediate feedback
+// (AGENT_CODE_CHECKS adds commands). It requires the Sandbox feature.
+func Codecheck() Feature {
 	return builtin{FeatureCodecheck, func(b *Builder) error {
 		if err := b.Require(FeatureSandbox); err != nil {
 			return err
-		}
-		if !coding && strings.TrimSpace(b.Config.CodeChecks) == "" {
-			return nil
 		}
 		extra, err := codecheck.Parse(b.Config.CodeChecks)
 		if err != nil {
 			return err
 		}
 		check := codecheck.New(extra).Check
-		b.SandboxTools(func(o *sandboxtools.Options) {
-			o.CheckWrite = check
-			o.Coding = coding
-			o.Lean = strings.EqualFold(strings.TrimSpace(b.Config.AgentProfile), "lean")
-		})
+		b.SandboxTools(func(o *sandboxtools.Options) { o.CheckWrite = check })
 		return nil
 	}}
 }
@@ -201,16 +192,11 @@ func ProjectDocs() Feature {
 	}}
 }
 
-// ToolProfile applies the tool profile: with coding true the lean coding
-// allow-list (no document viewer, skills only when the user has some, no
-// memory unless AGENT_MEMORY_IN_CODING), and in both cases the AGENT_TOOLS
-// overrides. It also drops the prompt sections of the skills and memory
-// features whose tools it hides. It takes effect on the
-// Skills and Memory features whatever the order.
-func ToolProfile(coding bool) Feature {
+// ToolProfile limits the sandbox tools to the coding profile's (the shell, read_file, edit_file) and applies the
+// AGENT_TOOLS overrides.
+func ToolProfile() Feature {
 	return builtin{FeatureToolProfile, func(b *Builder) error {
-		reg := b.prof.reg
-		*b.prof = *newProfile(b.Config, reg, coding)
+		*b.prof = *newProfile(b.Config, b.Store)
 		b.WrapTools(b.prof.Wrap)
 		return nil
 	}}
@@ -218,20 +204,15 @@ func ToolProfile(coding bool) Feature {
 
 // Permissions puts the permission layer (allow/ask/deny rules, modes;
 // AGENT_PERMISSIONS*) in front of the tools and snapshots the git working tree
-// at the start of runs on the local backend. It applies to the local backend
-// and, with coding true, to the coding agent on a remote sandbox; with neither
-// it contributes nothing (the work profile on a remote sandbox).
+// at the start of runs on the local backend.
 //
-// The mode is AGENT_PERMISSIONS; without it the local backend asks and the
-// coding agent on a remote sandbox, which is isolated, does not (yolo: deny
-// rules still apply). The interactive approvals gate stays behind it for the
-// tools the policy has no rule for.
-func Permissions(coding bool) Feature {
+// The mode is AGENT_PERMISSIONS; without it the local backend asks and a
+// remote sandbox, which is isolated, does not (yolo: deny rules still apply).
+// The interactive approvals gate stays behind it for the tools the policy has
+// no rule for, and on a remote sandbox for the risky calls of interactive runs.
+func Permissions() Feature {
 	return builtin{FeaturePermissions, func(b *Builder) error {
 		cfg := b.Config
-		if !cfg.LocalSandbox() && !coding {
-			return nil
-		}
 		ws := cfg.LocalWorkspace
 		if ws == "" && cfg.LocalSandbox() {
 			ws, _ = os.Getwd()
@@ -253,7 +234,7 @@ func Permissions(coding bool) Feature {
 			wrapped := false
 			for _, h := range hs.BeforeTool {
 				if g, ok := h.(*approvals.Gate); ok && !wrapped {
-					out = append(out, &permissions.Hook{Policy: policy, Inner: g})
+					out = append(out, &permissions.Hook{Policy: policy, Inner: g, GateInteractive: !cfg.LocalSandbox()})
 					wrapped = true
 					continue
 				}

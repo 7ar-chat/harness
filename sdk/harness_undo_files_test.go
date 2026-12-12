@@ -38,7 +38,7 @@ func localRepoHarness(t *testing.T, model *llmtest.Model, mod func(*harness.Opti
 	}
 	h := buildFacade(t, env, model, func(o *harness.Options) {
 		o.Backend = nil
-		o.Features = []harness.Feature{harness.Sandbox(), harness.Plan(), harness.Permissions(false)}
+		o.Features = []harness.Feature{harness.Sandbox(), harness.Plan(), harness.Permissions()}
 		if mod != nil {
 			mod(o)
 		}

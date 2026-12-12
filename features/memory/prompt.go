@@ -92,9 +92,6 @@ func RecallItems(entries []*store.MemoryEntry, max int) []string {
 // (RecallSection). Pending and deleted entries are never recalled.
 func PromptSection(svc *Service) agent.PromptSection {
 	return func(ctx context.Context, in agent.Input) string {
-		if !prompts.Has(in.Variant, prompts.Memory) {
-			return ""
-		}
 		if !svc.enabledFor(ctx, in) {
 			return ""
 		}

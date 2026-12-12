@@ -185,15 +185,15 @@ func TestDrainingTheQueueFromSeveralReplicasSendsEachMessageOnce(t *testing.T) {
 }
 
 func TestEnvironmentsAreListedChosenPerThreadAndFrozenOnceTheThreadHasAWorkspace(t *testing.T) {
-	r := newRig(t, rigOpts{env: map[string]string{"SANDBOX_IMAGES": "work=base-image,coding=dev-image"}})
+	r := newRig(t, rigOpts{env: map[string]string{"SANDBOX_IMAGES": "base=base-image,coding=dev-image"}})
 
 	list := r.json("GET", "/api/environments", "alice", "", 200)
 	envs := list["environments"].([]any)
-	if len(envs) != 2 || list["selectable"] != true || list["default"] != "work" {
+	if len(envs) != 2 || list["selectable"] != true || list["default"] != "coding" {
 		t.Fatalf("environments = %v", list)
 	}
 	first := envs[0].(map[string]any)
-	if first["name"] != "work" || first["kind"] == "" || first["egress"] == "" || first["description"] == "" {
+	if first["name"] != "coding" || first["kind"] == "" || first["egress"] == "" || first["description"] == "" {
 		t.Fatalf("environment = %v", first)
 	}
 
@@ -210,7 +210,7 @@ func TestEnvironmentsAreListedChosenPerThreadAndFrozenOnceTheThreadHasAWorkspace
 		t.Fatalf("unknown environment: status %d", resp.StatusCode)
 	}
 	// changed while the thread has no workspace
-	r.json("PUT", "/api/threads/"+id+"/environment", "alice", `{"environment":"work"}`, 200)
+	r.json("PUT", "/api/threads/"+id+"/environment", "alice", `{"environment":"base"}`, 200)
 	r.json("PUT", "/api/threads/"+id+"/environment", "alice", `{"environment":"coding"}`, 200)
 
 	// the sandbox is created in that environment, and then the choice is frozen
@@ -221,7 +221,7 @@ func TestEnvironmentsAreListedChosenPerThreadAndFrozenOnceTheThreadHasAWorkspace
 	if len(opts) != 1 || opts[0].Profile != "coding" {
 		t.Fatalf("sandbox create options = %+v, want the coding profile", opts)
 	}
-	if resp := r.do("PUT", "/api/threads/"+id+"/environment", "alice", `{"environment":"work"}`); resp.StatusCode != 409 {
+	if resp := r.do("PUT", "/api/threads/"+id+"/environment", "alice", `{"environment":"base"}`); resp.StatusCode != 409 {
 		t.Fatalf("changing a frozen environment: status %d, want 409", resp.StatusCode)
 	}
 	// saying the same thing again is harmless
@@ -273,7 +273,7 @@ func TestPublishArtifactMarksAWorkspaceFileAsADeliverableOfTheAnswer(t *testing.
 		}
 		return llmtest.Turn{Chunks: llmtest.Text("done")}
 	})
-	r := newRig(t, rigOpts{model: model})
+	r := newRig(t, rigOpts{model: model, env: map[string]string{"AGENT_TOOLS": "+write_file"}})
 	id := r.newThread("alice")
 
 	// Act

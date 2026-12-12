@@ -13,12 +13,6 @@ import (
 	"github.com/7ar-chat/harness/engine/tools"
 )
 
-const editDesc = `Replace text in an existing file. oldText is matched exactly first; when it is not found, a match that ignores
-trailing spaces and indentation is used, but only if it is unique (the replacement then keeps the file's indentation).
-oldText must appear exactly once unless replaceAll is true (replaceAll needs an exact match). Returns JSON {path, replacements, matched, startLine}.
-Read the file with read_file first and copy oldText from it: an edit is refused when you have not read the file in this
-conversation, or when it changed since you last read or wrote it (re-read it then). On a miss the error shows the closest lines.`
-
 // StaleFileError is the edit_file error for a file changed since the model last saw it.
 const StaleFileError = "file changed since you last read it; read it again"
 

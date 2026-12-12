@@ -19,6 +19,7 @@ import (
 
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
+	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/hosts/httpapi"
@@ -72,13 +73,14 @@ func startProcess(t *testing.T, o processOpts) *process {
 	for k, v := range o.env {
 		t.Setenv(k, v)
 	}
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted runs write files with it
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	backend := sandboxtest.NewBackend()
 	backend.OnCreate = func(sb *sandboxtest.Sandbox) { sb.SetExec(sandboxtest.FindExec(sb, sandboxtest.ShellExec(sb))) } // the artifact listing runs find
-	h, err := harness.New(harness.Options{Config: cfg, Store: o.store, Models: llmtest.Factory{M: o.model},
+	h, err := harness.New(harness.Options{Config: cfg, Features: product.Features(), Store: o.store, Models: llmtest.Factory{M: o.model},
 		Backend: backend, Infra: o.infra, RuntimeID: o.runtimeID})
 	if err != nil {
 		t.Fatal(err)

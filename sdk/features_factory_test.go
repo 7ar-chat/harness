@@ -24,7 +24,7 @@ func factoryHarness(t *testing.T, model *llmtest.Model, o harness.FactoryOptions
 	st := factorystore.NewMem(nil)
 	o.Store = st
 	h, ctx := facade(t, map[string]string{"LLM_DEFAULT_MODEL": "gpt-test"}, model, func(ho *harness.Options) {
-		ho.Features = append(harness.ProfileMinimal(), harness.FactoryFeature(o))
+		ho.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, harness.FactoryFeature(o))
 	})
 	return h, st, ctx
 }
@@ -125,7 +125,7 @@ func TestFactoryOptionsAreValidatedAtBuildTime(t *testing.T) {
 			// Act
 			_, err := harness.New(harness.Options{
 				Config: featureConfig(t, nil), Models: llmtest.Factory{M: echoModel()},
-				Features: append(harness.ProfileMinimal(), harness.FactoryFeature(o)),
+				Features: append([]harness.Feature{harness.Sandbox(), harness.Plan()}, harness.FactoryFeature(o)),
 			})
 
 			// Assert

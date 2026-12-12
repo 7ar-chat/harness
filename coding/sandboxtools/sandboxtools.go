@@ -74,11 +74,6 @@ type Options struct {
 	// Jobs persists the running background jobs (nil: in memory only, their
 	// keep-alives end with the process).
 	Jobs JobList
-	// Coding describes the tools for a coding agent (AGENT_PROFILE=coding): no
-	// document features in read_file, execute_command and the like (coding.go).
-	Coding bool
-	// Lean drops the mentions of tools the lean profile does not offer (AGENT_PROFILE=lean).
-	Lean bool
 }
 
 // Provider is the sandbox tools provider.
@@ -141,42 +136,22 @@ func (p *Provider) Tools(_ context.Context, rc tools.RunContext) ([]ai.BaseTool,
 		}
 	}
 	rw, ro := add(false), add(true)
-	d := workDescriptions
 	readNotice := func(o string, n string) string { return n + "\n" + o }
-	readTool := func() (ai.InvokableTool, error) {
-		return ai.InferTool("read_file", d.read, withRecreateNotice(b.read, readNotice))
-	}
-	if p.opts.Coding {
-		d = codingDescriptions
-		if p.opts.Lean {
-			d.exec, d.read = execDescLean, readDescLean
-		}
-		readTool = func() (ai.InvokableTool, error) {
-			return ai.InferTool("read_file", d.read, withRecreateNotice(b.readCoding, readNotice))
-		}
-	}
 	if err := errors.Join(
-		rw(ai.InferTool("execute_command", d.exec, withRecreateNotice(b.execute, func(o *execOutput, n string) *execOutput { o.Notice = n; return o }))),
+		rw(ai.InferTool("execute_command", execDesc, withRecreateNotice(b.execute, func(o *execOutput, n string) *execOutput { o.Notice = n; return o }))),
 		ro(ai.InferTool("job_output", jobOutputDesc, b.jobOutput)),
 		rw(ai.InferTool("job_kill", jobKillDesc, b.jobKill)),
-		ro(readTool()),
+		ro(ai.InferTool("read_file", readDesc, withRecreateNotice(b.readFile, readNotice))),
 		ro(ai.InferTool("view_file", viewDesc, withRecreateNotice(b.view, func(o *viewOutput, n string) *viewOutput { o.Notice = n; return o }))),
-		ro(ai.InferTool("search_files", d.search, withRecreateNotice(b.search, func(o *searchOutput, n string) *searchOutput { o.Notice = n; return o }))),
-		rw(ai.InferTool("write_file", d.write, withRecreateNotice(b.write, func(o *writeOutput, n string) *writeOutput { o.Notice = n; return o }))),
-		rw(ai.InferTool("edit_file", d.edit, withRecreateNotice(b.edit, func(o *editOutput, n string) *editOutput { o.Notice = n; return o }))),
-		ro(ai.InferTool("list_files", d.list, withRecreateNotice(b.list, func(o *listOutput, n string) *listOutput { o.Notice = n; return o }))),
+		ro(ai.InferTool("search_files", searchDesc, withRecreateNotice(b.search, func(o *searchOutput, n string) *searchOutput { o.Notice = n; return o }))),
+		rw(ai.InferTool("write_file", writeDesc, withRecreateNotice(b.write, func(o *writeOutput, n string) *writeOutput { o.Notice = n; return o }))),
+		rw(ai.InferTool("edit_file", editDesc, withRecreateNotice(b.edit, func(o *editOutput, n string) *editOutput { o.Notice = n; return o }))),
+		ro(ai.InferTool("list_files", listDesc, withRecreateNotice(b.list, func(o *listOutput, n string) *listOutput { o.Notice = n; return o }))),
 	); err != nil {
 		return nil, nil, err
 	}
 	return out, func() {}, nil
 }
-
-const writeDesc = `Create or overwrite a file in the sandbox with the full content given (parent directories are created).
-Returns JSON {path, bytesWritten}. Save deliverables under /workspace/outputs/ (or where the user asked); /workspace/.work/ is scratch space that is not kept.
-For a large file, write it in several parts (several files, or write then edit_file) rather than one huge call. Do not use it to change a file the user uploaded: write a new version next to it.`
-
-const listDesc = `List files and directories in the sandbox. path defaults to /workspace, depth to 2 (at most 5).
-Returns JSON {path, entries: [{path, type, size}], truncated?} with at most 500 entries. Use search_files to find text inside files.`
 
 type binding struct {
 	p  *Provider

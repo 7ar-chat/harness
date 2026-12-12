@@ -85,7 +85,7 @@ func TestACustomFeatureAddsAToolAPromptSectionAndAHook(t *testing.T) {
 	)
 	h, err := harness.New(harness.Options{
 		Config: cfg, Models: llmtest.Factory{M: model}, Backend: sandboxtest.NewBackend(),
-		Features: append(harness.ProfileMinimal(), ping),
+		Features: append([]harness.Feature{harness.Sandbox(), harness.Plan()}, ping),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -151,27 +151,22 @@ func TestProfilesSelectTheFeatureSets(t *testing.T) {
 	}
 
 	// Act
-	minimal := build(nil, harness.ProfileMinimal())
-	byEnv := build(map[string]string{"AGENT_PROFILE": "minimal"}, nil)
-	work := build(map[string]string{"AGENT_PROFILE": "work"}, nil)
+	byDefault := build(nil, nil)
 	coding := build(map[string]string{"AGENT_PROFILE": "coding"}, nil)
-	codingByList := build(map[string]string{"AGENT_PROFILE": "work"}, harness.ProfileCoding())
+	byList := build(nil, harness.ProfileCoding())
+	composed := build(nil, append(harness.ProfileCoding(), harness.Plan(), harness.Explore(), harness.Memory()))
 
 	// Assert
-	if strings.Join(minimal, ",") != strings.Join(byEnv, ",") {
-		t.Fatalf("AGENT_PROFILE=minimal gives %v, ProfileMinimal gives %v", byEnv, minimal)
+	if strings.Join(byDefault, ",") != strings.Join(byList, ",") || strings.Join(coding, ",") != strings.Join(byList, ",") {
+		t.Fatalf("default %v, coding %v, ProfileCoding %v", byDefault, coding, byList)
 	}
-	if contains(minimal, "memory_search") || contains(minimal, "load_skill") || !contains(minimal, "execute_command") || !contains(minimal, "update_plan") {
-		t.Fatalf("minimal tools %v", minimal)
+	if contains(byList, "memory_search") || contains(byList, "update_plan") || !contains(byList, "execute_command") || contains(byList, "write_file") {
+		t.Fatalf("coding tools %v", byList)
 	}
-	if !contains(work, "memory_search") || !contains(work, "load_skill") || contains(work, "explore") {
-		t.Fatalf("work tools %v", work)
-	}
-	if !contains(coding, "explore") || contains(coding, "memory_search") {
-		t.Fatalf("coding tools %v", coding)
-	}
-	if strings.Join(coding, ",") != strings.Join(codingByList, ",") {
-		t.Fatalf("AGENT_PROFILE=coding gives %v, ProfileCoding gives %v", coding, codingByList)
+	for _, n := range []string{"update_plan", "ask_user", "explore", "memory_search"} {
+		if !contains(composed, n) {
+			t.Fatalf("composed tools lack %s: %v", n, composed)
+		}
 	}
 }
 

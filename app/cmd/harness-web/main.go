@@ -100,10 +100,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	}
 	if *local {
 		setDefault("SANDBOX_BACKEND", "local")
-		setDefault("AGENT_PROFILE", "coding")
 	}
-	if *team { // a team's agents share what they learn: memory on in the coding profile, and proposed after each run
-		setDefault("MEMORY_IN_CODING", "true")
+	if *team { // a team's agents share what they learn: memories are proposed after each run
 		setDefault("HARNESS_MEMORY_EXTRACT", "true")
 	}
 	cfg, err := config.Load()

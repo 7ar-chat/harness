@@ -45,9 +45,6 @@ type Harness struct {
 	// StepNotes add mid-run notes before a step's model call (see StepNote): news the prompt, rendered at
 	// the start of the run, could not carry.
 	StepNotes []StepNote
-	// PromptVariant is the prompt variant of a model (LLM_PROMPT_VARIANTS;
-	// nil: prompts.Default).
-	PromptVariant func(model string) string
 	// ToolHooks observe tool results (artifact snapshots).
 	ToolHooks []ToolHook
 	// RunStart hooks run before the first step of every run but compactions

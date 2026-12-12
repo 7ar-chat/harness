@@ -78,8 +78,8 @@ func TestSandboxImagesMapAProfileToAnImageAndTheProfileDefaultsToWork(t *testing
 	if cfg.SandboxImages["work"] != "harness-office" || cfg.SandboxImages["coding"] != "base" || len(cfg.SandboxImages) != 2 {
 		t.Fatalf("images %v", cfg.SandboxImages)
 	}
-	if cfg.SandboxProfile() != "work" {
-		t.Fatalf("profile %q, want work when AGENT_PROFILE is unset", cfg.SandboxProfile())
+	if cfg.SandboxProfile() != "coding" {
+		t.Fatalf("profile %q, want coding when AGENT_PROFILE is unset", cfg.SandboxProfile())
 	}
 	coding, _ := keyOf(t, "", "", "", "AGENT_PROFILE=Coding")
 	if coding.SandboxProfile() != "coding" || len(coding.SandboxImages) != 0 {

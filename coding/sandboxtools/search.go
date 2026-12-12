@@ -11,12 +11,6 @@ import (
 	"github.com/7ar-chat/harness/engine/tools"
 )
 
-const searchDesc = `Search file contents with a regular expression (ripgrep) and get the matching lines with their line numbers.
-path is a directory or a file (default /workspace); glob filters file names (e.g. "*.csv", "reports/**/*.md"); ignoreCase
-makes the search case-insensitive. Hidden directories such as /workspace/.work/ are searched (saved tool outputs live there);
-.git is not. Returns JSON {matches: [{path, line, text}], truncated} with at most maxResults matches (default 100, max 500).
-Use it instead of grep in execute_command, then read_file with offset to see the context of a match.`
-
 const (
 	defaultSearchResults = 100
 	maxSearchResults     = 500

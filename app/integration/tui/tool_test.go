@@ -11,6 +11,7 @@ import (
 
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
+	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/agui"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
@@ -38,7 +39,8 @@ func newToolRig(t *testing.T, interactive, local bool, model *llmtest.Model) *to
 	t.Setenv("LLM_STEP_RETRIES", "0")
 	t.Setenv("AGENT_PERMISSIONS", "")
 	t.Setenv("AGENT_PERMISSIONS_DENY", "")
-	opts := harness.Options{Models: llmtest.Factory{M: model}}
+	t.Setenv("AGENT_TOOLS", "+write_file")
+	opts := harness.Options{Features: product.Features(), Models: llmtest.Factory{M: model}}
 	if local {
 		t.Setenv("SANDBOX_BACKEND", "local")
 		t.Setenv("LOCAL_WORKSPACE", t.TempDir())

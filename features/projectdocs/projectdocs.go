@@ -31,7 +31,6 @@ import (
 
 	"github.com/7ar-chat/harness/core/sandbox"
 	"github.com/7ar-chat/harness/engine/agent"
-	"github.com/7ar-chat/harness/prompts"
 )
 
 // Limits.
@@ -86,7 +85,7 @@ func Section(mgr sandbox.Manager) agent.PromptSection { return New(Options{Manag
 // the agent edits an instruction file.
 func (d *Docs) Section(ctx context.Context, in agent.Input) string {
 	mgr := d.opts.Manager
-	if in.Variant != prompts.Coding && in.Variant != prompts.Lean || !in.Sandbox || mgr == nil || !mgr.Enabled() || in.Run == nil {
+	if !in.Sandbox || mgr == nil || !mgr.Enabled() || in.Run == nil {
 		return ""
 	}
 	st := d.state(in.Run.ID)

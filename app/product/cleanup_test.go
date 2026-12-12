@@ -58,7 +58,7 @@ func newCleanRig(t *testing.T) *cleanRig {
 			Schedules: &SchedulesOptions{Store: c.sched, NoRun: true}, SecretKey: []byte("a-secret-key-for-the-test-0123456789")},
 		mod: func(o *harness.Options) {
 			o.Roles = NewRoleRegistry(tm, c.roles)
-			o.Features = append(harness.ProfileMinimal(), harness.FactoryFeature(harness.FactoryOptions{Store: c.fac, PollEvery: time.Hour}))
+			o.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, harness.FactoryFeature(harness.FactoryOptions{Store: c.fac, PollEvery: time.Hour}))
 		}})
 	c.project = c.json("POST", "/api/projects", "alice", `{"name":"api"}`, 201)["id"].(string)
 	return c

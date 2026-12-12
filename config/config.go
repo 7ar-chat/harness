@@ -236,7 +236,7 @@ type Config struct {
 	// timeout, DeepSeek defaults.
 	Loop
 	// Harness v3 (stream C2): LLM_PROMPT_VARIANTS, LLM_REASONING_EFFORTS (prompts.go).
-	PromptAndEfforts
+	ProfileAndEfforts
 	// Tool and prompt selection per profile: AGENT_TOOLS, SKILLS_IN_CODING, MEMORY_IN_CODING (toolprofile.go).
 	ToolProfile
 	// Stream R: models called through the Responses API (LLM_RESPONSES_MODELS, responses.go).
@@ -301,7 +301,7 @@ func (c *Config) normalize() error {
 	if err := c.addBrowserServer(); err != nil {
 		return err
 	}
-	if err := c.normalizePromptAndEfforts(); err != nil { // before the presets (efforts per model)
+	if err := c.normalizeEfforts(); err != nil { // before the presets (efforts per model)
 		return err
 	}
 	if err := c.normalizeHarness(); err != nil {
@@ -378,16 +378,8 @@ func (c *Config) SandboxBackendName() string {
 // SandboxEnabled reports whether sandbox tools are configured.
 func (c *Config) SandboxEnabled() bool { return c.SandboxBackendName() != BackendNone }
 
-// SandboxProfile is the profile sandboxes are created for: AGENT_PROFILE, "work" when unset. SANDBOX_IMAGES maps it to
-// an image.
-func (c *Config) SandboxProfile() string {
-	if p := strings.ToLower(strings.TrimSpace(c.AgentProfile)); p == "lean" {
-		return "coding" // the lean agent runs in the coding image
-	} else if p != "" {
-		return p
-	}
-	return "work"
-}
+// SandboxProfile is the profile sandboxes are created for: "coding". SANDBOX_IMAGES maps it to an image.
+func (c *Config) SandboxProfile() string { return "coding" }
 
 // parseSandboxImages reads SANDBOX_IMAGES ("work=harness-office,coding=base").
 func (c *Config) parseSandboxImages() error {

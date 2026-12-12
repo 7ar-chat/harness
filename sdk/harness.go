@@ -87,10 +87,9 @@ type Options struct {
 	// another transport (NATS, SQS...) injects its own; package redisinfra
 	// builds the Redis one. Without it the harness is single-process.
 	Infra *Infra
-	// Features are the capabilities to install, in order (default: the profile
-	// of AGENT_PROFILE: ProfileWork, ProfileCoding or ProfileMinimal). Compose
-	// your own list from the constructors (Sandbox(), Memory()...) and your
-	// own Features; see README "Features and profiles".
+	// Features are the capabilities to install, in order (default: ProfileCoding).
+	// Compose your own list from it, the other constructors (Plan(), Memory()...)
+	// and your own Features; see docs/features.md.
 	Features []Feature
 	// BuiltinSkills holds <name>/SKILL.md folders (default: skills/skillsfs).
 	BuiltinSkills fs.FS
@@ -171,7 +170,7 @@ type Harness struct {
 
 // New wires the harness: the core (store, models, sandboxes, infrastructure,
 // agent loop, runtime) and the features of Options.Features (default: the
-// profile of AGENT_PROFILE, see ProfileWork, ProfileCoding, ProfileMinimal).
+// ProfileCoding).
 func New(o Options) (*Harness, error) {
 	cfg := o.Config
 	if cfg == nil {
@@ -212,7 +211,7 @@ func New(o Options) (*Harness, error) {
 	}
 	features := o.Features
 	if features == nil {
-		features = profileOf(cfg)
+		features = ProfileCoding()
 	}
 
 	ts := o.ThreadState
@@ -558,7 +557,6 @@ func autoTitle(text string) string {
 // reasoning, vision and the interactive approvals gate.
 func agentOptions(cfg *config.Config, st store.Full, mgr sandbox.Manager) agent.Harness {
 	return agent.Harness{
-		PromptVariant:         cfg.PromptVariant,
 		Summaries:             st,
 		Plans:                 st,
 		Compactions:           st,

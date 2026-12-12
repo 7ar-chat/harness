@@ -16,6 +16,7 @@ import (
 
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/ai/llm/llmtest"
+	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 	"github.com/7ar-chat/harness/engine/tools"
@@ -57,11 +58,12 @@ func newRig(t *testing.T, o rigOpts) *rig {
 		t.Setenv("LOCAL_WORKSPACE", t.TempDir())
 		t.Setenv("LOCAL_STATE_DIR", t.TempDir())
 	}
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted runs write files with it
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: o.model}, Tools: o.tools}
+	ho := harness.Options{Config: cfg, Features: product.Features(), Models: llmtest.Factory{M: o.model}, Tools: o.tools}
 	if !o.local {
 		ho.Backend = sandboxtest.NewBackend()
 	}

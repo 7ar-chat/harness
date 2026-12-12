@@ -10,7 +10,6 @@ import (
 	"github.com/7ar-chat/harness/ai"
 	"github.com/7ar-chat/harness/core/store"
 	"github.com/7ar-chat/harness/engine/tools"
-	"github.com/7ar-chat/harness/prompts"
 )
 
 func imagePart(path string, bytes int) ai.Part {
@@ -196,23 +195,6 @@ func TestAttachImagesKeepsTheHistoryWhenTheAttacherPanics(t *testing.T) {
 	}
 }
 
-func TestPartKeepsASectionOnlyInVariantsThatIncludeIt(t *testing.T) {
-	// Arrange
-	sec := func(context.Context, Input) string { return "git rules" }
-	section := Part(prompts.Git, sec)
-
-	// Act + Assert
-	if got := section(context.Background(), Input{Variant: prompts.Coding}); got != "" {
-		t.Errorf("coding variant has no git part: %q", got)
-	}
-	if got := section(context.Background(), Input{Variant: prompts.Default}); got != "git rules" {
-		t.Errorf("default variant: %q", got)
-	}
-	if got := section(context.Background(), Input{Variant: "no-such-variant"}); got != "git rules" {
-		t.Errorf("unknown variants resolve to the default: %q", got)
-	}
-}
-
 func TestReportUntrustedTaintsTheRunsPromptAndIgnoresOtherContexts(t *testing.T) {
 	// Arrange
 	r := newRunRig(t, textTurn("ok"))
@@ -238,21 +220,5 @@ func TestReportUntrustedTaintsTheRunsPromptAndIgnoresOtherContexts(t *testing.T)
 	}
 	if tail := msgs[len(msgs)-1]; tail.Content != "<system-reminder>\nturn 2 of 5\n</system-reminder>" {
 		t.Errorf("tail %q", tail.Content)
-	}
-}
-
-func TestPromptVariantComesFromTheModelsConfiguration(t *testing.T) {
-	a := &Agent{}
-	if a.variantOf("any") != prompts.Default {
-		t.Errorf("default %q", a.variantOf("any"))
-	}
-	a.Harness.PromptVariant = func(m string) string {
-		if m == "deepseek-chat" {
-			return prompts.DeepSeek
-		}
-		return "unknown"
-	}
-	if a.variantOf("deepseek-chat") != prompts.DeepSeek || a.variantOf("other") != prompts.Default {
-		t.Errorf("variants %q %q", a.variantOf("deepseek-chat"), a.variantOf("other"))
 	}
 }

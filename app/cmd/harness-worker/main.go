@@ -32,8 +32,10 @@ import (
 	"strconv"
 	"syscall"
 
+	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/hosts/worker"
+	"github.com/7ar-chat/harness/sdk"
 )
 
 func main() {
@@ -69,7 +71,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 		return 1
 	}
 	o.Config = cfg
-	o.Features = withUsage(withExecutors(factoryFeatures(os.Getenv, o.Standalone), o.Standalone, os.Getenv), o.Standalone)
+	o.Features = workerFeatures(os.Getenv, o.Standalone)
 	o.MCPServers = marketplaceServers(os.Getenv, o.Standalone)
 	o.Roles = rolesResolver(o.Standalone)
 	if err := worker.Run(ctx, o); err != nil {
@@ -77,4 +79,16 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// workerFeatures are the capabilities of the worker's harness. It executes the runs harness-web queued, so it
+// installs the product's features, plus what FACTORY and Postgres add.
+func workerFeatures(getenv func(string) string, standalone bool) featuresFunc {
+	features := withUsage(withExecutors(factoryFeatures(getenv, standalone), standalone, getenv), standalone)
+	if features != nil {
+		return features
+	}
+	return func(context.Context, *config.Config, harness.Store) ([]harness.Feature, func(), error) {
+		return product.Features(), func() {}, nil
+	}
 }

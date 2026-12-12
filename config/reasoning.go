@@ -4,23 +4,12 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"github.com/7ar-chat/harness/prompts"
 )
 
-// ---- harness v3, stream C2 (prompt variants, reasoning efforts per model) ----
-
-// PromptAndEfforts is the prompt variant and reasoning effort configuration (harness v3 §6, A-29).
-type PromptAndEfforts struct {
-	// LLMPromptVariantsRaw is LLM_PROMPT_VARIANTS: "model=variant,…" with the
-	// variants of internal/agent/prompts (default, gpt-5.6, deepseek, coding).
-	// Models not listed use deepseek when their name contains "deepseek",
-	// else default.
-	// AgentProfile is AGENT_PROFILE: "work" (default, documents and data), "minimal" (sandbox and plan tools only) or "coding": models not
-	// listed in an explicit LLM_PROMPT_VARIANTS then use the coding prompt, which also loads AGENTS.md.
-	AgentProfile         string `env:"AGENT_PROFILE"`
-	LLMPromptVariantsRaw string `env:"LLM_PROMPT_VARIANTS" envDefault:"gpt-5.6-sol=gpt-5.6,gpt-5.6-terra=gpt-5.6"`
-	LLMPromptVariants    map[string]string
+// ProfileAndEfforts is the profile and the reasoning efforts per model.
+type ProfileAndEfforts struct {
+	// AgentProfile is AGENT_PROFILE: "coding", the one profile (also when unset).
+	AgentProfile string `env:"AGENT_PROFILE"`
 	// LLMReasoningEffortsRaw is LLM_REASONING_EFFORTS: "model=effort|effort…,…",
 	// the reasoningEffort values a model accepts (GPT-5.x from 5.1: no
 	// "minimal"; "none" and "xhigh" exist). Reasoning models not listed accept
@@ -35,25 +24,11 @@ var DefaultReasoningEfforts = []string{"minimal", "low", "medium", "high"}
 // effortScale orders every known effort, lowest first (nearest-effort mapping).
 var effortScale = []string{"none", "minimal", "low", "medium", "high", "xhigh"}
 
-func (c *Config) normalizePromptAndEfforts() error {
+func (c *Config) normalizeEfforts() error {
 	switch strings.ToLower(strings.TrimSpace(c.AgentProfile)) {
-	case "", "work", "coding", "lean", "minimal":
+	case "", "coding":
 	default:
-		return fmt.Errorf("AGENT_PROFILE must be work, coding, lean or minimal, got %q", c.AgentProfile)
-	}
-	c.LLMPromptVariants = map[string]string{}
-	for _, entry := range trimAll(strings.Split(c.LLMPromptVariantsRaw, ",")) {
-		model, variant, ok := strings.Cut(entry, "=")
-		model, variant = strings.TrimSpace(model), strings.TrimSpace(variant)
-		if !ok || model == "" || !prompts.Known(variant) {
-			return fmt.Errorf("LLM_PROMPT_VARIANTS: %q is not model=variant (variants: %s)", entry, strings.Join(prompts.Names(), ", "))
-		}
-		c.LLMPromptVariants[model] = variant
-	}
-	if p := strings.ToLower(strings.TrimSpace(c.AgentProfile)); p == "coding" || p == "lean" {
-		if !c.envIsSet("LLM_PROMPT_VARIANTS") {
-			c.LLMPromptVariants = map[string]string{} // the work defaults do not apply to the coding profile
-		}
+		return fmt.Errorf("AGENT_PROFILE must be coding or unset, got %q", c.AgentProfile)
 	}
 	c.LLMReasoningEfforts = map[string][]string{}
 	for _, entry := range trimAll(strings.Split(c.LLMReasoningEffortsRaw, ",")) {
@@ -71,23 +46,6 @@ func (c *Config) normalizePromptAndEfforts() error {
 		c.LLMReasoningEfforts[model] = efforts
 	}
 	return nil
-}
-
-// PromptVariant is the system prompt variant of a model.
-func (c *Config) PromptVariant(model string) string {
-	if v, ok := c.LLMPromptVariants[model]; ok {
-		return v
-	}
-	if strings.EqualFold(strings.TrimSpace(c.AgentProfile), "lean") {
-		return prompts.Lean
-	}
-	if strings.EqualFold(strings.TrimSpace(c.AgentProfile), "coding") {
-		return prompts.Coding
-	}
-	if strings.Contains(strings.ToLower(model), "deepseek") {
-		return prompts.DeepSeek
-	}
-	return prompts.Default
 }
 
 // ReasoningEffortsOf lists the reasoningEffort values a model accepts (nil: none, not a reasoning model).

@@ -32,7 +32,7 @@ func withExecutors(inner featuresFunc, standalone bool, getenv func(string) stri
 				return nil, nil, err
 			}
 		} else {
-			features = harness.ProfileNamed(cfg.AgentProfile)
+			features = product.Features()
 		}
 		if !cfg.SandboxEnabled() {
 			return features, release, nil // the executors run in the sandbox

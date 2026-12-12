@@ -31,6 +31,7 @@ import (
 	"github.com/7ar-chat/harness/adapters/store/factorystore"
 	"github.com/7ar-chat/harness/adapters/store/pgstore"
 	"github.com/7ar-chat/harness/adapters/store/pgstore/migrate"
+	"github.com/7ar-chat/harness/app/product"
 	"github.com/7ar-chat/harness/config"
 	"github.com/7ar-chat/harness/hosts/httpapi"
 	"github.com/7ar-chat/harness/redisinfra"
@@ -148,6 +149,7 @@ func newRigWith(t *testing.T, factoryOpts func(*harness.FactoryOptions)) *rig {
 	t.Setenv("LLM_DEFAULT_MODEL", "gpt-test")
 	t.Setenv("LLM_STEP_RETRIES", "0")
 	t.Setenv("AGENT_PERMISSIONS", "")
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted runs write files with it
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -156,11 +158,11 @@ func newRigWith(t *testing.T, factoryOpts func(*harness.FactoryOptions)) *rig {
 	t.Cleanup(func() { _ = rdb.Close() })
 	st := pgstore.NewPG(pool)
 	infra := redisinfra.Infra(rdb, st)
-	ho := harness.Options{Config: cfg, Store: st, Infra: &infra, RuntimeID: "web"}
+	ho := harness.Options{Config: cfg, Store: st, Infra: &infra, RuntimeID: "web", Features: product.Features()}
 	if factoryOpts != nil {
 		fo := harness.FactoryOptions{Store: factorystore.NewPG(pool, nil), Run: true, PollEvery: 50 * time.Millisecond}
 		factoryOpts(&fo)
-		ho.Features = append(harness.ProfileNamed(cfg.AgentProfile), harness.FactoryFeature(fo))
+		ho.Features = append(product.Features(), harness.FactoryFeature(fo))
 	}
 	r.web, err = harness.New(ho)
 	if err != nil {

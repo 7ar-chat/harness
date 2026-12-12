@@ -7,33 +7,6 @@ import (
 	"github.com/7ar-chat/harness/config"
 )
 
-func TestLoadResolvesPromptVariantsPerModel(t *testing.T) {
-	// GPT-5.6 models use the gpt-5.6 prompt by default, DeepSeek models the deepseek one, others the default; LLM_PROMPT_VARIANTS overrides and is validated.
-	// Arrange
-	t.Setenv("LLM_MODELS", "gpt-5.6-sol,gpt-5.6-terra,deepseek/DeepSeek-V4-Flash,DeepSeek-V4-Pro,mistral-large")
-
-	// Act
-	cfg, err := config.Load()
-
-	// Assert
-	if err != nil {
-		t.Fatal(err)
-	}
-	for model, want := range map[string]string{"gpt-5.6-sol": "gpt-5.6", "gpt-5.6-terra": "gpt-5.6", "deepseek/DeepSeek-V4-Flash": "deepseek", "DeepSeek-V4-Pro": "deepseek", "mistral-large": "default"} {
-		if got := cfg.PromptVariant(model); got != want {
-			t.Errorf("%s: variant %q, want %q", model, got, want)
-		}
-	}
-	t.Setenv("LLM_PROMPT_VARIANTS", "gpt-5.6-sol=deepseek")
-	if cfg, err = config.Load(); err != nil || cfg.PromptVariant("gpt-5.6-sol") != "deepseek" || cfg.PromptVariant("gpt-5.6-terra") != "default" {
-		t.Fatalf("override: %v", err)
-	}
-	t.Setenv("LLM_PROMPT_VARIANTS", "gpt-5.6-sol=fancy")
-	if _, err = config.Load(); err == nil || !strings.Contains(err.Error(), "coding, deepseek, default, gpt-5.6") {
-		t.Fatalf("unknown variant accepted: %v", err)
-	}
-}
-
 func TestReasoningEffortsArePerModel(t *testing.T) {
 	// GPT-5.6 accepts none…xhigh but not minimal (A-29); a run's effort is mapped to the nearest one the model accepts; non-reasoning models get none.
 	// Arrange
@@ -114,14 +87,12 @@ func TestEffortFor_EdgeCases(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsMalformedReasoningEffortsAndVariants(t *testing.T) {
+func TestLoadRejectsMalformedReasoningEfforts(t *testing.T) {
 	cases := map[string]struct{ name, value, want string }{
 		"no separator":     {"LLM_REASONING_EFFORTS", "gpt", "is not model=effort"},
 		"empty model":      {"LLM_REASONING_EFFORTS", "=low", "is not model=effort"},
 		"empty effort set": {"LLM_REASONING_EFFORTS", "m=", "is not model=effort"},
 		"unknown effort":   {"LLM_REASONING_EFFORTS", "m=low|extreme", `effort "extreme"`},
-		"variant no model": {"LLM_PROMPT_VARIANTS", "=default", "is not model=variant"},
-		"variant no equal": {"LLM_PROMPT_VARIANTS", "default", "is not model=variant"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

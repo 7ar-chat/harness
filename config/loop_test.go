@@ -25,14 +25,14 @@ func TestLoadAppliesLoopAndContextDefaults(t *testing.T) {
 	}
 	for _, m := range []string{"gpt-5.6-sol", "gpt-5.6-terra"} {
 		if cfg.ContextWindow(m) != 272000 || cfg.OutputReserve(m) != config.DefaultMaxOutputTokens+config.ReserveMarginTokens ||
-			cfg.ReasoningPassback(m) || cfg.PromptVariant(m) != "gpt-5.6" || !cfg.PromptCacheKey(m) {
-			t.Fatalf("%s: window %d reserve %d passback %v variant %q", m, cfg.ContextWindow(m), cfg.OutputReserve(m), cfg.ReasoningPassback(m), cfg.PromptVariant(m))
+			cfg.ReasoningPassback(m) || !cfg.PromptCacheKey(m) {
+			t.Fatalf("%s: window %d reserve %d passback %v", m, cfg.ContextWindow(m), cfg.OutputReserve(m), cfg.ReasoningPassback(m))
 		}
 	}
 }
 
 func TestLoadGivesDeepSeekModelsTheirDefaults(t *testing.T) {
-	// A "deepseek/…" LLM_MODELS entry gets a 1M window, reasoning effort, reasoning passback, no vision, the deepseek prompt variant and no prompt_cache_key.
+	// A "deepseek/…" LLM_MODELS entry gets a 1M window, reasoning effort, reasoning passback, no vision and no prompt_cache_key.
 	// Arrange
 	t.Setenv("LLM_MODELS", "gpt-5.6-terra,deepseek/DeepSeek-V4-Flash")
 
@@ -42,9 +42,9 @@ func TestLoadGivesDeepSeekModelsTheirDefaults(t *testing.T) {
 	// Assert
 	m := "deepseek/DeepSeek-V4-Flash"
 	if err != nil || cfg.ContextWindow(m) != 1_000_000 || !cfg.SupportsReasoning(m) || !cfg.ReasoningPassback(m) || cfg.SupportsVision(m) ||
-		cfg.PromptVariant(m) != "deepseek" || cfg.PromptCacheKey(m) || cfg.ReasoningPassback("gpt-5.6-terra") {
-		t.Fatalf("err %v window %d reasoning %v passback %v vision %v variant %q", err, cfg.ContextWindow(m), cfg.SupportsReasoning(m),
-			cfg.ReasoningPassback(m), cfg.SupportsVision(m), cfg.PromptVariant(m))
+		cfg.PromptCacheKey(m) || cfg.ReasoningPassback("gpt-5.6-terra") {
+		t.Fatalf("err %v window %d reasoning %v passback %v vision %v", err, cfg.ContextWindow(m), cfg.SupportsReasoning(m),
+			cfg.ReasoningPassback(m), cfg.SupportsVision(m))
 	}
 }
 
@@ -61,8 +61,7 @@ func TestLoadParsesLoopOverrides(t *testing.T) {
 	_, badErr := config.Load()
 
 	// Assert
-	if err != nil || !cfg.ReasoningPassback("a") || cfg.ReasoningPassback("deepseek/x") || cfg.PromptVariant("a") != "default" ||
-		cfg.PromptVariant("deepseek/x") != "deepseek" || cfg.OutputReserve("a") != 50000+config.ReserveMarginTokens || badErr == nil {
+	if err != nil || !cfg.ReasoningPassback("a") || cfg.ReasoningPassback("deepseek/x") || cfg.OutputReserve("a") != 50000+config.ReserveMarginTokens || badErr == nil {
 		t.Fatalf("err %v bad %v cfg %+v", err, badErr, cfg.Loop)
 	}
 }

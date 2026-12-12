@@ -228,23 +228,22 @@ func TestLoadSkillWithoutSandboxSupportSaysScriptsCannotRun(t *testing.T) {
 }
 
 func TestLoadSkillRejectsAnUnknownNameListingTheAvailableOnes(t *testing.T) {
-	// An unknown skill is an error for the model that names the available skills; with none available it says so.
+	// An unknown skill is an error for the model that names the available skills; with no skill at all there is no load_skill.
 	// Arrange
 	r := newRig(t, nil)
 	empty := &skilltools.Provider{Installer: &skills.Installer{Registry: skills.NewRegistry(nil, nil)}, Sandbox: r.mgr}
 	list, _, _ := empty.Tools(context.Background(), r.rc)
+	if len(list) != 0 {
+		t.Fatalf("a run without skills got %d tools", len(list))
+	}
 
 	// Act
 	_, err := r.load("ghost")
-	_, errEmpty := list[0].(ai.InvokableTool).InvokableRun(context.Background(), `{"name":"ghost"}`)
 
 	// Assert
 	var ue *tools.UserError
 	if !errors.As(err, &ue) || ue.Msg != `unknown skill "ghost"; available skills: docx, notes` {
 		t.Fatalf("error %v", err)
-	}
-	if !errors.As(errEmpty, &ue) || ue.Msg != `unknown skill "ghost"; available skills: none` {
-		t.Fatalf("empty catalog error %v", errEmpty)
 	}
 }
 

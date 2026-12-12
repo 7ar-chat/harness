@@ -40,7 +40,9 @@ func newRqEnv(t *testing.T, o rqOpts) *rqEnv {
 	e := &rqEnv{tm: newCnFaultTeam(), reqs: reqstore.NewMem(nil)}
 	cnUsers(t, e.tm, "alice", "bob", "carol", "dave")
 	prod := Options{Team: e.tm, Requirements: e.reqs, GitHub: o.github}
-	mod := func(ho *harness.Options) { ho.Features = append(harness.ProfileMinimal(), RequirementsFeature(e.reqs)) }
+	mod := func(ho *harness.Options) {
+		ho.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, RequirementsFeature(e.reqs))
+	}
 	if o.factory {
 		e.hooks = &FactoryHooks{Team: e.tm}
 		esc := &FactoryEscalator{}
@@ -50,7 +52,7 @@ func newRqEnv(t *testing.T, o rqOpts) *rqEnv {
 		}
 		prod.Factory = FactoryOptions{Escalator: esc, Hooks: e.hooks}
 		mod = func(ho *harness.Options) {
-			ho.Features = append(harness.ProfileMinimal(), RequirementsFeature(e.reqs), harness.FactoryFeature(fo))
+			ho.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, RequirementsFeature(e.reqs), harness.FactoryFeature(fo))
 		}
 	}
 	e.rig = newRig(t, rigOpts{team: true, model: o.model, prod: prod, env: map[string]string{"LLM_DEFAULT_MODEL": "gpt-test"}, mod: mod})

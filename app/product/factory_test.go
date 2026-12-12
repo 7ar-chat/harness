@@ -166,7 +166,9 @@ func newFxEnv(t *testing.T, o fxOpts) *fxEnv {
 	}
 	e.rig = newRig(t, rigOpts{
 		team: true, model: o.model, prod: prod, env: map[string]string{"LLM_DEFAULT_MODEL": "gpt-test"},
-		mod: func(ho *harness.Options) { ho.Features = append(harness.ProfileMinimal(), harness.FactoryFeature(fo)) },
+		mod: func(ho *harness.Options) {
+			ho.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, harness.FactoryFeature(fo))
+		},
 	})
 	e.f = e.h.FactoryOf()
 	if e.f == nil {

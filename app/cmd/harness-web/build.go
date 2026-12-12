@@ -115,7 +115,7 @@ type built struct {
 // the main store is Postgres when POSTGRES_HOST is set (the team tables live
 // beside the threads), else the durable local store with team.json next to it.
 func buildWith(ctx context.Context, cfg *config.Config, durable, team bool) (*built, error) {
-	o := harness.Options{Config: cfg, Version: "web"}
+	o := harness.Options{Config: cfg, Version: "web", Features: product.Features()}
 	var closers multiCloser
 	var ts store.TeamStore
 	var fs factory.Store
@@ -346,7 +346,7 @@ func buildWith(ctx context.Context, cfg *config.Config, durable, team bool) (*bu
 		}
 		b.sup = product.NewSupervisor(ts)
 		o.Tools = append(o.Tools, b.sup.Tools())
-		features := harness.ProfileNamed(cfg.AgentProfile)
+		features := o.Features
 		if b.skills != nil {
 			features = append(features, b.skills.Feature()) // after the profile: it reads the skills the profile loads
 		}

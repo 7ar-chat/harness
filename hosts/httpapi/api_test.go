@@ -79,7 +79,8 @@ func newRig(t *testing.T, o rigOpts) *rig {
 	if o.model == nil {
 		o.model = llmtest.New(llmtest.Turn{Chunks: llmtest.Text("Hi there")}, llmtest.Turn{Chunks: llmtest.Text("Title")})
 	}
-	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: o.model}, Store: o.store}
+	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: o.model}, Store: o.store,
+		Features: append(harness.ProfileCoding(), harness.Skills(), harness.Plan(), harness.Artifacts(), harness.Workspace(), harness.Titles(), harness.Memory())}
 	var backend *sandboxtest.Backend
 	if !o.local && !o.noSandbox {
 		backend = sandboxtest.NewBackend()

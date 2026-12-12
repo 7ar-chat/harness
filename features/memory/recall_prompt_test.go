@@ -207,12 +207,12 @@ func TestRecallFallsBackToRecentTypedEntriesOfThePrimaryMemory(t *testing.T) {
 	}
 }
 
-func agentInput(login, thread, variant string) agent.Input {
-	return agent.Input{Run: &store.Run{ID: "r1", ThreadID: thread, UserLogin: login}, Variant: variant}
+func agentInput(login, thread string) agent.Input {
+	return agent.Input{Run: &store.Run{ID: "r1", ThreadID: thread, UserLogin: login}}
 }
 
 func TestPromptSectionPicksThePolicyOfTheMemory(t *testing.T) {
-	// The memory policy is part of the prompt when the variant has it and the user's memory is on; a shared memory has its own text.
+	// The memory policy is part of the prompt when the user's memory is on; a shared memory has its own text.
 	// Arrange
 	ctx := context.Background()
 	f := newFixture(memory.Options{})
@@ -223,12 +223,12 @@ func TestPromptSectionPicksThePolicyOfTheMemory(t *testing.T) {
 	_ = off.st.SetMemoryEnabled(ctx, "alice", false)
 
 	// Act
-	personal := memory.PromptSection(f.svc)(ctx, agentInput("alice", "t", prompts.Default))
-	project := memory.PromptSection(shared)(ctx, agentInput("alice", "t", ""))
-	disabled := memory.PromptSection(off.svc)(ctx, agentInput("alice", "t", prompts.Default))
+	personal := memory.PromptSection(f.svc)(ctx, agentInput("alice", "t"))
+	project := memory.PromptSection(shared)(ctx, agentInput("alice", "t"))
+	disabled := memory.PromptSection(off.svc)(ctx, agentInput("alice", "t"))
 	st, svc, _ := newFaulty(memory.Options{})
 	st.errEnabled = errBoom
-	broken := memory.PromptSection(svc)(ctx, agentInput("alice", "t", prompts.Default))
+	broken := memory.PromptSection(svc)(ctx, agentInput("alice", "t"))
 
 	// Assert
 	if personal != prompts.MemoryPolicy || project != prompts.ProjectMemoryPolicy {
@@ -258,9 +258,9 @@ func TestRecallSectionInjectsTheRecallOfTheLastQuestion(t *testing.T) {
 	_ = disabled.st.SetMemoryEnabled(ctx, "alice", false)
 
 	// Act
-	text := memory.RecallSection(f.svc)(ctx, agentInput("alice", "t1", ""))
-	offText := memory.RecallSection(off.svc)(ctx, agentInput("alice", "t1", ""))
-	disabledText := memory.RecallSection(disabled.svc)(ctx, agentInput("alice", "t1", ""))
+	text := memory.RecallSection(f.svc)(ctx, agentInput("alice", "t1"))
+	offText := memory.RecallSection(off.svc)(ctx, agentInput("alice", "t1"))
+	disabledText := memory.RecallSection(disabled.svc)(ctx, agentInput("alice", "t1"))
 
 	// Assert
 	if !strings.Contains(text, "goose") || !strings.Contains(text, "run in CI") {
@@ -289,11 +289,11 @@ func TestRecallQueryIgnoresSteersAndReadErrors(t *testing.T) {
 	f.svc.Messages = func(context.Context, string) ([]*store.Message, error) { return msgs, nil }
 
 	// Act
-	withSteer := memory.RecallSection(f.svc)(ctx, agentInput("alice", "t", ""))
+	withSteer := memory.RecallSection(f.svc)(ctx, agentInput("alice", "t"))
 	f.svc.Messages = func(context.Context, string) ([]*store.Message, error) { return nil, errors.New("down") }
-	failing := memory.RecallSection(f.svc)(ctx, agentInput("alice", "t", ""))
+	failing := memory.RecallSection(f.svc)(ctx, agentInput("alice", "t"))
 	f.svc.Messages = nil
-	none := memory.RecallSection(f.svc)(ctx, agentInput("alice", "t", ""))
+	none := memory.RecallSection(f.svc)(ctx, agentInput("alice", "t"))
 
 	// Assert
 	if !strings.Contains(withSteer, "goose") || strings.Contains(withSteer, "- [user] memories/semantic/notes/coffee.md") {

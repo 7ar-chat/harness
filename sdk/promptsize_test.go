@@ -3,13 +3,11 @@
 package harness_test
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
 	"strings"
 	"testing"
 
@@ -37,12 +35,9 @@ type fixedOverhead struct {
 	ToolsJSONLen int
 }
 
-// sectionNames name harnessOptions' Sections, in order.
-var sectionNames = []string{"skills", "projectdocs", "git", "memory"}
-
 // measure builds the real tool list and system prompt of a profile with a
 // local sandbox backend and a fake model.
-func measure(t *testing.T, env map[string]string) fixedOverhead {
+func measure(t *testing.T, env map[string]string, more ...harness.Feature) fixedOverhead {
 	t.Helper()
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	t.Setenv("LLM_PROVIDER", "openai")
@@ -57,7 +52,8 @@ func measure(t *testing.T, env map[string]string) fixedOverhead {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := harness.New(harness.Options{Config: cfg, Models: llmtest.Factory{M: llmtest.New()}})
+	h, err := harness.New(harness.Options{Config: cfg, Models: llmtest.Factory{M: llmtest.New()},
+		Features: append(harness.ProfileCoding(), more...)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,23 +77,19 @@ func measure(t *testing.T, env map[string]string) fixedOverhead {
 	out.ToolsJSONLen = len(b)
 
 	model := "gpt-test"
-	variant := prompts.Resolve(h.Agent.Harness.PromptVariant(model))
-	in := agent.Input{Run: &store.Run{ID: "r1", ThreadID: "t1", UserLogin: "alice", Model: model}, Sandbox: true, Variant: variant}
+	in := agent.Input{Run: &store.Run{ID: "r1", ThreadID: "t1", UserLogin: "alice", Model: model}, Sandbox: true}
 	var sections []string
 	for i, s := range h.Agent.Harness.Sections {
 		text := strings.TrimSpace(s(ctx, in))
 		name := fmt.Sprintf("section %d", i)
-		if i < len(sectionNames) {
-			name = sectionNames[i]
-		}
 		out.SectionTok[name] = compaction.EstimateText(text)
 		out.Sections = append(out.Sections, name)
 		if text != "" {
 			sections = append(sections, text)
 		}
 	}
-	out.System = prompts.Prompt{Variant: variant, Sandbox: true, Sections: sections}.Render("")
-	out.BaseTokens = compaction.EstimateText(prompts.Prompt{Variant: variant, Sandbox: true}.Render(""))
+	out.System = prompts.Prompt{Sandbox: true, Sections: sections}.Render("")
+	out.BaseTokens = compaction.EstimateText(prompts.Prompt{Sandbox: true}.Render(""))
 	out.TotalSystem = compaction.EstimateText(out.System)
 	return out
 }
@@ -120,14 +112,11 @@ func (o fixedOverhead) report(t *testing.T, title string) {
 }
 
 func TestPromptSizeReport(t *testing.T) {
-	// Arrange
-	profile := cmp.Or(os.Getenv("PROMPTSIZE_PROFILE"), "coding")
-
-	// Act
-	o := measure(t, map[string]string{"AGENT_PROFILE": profile})
+	// Arrange / Act
+	o := measure(t, nil)
 
 	// Assert
-	o.report(t, "profile="+profile)
+	o.report(t, "coding profile")
 	if o.TotalTools == 0 || o.TotalSystem == 0 {
 		t.Fatal("empty measurement")
 	}

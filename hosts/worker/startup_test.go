@@ -376,7 +376,7 @@ func TestRunStopsAFeaturesCleanupAfterTheWorkerHasDrained(t *testing.T) {
 	o := Options{
 		Addr: "127.0.0.1:0", Standalone: true, Once: true, Backend: sandboxtest.NewBackend(), Models: llmtest.Factory{M: llmtest.New()},
 		Features: func(context.Context, *config.Config, harness.Store) ([]harness.Feature, func(), error) {
-			return harness.ProfileMinimal(), func() { close(released) }, nil
+			return []harness.Feature{harness.Sandbox(), harness.Plan()}, func() { close(released) }, nil
 		},
 	}
 

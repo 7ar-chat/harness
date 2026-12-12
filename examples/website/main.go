@@ -107,7 +107,7 @@ func (p ordersTools) Tools(_ context.Context, rc tools.RunContext) ([]ai.BaseToo
 func newHarness(cfg *config.Config, models llm.Factory, backend sandbox.Backend, st harness.Store, orders Orders) (*harness.Harness, error) {
 	return harness.New(harness.Options{
 		Config: cfg, Models: models, Backend: backend, Store: st,
-		Features: append(harness.ProfileWork(), ordersFeature(orders)),
+		Features: append(harness.ProfileCoding(), harness.Plan(), harness.Titles(), ordersFeature(orders)),
 		Version:  "website-example",
 	})
 }

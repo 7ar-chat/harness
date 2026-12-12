@@ -13,14 +13,6 @@ import (
 	"github.com/7ar-chat/harness/engine/tools"
 )
 
-const readDesc = `Read a file from the sandbox. path is absolute or relative to /workspace.
-- Text files: numbered lines like "cat -n". offset is the 1-based first line (default 1), limit the number of lines (default 2000);
-  a page also stops at about 18,000 characters. When there is more, the last line tells you the exact offset to continue with.
-- Documents (PDF, DOCX, PPTX, XLSX, ODT/ODS/ODP, DOC/XLS/PPT): their text, extracted with markitdown, paged the same way, after a
-  header "[document: N pages/slides/sheets; showing …]". pages selects PDF pages or PPTX slides ("1-3,7"); sheet selects one XLSX sheet.
-- Images (PNG, JPEG, WEBP, GIF up to 5 MiB): returns {path, image: true} and shows you the image (models that can see images).
-To check how a document looks (layout, overflow, charts), use view_file. Other binary files are refused: inspect them with execute_command.`
-
 const (
 	maxImageBytes = 5 << 20
 	extractWait   = 90 * time.Second

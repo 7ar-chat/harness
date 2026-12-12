@@ -663,7 +663,8 @@ func hvDurableRemote(t *testing.T, ctx context.Context, turns ...llmtest.Turn) *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	h, err := harness.New(harness.Options{Config: cfg, Store: st, Models: llmtest.Factory{M: llmtest.New(turns...)}, Backend: sandboxtest.NewBackend()})
+	h, err := harness.New(harness.Options{Config: cfg, Store: st, Models: llmtest.Factory{M: llmtest.New(turns...)}, Backend: sandboxtest.NewBackend(),
+		Features: append(harness.ProfileCoding(), harness.Titles())})
 	if err != nil {
 		t.Fatal(err)
 	}

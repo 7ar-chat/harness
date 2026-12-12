@@ -57,30 +57,6 @@ func TestOnlyTheToolsWithoutSideEffectsAreReadOnly(t *testing.T) {
 	}
 }
 
-func TestTheCodingProfileDescribesReadFileWithoutDocumentOptions(t *testing.T) {
-	// Arrange
-	work := newFixtureWith(t, nil, nil)
-	coding := newFixtureWith(t, func(sb *sandboxtest.Sandbox) { sb.Put("/workspace/a.go", "l1\nl2\nl3\n") },
-		func(o *sandboxtools.Options, _ *sandbox.ManagerOptions) { o.Coding = true })
-
-	// Act
-	wi, _ := work.tools["read_file"].Info(context.Background())
-	ci, _ := coding.tools["read_file"].Info(context.Background())
-	out, err := coding.call(context.Background(), "read_file", `{"path":"a.go","offset":2,"limit":1}`)
-
-	// Assert
-	if _, ok := wi.Parameters["properties"].(map[string]any)["pages"]; !ok {
-		t.Fatalf("work profile lost pages: %v", wi.Parameters)
-	}
-	props := ci.Parameters["properties"].(map[string]any)
-	if _, ok := props["pages"]; ok || props["sheet"] != nil || props["offset"] == nil {
-		t.Fatalf("coding properties %v", props)
-	}
-	if err != nil || !strings.HasPrefix(out, "     2\tl2\n") || ci.Desc == wi.Desc {
-		t.Fatalf("err %v out %q", err, out)
-	}
-}
-
 func TestSandboxAcquisitionFailuresAreExplainedToTheModel(t *testing.T) {
 	cases := map[string]struct {
 		err      error

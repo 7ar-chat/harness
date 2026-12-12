@@ -11,26 +11,6 @@ import (
 	"github.com/7ar-chat/harness/core/sandbox/sandboxtest"
 )
 
-func TestReadFileRejectsBadArgumentsBeforeTouchingTheSandbox(t *testing.T) {
-	// Arrange
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) { sb.Put("/workspace/a.txt", "x\n") })
-
-	// Act
-	_, blank := f.call(context.Background(), "read_file", `{"path":" "}`)
-	_, pages := f.call(context.Background(), "read_file", `{"path":"a.txt","pages":"1-2"}`)
-	_, sheet := f.call(context.Background(), "read_file", `{"path":"a.txt","sheet":"S"}`)
-
-	// Assert
-	if blank == nil || !strings.Contains(blank.Error(), "path is required") {
-		t.Errorf("blank: %v", blank)
-	}
-	for _, err := range []error{pages, sheet} {
-		if err == nil || !strings.Contains(err.Error(), "pages and sheet only apply to documents") {
-			t.Errorf("pages/sheet on a text file: %v", err)
-		}
-	}
-}
-
 func TestReadFileOfAnEmptyFileSaysSoInsteadOfReturningNothing(t *testing.T) {
 	// Arrange
 	f := newFixture(t, func(sb *sandboxtest.Sandbox) { sb.Put("/workspace/e.txt", "") })
@@ -138,45 +118,6 @@ func TestReadFileOfImagesReportsMissingAndOversizedFiles(t *testing.T) {
 	}
 	if big == nil || !strings.Contains(big.Error(), "images over 5 MiB cannot be shown") || len(rec.images) != 0 {
 		t.Errorf("big: %v (images %d)", big, len(rec.images))
-	}
-}
-
-func TestReadFileOfDocumentsReportsEachFailureMode(t *testing.T) {
-	// Arrange
-	f := newFixture(t, func(sb *sandboxtest.Sandbox) {
-		sb.PutDoc("/workspace/scan.docx", sandboxtest.Doc{Parts: []string{""}})
-		sb.PutDoc("/workspace/one.pdf", sandboxtest.Doc{Parts: []string{"only page"}})
-		sb.PutDoc("/workspace/deck.pptx", sandboxtest.Doc{Parts: []string{"A", "B"}})
-		sb.Put("/workspace/broken.odt", "not a document")
-	})
-	read := func(args string) (string, error) { return f.call(context.Background(), "read_file", args) }
-
-	// Act
-	_, missing := read(`{"path":"gone.pdf"}`)
-	scan, scanErr := read(`{"path":"scan.docx"}`)
-	one, oneErr := read(`{"path":"one.pdf"}`)
-	deck, deckErr := read(`{"path":"deck.pptx","pages":"2"}`)
-	_, broken := read(`{"path":"broken.odt"}`)
-	_, past := read(`{"path":"one.pdf","offset":99}`)
-
-	// Assert
-	if missing == nil || !strings.Contains(missing.Error(), "/workspace/gone.pdf: no such file or directory") {
-		t.Errorf("missing: %v", missing)
-	}
-	if scanErr != nil || scan != "[document: DOCX; showing 1]\n[no text could be extracted (scanned pages or images only?); look at it with view_file]\n" {
-		t.Errorf("scan: %q %v", scan, scanErr)
-	}
-	if oneErr != nil || !strings.HasPrefix(one, "[document: 1 page; showing pages 1]\n") {
-		t.Errorf("single page is singular: %q %v", one, oneErr)
-	}
-	if deckErr != nil || !strings.HasPrefix(deck, "[document: 2 slides; showing slides 2]\n") || strings.Contains(deck, "     1\t## Slide 1") {
-		t.Errorf("slides: %q %v", deck, deckErr)
-	}
-	if broken == nil || !strings.Contains(broken.Error(), "cannot extract text from /workspace/broken.odt") {
-		t.Errorf("broken: %v", broken)
-	}
-	if past == nil || !strings.Contains(past.Error(), "offset 99 is past the end") {
-		t.Errorf("past: %v", past)
 	}
 }
 
@@ -297,5 +238,18 @@ func TestExtractText(t *testing.T) {
 	}
 	if failed == nil || !strings.Contains(failed.Error(), "boom") {
 		t.Errorf("script failure: %v", failed)
+	}
+}
+
+func TestReadFileNeedsAPath(t *testing.T) {
+	// Arrange
+	f := newFixture(t, nil)
+
+	// Act
+	_, blank := f.call(context.Background(), "read_file", `{"path":" "}`)
+
+	// Assert
+	if blank == nil || !strings.Contains(blank.Error(), "path is required") {
+		t.Errorf("blank: %v", blank)
 	}
 }

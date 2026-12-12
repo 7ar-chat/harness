@@ -65,6 +65,7 @@ func newRig(t *testing.T, o rigOpts) *rig {
 	t.Setenv("LLM_MODELS", "gpt-test")
 	t.Setenv("AGENT_PERMISSIONS", "")
 	t.Setenv("AGENT_PERMISSIONS_DENY", "")
+	t.Setenv("AGENT_TOOLS", "+write_file") // the scripted runs write files with it
 	if o.local {
 		t.Setenv("SANDBOX_BACKEND", "local")
 		t.Setenv("LOCAL_WORKSPACE", t.TempDir())
@@ -80,13 +81,13 @@ func newRig(t *testing.T, o rigOpts) *rig {
 	if o.model == nil {
 		o.model = llmtest.New(llmtest.Turn{Chunks: llmtest.Text("Hi there")}, llmtest.Turn{Chunks: llmtest.Text("Title")})
 	}
-	ho := harness.Options{Config: cfg, Models: llmtest.Factory{M: o.model}, Store: o.store}
+	ho := harness.Options{Config: cfg, Features: Features(), Models: llmtest.Factory{M: o.model}, Store: o.store}
 	if !o.local && !o.noSandbox {
 		ho.Backend = sandboxtest.NewBackend()
 	}
 	if o.sup != nil {
 		ho.Tools = append(ho.Tools, o.sup.Tools())
-		ho.Features = append(harness.ProfileNamed(cfg.AgentProfile), o.sup.Feature()) // as harness-web installs it
+		ho.Features = append(Features(), o.sup.Feature()) // as harness-web installs it
 		o.prod.Supervisor = o.sup
 	}
 	if o.mod != nil {

@@ -49,7 +49,9 @@ func newIntakeEnv(t *testing.T, github bool) *intakeEnv {
 		prod.GitHub, _ = rqGitHub(t)
 	}
 	e.rig = newRig(t, rigOpts{team: true, model: model, prod: prod, env: map[string]string{"LLM_DEFAULT_MODEL": "gpt-test"},
-		mod: func(ho *harness.Options) { ho.Features = append(harness.ProfileMinimal(), RequirementsFeature(e.reqs)) }})
+		mod: func(ho *harness.Options) {
+			ho.Features = append([]harness.Feature{harness.Sandbox(), harness.Plan()}, RequirementsFeature(e.reqs))
+		}})
 	e.project = e.json("POST", "/api/projects", "alice", `{"name":"api"}`, 201)["id"].(string)
 	e.json("PUT", "/api/projects/"+e.project+"/members/bob", "alice", `{"role":"member"}`, 204)
 	e.json("PUT", "/api/projects/"+e.project+"/members/carol", "alice", `{"role":"viewer"}`, 204)

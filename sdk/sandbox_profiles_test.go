@@ -16,7 +16,10 @@ import (
 // workspace checkpoints, artifacts, verify, explore) must degrade quietly for
 // a harness without a backend and for runs with Sandbox off.
 func TestEveryProfileRunsWithoutASandbox(t *testing.T) {
-	profiles := map[string]func() []harness.Feature{"work": harness.ProfileWork, "coding": harness.ProfileCoding, "minimal": harness.ProfileMinimal}
+	profiles := map[string]func() []harness.Feature{"coding": harness.ProfileCoding, "composed": func() []harness.Feature {
+		return append(harness.ProfileCoding(), harness.Explore(), harness.Skills(), harness.Plan(), harness.Artifacts(),
+			harness.Workspace(), harness.Titles(), harness.Memory())
+	}}
 	for name, features := range profiles {
 		for _, c := range []struct {
 			label   string
@@ -60,7 +63,7 @@ func TestEveryProfileRunsWithoutASandbox(t *testing.T) {
 				for _, m := range model.Calls()[0].Messages {
 					system.WriteString(m.Content)
 				}
-				for _, leak := range []string{"private Linux sandbox", "Local Git Checkpoints", "project_instructions"} {
+				for _, leak := range []string{"coding agent in the user's repository", "Local Git Checkpoints", "project_instructions"} {
 					if strings.Contains(system.String(), leak) {
 						t.Fatalf("%q in the prompt of a run without sandbox", leak)
 					}

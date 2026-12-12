@@ -24,12 +24,12 @@ type modeRun struct {
 	pinged bool
 }
 
-// runWith builds a work-profile harness with a custom tool "ping" and plays
+// runWith builds a composed harness with a custom tool "ping" and plays
 // one run whose model calls first, then answers.
 func runWith(t *testing.T, backend *sandboxtest.Backend, mode harness.SandboxMode, first *ai.Message) *modeRun {
 	t.Helper()
 	m := &modeRun{}
-	opts := harness.Options{Config: featureConfig(t, nil)}
+	opts := harness.Options{Config: featureConfig(t, nil), Features: composed()}
 	if backend != nil {
 		opts.Backend = backend
 	}
@@ -176,10 +176,10 @@ func TestThePromptDiffersBetweenOffAndAuto(t *testing.T) {
 	auto, autoTools := runWith(t, sandboxtest.NewBackend(), harness.SandboxAuto, pingCall).firstRequest()
 
 	// Assert
-	if !strings.Contains(off, "No sandbox is available") || strings.Contains(off, "private Linux sandbox") {
+	if !strings.Contains(off, "No sandbox is available") || strings.Contains(off, "coding agent in the user's repository") {
 		t.Fatalf("off prompt should be the no-sandbox one:\n%s", off)
 	}
-	if strings.Contains(auto, "No sandbox is available") || !strings.Contains(auto, "private Linux sandbox") {
+	if strings.Contains(auto, "No sandbox is available") || !strings.Contains(auto, "coding agent in the user's repository") {
 		t.Fatalf("auto prompt should describe the sandbox:\n%s", auto)
 	}
 	if strings.Contains(off, "Local Git Checkpoints") {
